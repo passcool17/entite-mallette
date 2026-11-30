@@ -1,0 +1,210 @@
+# Entité — LISTE FINALE des répliques en français (Québec). id<TAB>texte<TAB>statut
+# statut : OK-MP3 = texte inchangé, MP3 existant ; MODIFIEE = MP3 existant mais texte changé -> à réenregistrer ; NOUVELLE = aucun MP3 (texte nouveau ou jamais enregistré)
+# Recette voix : voix/RECETTE-VOIX.md (v0.1.5). Ne générer qu'à partir de ce fichier.
+id	texte	statut
+intro	Je suis l'Entité. J'ai déjà calculé tes choix.	OK-MP3
+depart	Trois minutes. Quatre-vingt-dix-neuf virgule sept pour cent d'échec. Je ne me trompe jamais.	OK-MP3
+arm_cache	Mallette ouverte. Lève le capot bleu, puis bascule le levier pour armer.	OK-MP3
+chiffre_0	Zéro.	OK-MP3
+chiffre_1	Un.	OK-MP3
+chiffre_2	Deux.	OK-MP3
+chiffre_3	Trois.	OK-MP3
+chiffre_4	Quatre.	OK-MP3
+chiffre_5	Cinq.	OK-MP3
+chiffre_6	Six.	OK-MP3
+chiffre_7	Sept.	OK-MP3
+chiffre_8	Huit.	OK-MP3
+chiffre_9	Neuf.	OK-MP3
+couleur_rouge	Rouge.	OK-MP3
+couleur_noir	Noir.	OK-MP3
+couleur_bleu	Bleu.	OK-MP3
+couleur_jaune	Jaune.	OK-MP3
+couleur_vert	Vert.	OK-MP3
+clue_enc1_ordre	Signal un. Tourne les cinq encodeurs rotatifs sur les cinq lettres du numéro de série, dans l'ordre. Puis clique.	OK-MP3
+clue_enc1_envers	Signal un. Tourne les cinq encodeurs rotatifs sur les cinq lettres du numéro de série, en partant de la fin. Puis clique.	OK-MP3
+clue_trappe_frequente	Regarde les cinq barrettes. Ouvre la trappe de la couleur la plus présente.	OK-MP3
+clue_trappe_rare	Regarde les cinq barrettes. Ouvre la trappe de la couleur la plus rare.	OK-MP3
+clue_sequence_ordre	Regarde la barre lumineuse. Retiens les lumières qui s'allument. Tape leurs positions au clavier, dans l'ordre.	OK-MP3
+clue_sequence_envers	Regarde la barre lumineuse. Retiens les lumières qui s'allument. Tape leurs positions au clavier, à l'envers.	OK-MP3
+clue_patch_route	La baie banane. Branche	OK-MP3
+clue_patch_double	Deuxième couche. Débranche	MODIFIEE
+clue_verrou	Verrou de signal. Guide le point jusqu'à la cible, avec le joystick.	OK-MP3
+clue_fragment	Fragment de code :	OK-MP3
+clue_code1	Code un. Tape au clavier les quatre fragments, dans l'ordre où je les ai donnés. Oublie ceux que j'ai dits quand mon œil était rouge.	MODIFIEE
+clue_cles_legere	Deux serrures. Chacune pèse un chiffre du numéro de série : la serrure un, le premier chiffre ; la serrure deux, le deuxième. Quand les barrettes passent au vert, tourne d'abord la plus légère, puis la plus lourde.	NOUVELLE
+clue_cles_lourde	Deux serrures. Chacune pèse un chiffre du numéro de série : la serrure un, le premier chiffre ; la serrure deux, le deuxième. Quand les barrettes passent au vert, tourne d'abord la plus lourde, puis la plus légère.	NOUVELLE
+clue_mot_ordre	Signal deux. J'épelle un mot. Mets la première lettre sur la molette un, la deuxième sur la molette deux, et ainsi de suite. Puis appuie sur une molette.	MODIFIEE
+clue_mot_envers	Signal deux. J'épelle le mot à l'envers. Remets-le à l'endroit : la dernière lettre entendue va sur la molette un. Puis appuie sur une molette.	MODIFIEE
+patch_laisse	et laisse-le débranché. Puis branche	OK-MP3
+taunt_branche	Non ! Branche plutôt	OK-MP3
+clue_code2	Code deux. Le premier code, à l'envers.	OK-MP3
+clue_transmit	Tout est ouvert. Lève le capot rouge, puis bascule le levier pour me confiner.	OK-MP3
+taunt_lent	Trop lent.	OK-MP3
+taunt_depeche	Dépêche-toi.	OK-MP3
+taunt_cetait	C'était	OK-MP3
+taunt_pas	pas	OK-MP3
+taunt_debranche	Débranche	OK-MP3
+taunt_saute	avant que ça saute !	OK-MP3
+taunt_trappe	Celle-là. La trappe	OK-MP3
+taunt_regarde	Regarde encore. Tu as mal vu.	OK-MP3
+taunt_cles	L'ordre des clés :	OK-MP3
+taunt_rouge	Bascule le levier rouge maintenant !	OK-MP3
+taunt_hesite	Tu hésites. Le temps accélère.	OK-MP3
+taunt_fini	C'est fini. Tu as gagné. Pose la mallette.	OK-MP3
+taunt_couche2	Tu croyais avoir fini ? Je redémarre une seconde couche de verrous.	OK-MP3
+taunt_sceller	Ne touche pas au levier à capot rouge.	OK-MP3
+sabotage_joystick	Je prends tes commandes.	OK-MP3
+sabotage_fin	Je te les rends. Pour l'instant.	OK-MP3
+outcome_faux	Non. Chaque erreur me nourrit.	OK-MP3
+outcome_ok	Accepté. Pour l'instant.	OK-MP3
+outcome_trente	Trente secondes. Je sens ta peur.	OK-MP3
+outcome_dix	Dix.	OK-MP3
+outcome_victoire	Le lecteur se referme. Je reviendrai.	OK-MP3
+outcome_boom	Prévisible.	OK-MP3
+lettre_a	A.	OK-MP3
+lettre_b	B.	OK-MP3
+lettre_c	C.	OK-MP3
+lettre_d	D.	OK-MP3
+lettre_e	E.	OK-MP3
+lettre_f	F.	OK-MP3
+lettre_g	G.	OK-MP3
+lettre_h	H.	OK-MP3
+lettre_i	I.	OK-MP3
+lettre_j	J.	OK-MP3
+lettre_l	L.	OK-MP3
+lettre_m	M.	OK-MP3
+lettre_n	N.	OK-MP3
+lettre_o	O.	OK-MP3
+lettre_p	P.	OK-MP3
+lettre_r	R.	OK-MP3
+lettre_s	S.	OK-MP3
+lettre_t	T.	OK-MP3
+lettre_u	U.	OK-MP3
+lettre_v	V.	OK-MP3
+cable_rouge	le câble rouge	OK-MP3
+cable_noir	le câble noir	OK-MP3
+cable_jaune	le câble jaune	OK-MP3
+cable_vert	le câble vert	OK-MP3
+cable_bleu	le câble bleu	OK-MP3
+prise_1	dans la prise un.	OK-MP3
+prise_2	dans la prise deux.	OK-MP3
+prise_3	dans la prise trois.	OK-MP3
+prise_4	dans la prise quatre.	OK-MP3
+prise_5	dans la prise cinq.	OK-MP3
+clue_enc1_suivante	Signal un. Sur chaque encodeur rotatif, compose la lettre qui suit, sur l'anneau, chaque lettre du numéro de série, dans l'ordre. Puis clique.	OK-MP3
+clue_enc1_paires	Signal un. Les cinq lettres du numéro de série, échangées deux par deux : la deuxième, la première, la quatrième, la troisième, et la cinquième reste à sa place. Tourne les encodeurs, puis clique.	OK-MP3
+clue_trappe_gauche	Regarde les cinq barrettes. Ouvre la trappe de la couleur de la barrette tout à gauche, la numéro un.	OK-MP3
+clue_trappe_moyenne	Regarde les cinq barrettes. Ouvre la trappe de la couleur qui n'est ni la plus présente, ni la plus rare.	OK-MP3
+clue_sequence_plus1	Regarde la barre lumineuse. Retiens les lumières qui s'allument. Tape chaque position plus un, dans l'ordre.	OK-MP3
+clue_patch_echange	La baie banane. Intervertis	OK-MP3
+clue_patch2_echange	Deuxième couche. Intervertis	MODIFIEE
+patch_et	et	OK-MP3
+patch_echange_fin	— chacun prend la prise de l'autre.	OK-MP3
+clue_patch_debranche	La baie banane. Débranche	OK-MP3
+patch_laisse_deux	et laisse-les débranchés.	OK-MP3
+clue_patch_serie	La baie banane. Branche	OK-MP3
+clue_patch2_serie	Deuxième couche. Débranche	MODIFIEE
+patch_rang	dans la prise qui porte le rang, sur le numéro de série, de la lettre	OK-MP3
+clue_code1_envers	Code un. Tape les quatre fragments à l'envers : le dernier en premier. Oublie ceux que j'ai dits quand mon œil était rouge.	MODIFIEE
+clue_code1_plus1	Code un. Ajoute un à chaque fragment, dans l'ordre. Neuf devient zéro. Oublie ceux que j'ai dits quand mon œil était rouge.	MODIFIEE
+clue_code2_envers	Code deux. Les mêmes quatre fragments, à l'envers : le dernier en premier.	MODIFIEE
+clue_code2_rotation	Code deux. Les mêmes fragments, en commençant par le troisième : troisième, quatrième, premier, deuxième.	MODIFIEE
+clue_code2_decale	Code deux. Ajoute à chaque fragment le dernier chiffre du numéro de série, dans l'ordre. Garde seulement le chiffre des unités : neuf plus trois donne deux.	MODIFIEE
+clue_mot_suivante	Signal deux. J'épelle un mot. Sur chaque molette, mets la lettre qui vient juste après, sur l'anneau affiché à l'écran. L'anneau n'a ni K ni Q, et après V, on revient à A. Puis appuie sur une molette.	MODIFIEE
+obj_armer	Lève le capot bleu, puis bascule le levier.	OK-MP3
+obj_molettes_code	Molettes : forme cinq lettres, puis clique.	OK-MP3
+obj_trappe	Ouvre la bonne trappe.	OK-MP3
+obj_sequence	Observe la barre, puis tape au clavier.	OK-MP3
+obj_cables	Branche les câbles dans les bonnes prises.	OK-MP3
+obj_verrou	Joystick : guide le point au cercle vert.	OK-MP3
+obj_code	Tape le code sur le clavier.	OK-MP3
+obj_cles	Tourne les deux serrures dans le bon ordre.	NOUVELLE
+obj_mot	Tourne les molettes pour former le mot.	OK-MP3
+obj_cables2	Rebranche les câbles : nouvelle consigne.	OK-MP3
+obj_transmit	Lève le capot rouge, puis bascule le levier.	OK-MP3
+hint1_armer	Indice : le levier bleu. Lève son capot, puis bascule le levier vers le haut.	NOUVELLE
+hint2_armer	Premier geste : lever le capot bleu. Deuxième geste : basculer le levier dessous.	OK-MP3
+hint1_plaque	Indice : regarde le numéro de série, sur l'écran du bas. Ce sont ses cinq lettres qu'il faut.	OK-MP3
+hint1_barre	Indice : chaque barrette a deux moitiés. Compte les moitiés de chaque couleur, puis regarde la couleur des trappes A et B sur l'écran du bas.	MODIFIEE
+hint1_sequence	Indice : appuie sur Réécouter, puis regarde la barre. Chaque lumière a une position, de un à huit, depuis la gauche.	OK-MP3
+hint1_cables	Indice : chaque câble a une couleur. Les prises sont numérotées de un à cinq, de gauche à droite. Écoute bien la couleur et la prise.	OK-MP3
+hint1_verrou	Indice : le carré blanc, c'est toi. Les traits sont des murs. Si l'écran devient rouge, les commandes sont inversées.	OK-MP3
+hint1_code	Indice : les fragments de code sont les chiffres que je t'ai dictés après les étapes. Quand mon œil est rouge, le fragment est faux.	OK-MP3
+hint1_cles	Indice : la serrure un pèse le premier chiffre du numéro de série, la deux le deuxième.	NOUVELLE
+hint1_mot	Indice : appuie sur Réécouter pour entendre le mot épelé. L'écran du bas montre la lettre de chaque molette.	OK-MP3
+hint1_transmit	Indice : le levier rouge, à côté du bleu. Lève son capot, puis bascule le levier vers le haut.	NOUVELLE
+hint2_verrou	Le chemin existe toujours. Essaie d'abord vers la droite et vers le haut. Si l'écran est rouge, pousse dans le sens opposé.	OK-MP3
+hint2_transmit	Premier geste : lever le capot rouge. Deuxième geste : basculer le levier dessous.	OK-MP3
+hint_rappel_fragments	Rappel des vrais fragments, dans l'ordre :	OK-MP3
+hint2_enc1_ordre	Les cinq lettres du numéro de série, de gauche à droite : la première sur la molette un, et ainsi de suite.	OK-MP3
+hint2_enc1_envers	Les lettres de la plaque en partant de la droite : la dernière lettre va sur la molette un.	OK-MP3
+hint2_enc1_suivante	Pour chaque lettre de la plaque, avance d'un cran sur l'anneau : après A vient B. L'anneau a I et O, mais pas K.	OK-MP3
+hint2_enc1_paires	Lettres du numéro de série : la deuxième sur la molette un, la première sur la deux, la quatrième sur la trois, la troisième sur la quatre, la cinquième sur la cinq.	OK-MP3
+hint2_trappe_frequente	La couleur qui revient le plus souvent parmi les cinq barrettes.	OK-MP3
+hint2_trappe_rare	La couleur qu'on voit le moins souvent sur les cinq barrettes.	OK-MP3
+hint2_trappe_moyenne	Trois couleurs : ni celle qu'on voit le plus, ni celle qu'on voit le moins.	OK-MP3
+hint2_trappe_gauche	Regarde seulement le bout gauche de la barrette numéro un.	OK-MP3
+hint2_sequence_ordre	Tape la position de chaque lumière, dans l'ordre où elles s'allument. Un, c'est tout à gauche.	OK-MP3
+hint2_sequence_envers	Tape les positions en commençant par la dernière lumière allumée.	OK-MP3
+hint2_sequence_plus1	Pour chaque lumière, tape sa position plus un : la lumière quatre devient cinq.	OK-MP3
+hint2_patch_route	Prends le câble de la couleur dite et enfonce-le dans la prise au numéro dit. Si la prise est occupée, retire d'abord le câble qui s'y trouve.	MODIFIEE
+hint2_patch_echange	Débranche les deux câbles, puis branche chacun dans la prise de l'autre.	MODIFIEE
+hint2_patch_debranche	Retire les deux câbles dits de leurs prises et laisse-les pendre. Ne les rebranche pas.	MODIFIEE
+hint2_patch_serie	Lis les chiffres du numéro de série de gauche à droite : le premier chiffre, c'est la prise un, le deuxième, la prise deux, et ainsi de suite.	NOUVELLE
+hint2_patch_double	D'abord, débranche le premier câble dit. Ensuite, branche le second câble dans la prise dite.	OK-MP3
+hint2_code1_ordre	Tape les quatre vrais fragments, dans l'ordre où je les ai donnés.	OK-MP3
+hint2_code1_envers	Tape les vrais fragments en commençant par le dernier.	OK-MP3
+hint2_code1_plus1	Ajoute un à chaque vrai fragment : neuf devient zéro.	OK-MP3
+hint2_code2_envers	Tape les quatre fragments, en commençant par le dernier.	OK-MP3
+hint2_code2_rotation	Commence par le troisième fragment, puis le quatrième, puis le premier, puis le deuxième.	OK-MP3
+hint2_code2_decale	Ajoute à chaque fragment le dernier chiffre de la plaque. Si ça dépasse neuf, garde seulement le chiffre des unités.	OK-MP3
+hint2_cles_legere	Tourne d'abord la serrure au plus petit chiffre, puis l'autre.	NOUVELLE
+hint2_cles_lourde	Tourne d'abord la serrure au plus grand chiffre, puis l'autre.	NOUVELLE
+hint2_mot_ordre	Compose les lettres dans l'ordre où je les dis : la première sur la molette un.	OK-MP3
+hint2_mot_envers	J'épelle à l'envers : la dernière lettre entendue va sur la molette un.	OK-MP3
+hint2_mot_suivante	Avance d'un cran sur l'anneau : après J vient L, après P vient R, et après V, on revient à A.	MODIFIEE
+hint3_molette1	Dernier indice. La molette un :	OK-MP3
+hint3_trappe	Dernier indice. La bonne trappe est celle en	MODIFIEE
+hint3_premier_chiffre	Dernier indice. Le premier chiffre :	OK-MP3
+hint3_geste	Dernier indice. Premier geste : branche	OK-MP3
+hint3_debranche	Dernier indice. Premier geste : débranche	OK-MP3
+hint3_direction	Dernier indice. Depuis ta position, le point doit aller	OK-MP3
+hint3_serrure	Dernier indice. La première serrure à tourner : la numéro	OK-MP3
+dir_haut	vers le haut.	OK-MP3
+dir_bas	vers le bas.	OK-MP3
+dir_gauche	vers la gauche.	OK-MP3
+dir_droite	vers la droite.	OK-MP3
+obj_simon	Regarde les barrettes, puis enfonce une fiche dans leurs prises, dans le même ordre.	MODIFIEE
+clue_simon	Regarde les barrettes. Pour répondre, enfonce une fiche dans la prise sous chaque barrette, dans le même ordre. Si un câble est déjà dans cette prise, retire-le et rebranche-le. La série s'allonge à chaque tour.	MODIFIEE
+clue_simon_noir	Le câble noir pulse en violet.	OK-MP3
+hint1_simon	Indice : appuie sur Réécouter, sur l'écran du bas, et regarde quelle barrette s'allume. Enfonce une fiche dans la prise juste en dessous, dans le même ordre.	MODIFIEE
+hint2_simon	Une barrette, une prise. Une prise déjà occupée compte seulement si tu retires la fiche et la rebranches. Si tu te trompes, je rejoue la série.	MODIFIEE
+hint3_simon	Dernier indice. La première prise :	OK-MP3
+clue_mot_melange	Signal un. Les cinq lettres de l'écran du bas sont mélangées. Tourne les cinq molettes pour former le mot : la molette un porte la première lettre. Puis appuie sur une molette.	NOUVELLE
+theme_objet	C'est un objet.	NOUVELLE
+theme_nature	C'est dans la nature.	NOUVELLE
+theme_machine	C'est une machine.	NOUVELLE
+hint1_mot_melange	Indice : les cinq lettres sont sur l'écran du bas. Remets-les dans l'ordre pour faire un mot. Tourne une molette vers la droite pour la lettre suivante.	NOUVELLE
+hint2_mot_melange	Un mot de cinq lettres, une lettre par molette, de gauche à droite.	NOUVELLE
+hint3_mot_melange	Dernier indice. La première lettre :	NOUVELLE
+patch_rang_chiffre	dans la prise qui porte le rang, sur le numéro de série, du chiffre	NOUVELLE
+obj_mot_melange	Mot mêlé : forme le mot avec les lettres de l'écran du bas, puis appuie sur une molette.	NOUVELLE
+simon_notes	Écoute les notes.	NOUVELLE
+simon_envers	Cette fois, à l'envers.	NOUVELLE
+obj_trappe_joy	Ouvre la bonne trappe : joystick à gauche pour A, à droite pour B, puis appuie.	NOUVELLE
+obj_cles_ensemble	Prends les deux clés dans les trappes. Au vert, tourne-les ensemble.	NOUVELLE
+obj_cles_signal	Prends les deux clés dans les trappes. Au vert, tourne les serrures dans le bon ordre.	NOUVELLE
+cles_intro	Deux clés. Deux mains. Attends mon signal.	NOUVELLE
+cles_maintenant	Maintenant !	NOUVELLE
+cles_trop_tot	Trop tôt.	NOUVELLE
+cles_pas_ensemble	Pas ensemble. Recommence.	NOUVELLE
+cles_ensemble	Ensemble. Bien.	NOUVELLE
+hint1_cles_ensemble	Indice : les clés sont dans les trappes A et B. Mets-les dans les serrures, puis attends que les barrettes passent au vert.	NOUVELLE
+hint2_cles_ensemble	Au vert, tourne les deux clés en même temps. Le vert, pas ma voix.	NOUVELLE
+hint3_cles_ensemble	Dernier indice. Moins d'une seconde entre les deux clés.	NOUVELLE
+noir_coupe	Je coupe la lumière.	NOUVELLE
+noir_eclair	Un éclair. Une seule fois.	NOUVELLE
+code_bloque	Clavier bloqué. Respire.	NOUVELLE
+obj_noir	Dans le noir : guide le point au cercle vert. Appuie sur le joystick pour un éclair.	NOUVELLE
+hint1_noir	Indice : tu ne vois que les cases autour du point. Appuie sur le joystick : un éclair montre tout pendant une seconde, et coûte cinq secondes.	NOUVELLE
+patch_repos	D'abord, remets chaque câble dans sa prise : noir dans la un, bleu dans la deux, vert dans la trois, rouge dans la quatre, jaune dans la cinq.	NOUVELLE

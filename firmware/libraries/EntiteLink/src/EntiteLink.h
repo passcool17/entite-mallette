@@ -9,7 +9,7 @@
 namespace enl {
 
 static const uint32_t MAGIC = 0x35544E45;  // "ENT5"
-static const uint8_t LINK_VER = 1, LINK_CHANNEL = 1;
+static const uint8_t LINK_VER = 2, LINK_CHANNEL = 1;   // v2 (Nov 30): S3bIn.bootId, Cyd2 help/arg — flash all 4 boards together
 enum Role : uint8_t { ALL = 0xFF, HUB = 1, S3B = 2, CYD1 = 3, CYD2 = 4 };
 inline const char *roleName(uint8_t r) { return r == HUB ? "HUB" : r == S3B ? "S3B" : r == CYD1 ? "CYD1" : r == CYD2 ? "CYD2" : "?"; }
 
@@ -35,8 +35,9 @@ struct __attribute__((packed)) S3bIn {
   uint8_t keySeq;      // nombre total de touches (mod 256) ; keys[3] = la plus récente
   char keys[4];
   uint8_t touchSeq;    // nombre total de contacts de prise (une fiche qui ENTRE dans une prise) ; touches[3] = la plus récente
-  uint8_t touches[4];
+  uint8_t touches[4];  // 0xFF = vide (jamais 0 : 0 = prise 1)
   uint8_t bench;       // 1 = le 2e S3 est en mode banc
+  uint32_t bootId;     // tiré au démarrage : un nouveau bootId = le 2e S3 a redémarré -> le hub resynchronise les compteurs
 };
 // hub -> 2e S3
 enum ServoAct : uint8_t { SV_NONE = 0, SV_CLOSE = 1, SV_OPEN = 2, SV_SHAKE = 3, SV_DETACH = 4, SV_SWEEP_TEST = 5 };
@@ -51,11 +52,14 @@ enum Cyd2Mode : uint8_t { C_IDLE = 0, C_ARM, C_LETTERS, C_CODE, C_SIMON, C_MAZE,
 struct __attribute__((packed)) Cyd2 {
   uint8_t mode, step;
   char serial[6]; uint16_t lot;
-  char text[12];        // lettres / points du code / « BLOQUÉ » …
-  char sub[24];         // ligne secondaire (score, « SIMON 2/5 »)
+  char text[12];        // lettres des molettes / points du code (pas de texte de langue : voir help)
+  char sub[24];         // lettres mêlées (étape 1)
   uint8_t walls[25];    // labyrinthe (bits N1 E2 S4 W8), 0xFF = case cachée (étape 9)
   int8_t px, py, gx, gy;
-  uint8_t flags;        // bit0 sabotage, bit1 éclair, bit2 glitch, bit3 voix en cours
+  uint8_t help;         // texte d'aide (etx::Id, EntiteText.h), 0xFF = aucun
+  uint8_t arg[6];       // selon le mode : Simon {tour, total, à toi} ; trappe {couleur A, couleur B, choix} ; baie {prise 1..5 : n° du câble +1, 0 = vide} ;
+                        // lettres {score+1, anneau} ; labyrinthe {éclairs} ; clés {remettre droites}
+  uint8_t flags;        // bit0 sabotage, bit1 éclair, bit2 glitch, bit3 voix en cours, bit4 clavier bloqué, bit5 baie : câbles au repos demandés
   uint16_t timeLeft;    // s
   uint8_t battPct;
 };

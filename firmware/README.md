@@ -12,7 +12,8 @@ Jeu : port du web **v0.5.4** (`js/game.js`, `js/app.js`, `js/guide.js`). Même g
 | `entite_s3b/` | ESP32-S3 N16R8 (2e) | clavier, baie banane, serrures, leviers, 2 SG90 |
 | `entite_cyd1/` | CYD 1 (couvercle) | l'œil |
 | `entite_cyd2/` | CYD 2 (base) | n° de série, lettres, code, labyrinthe, RÉÉCOUTER / INDICE |
-| `libraries/` | — | `EntiteGame` (tirage), `EntiteLink` (ESP-NOW), `EntiteCyd` (commun CYD) |
+| `libraries/` | — | `EntiteGame` (tirage), `EntitePuzzles` (logique des énigmes, testée sur PC), `EntiteText` (textes d'écran EN + FR), `EntiteLink` (ESP-NOW), `EntiteCyd` (commun CYD) |
+| `textes/` | — | `voix-en.tsv` (répliques réécrites, anglais source), `voix-fr.tsv` (**liste finale** des répliques françaises + statut MP3) |
 
 Liaison : **ESP-NOW** en diffusion, canal 1. Pas de fil de données. Aucune autre émission radio.
 
@@ -29,6 +30,20 @@ Les 4 cartes :
 ```bash
 tools/build_all.sh
 ```
+
+Tests sur PC (aucune carte) :
+
+```bash
+tools/test_game.sh
+```
+
+```bash
+tools/test_puzzles.sh
+```
+
+`test_puzzles.sh` simule : Simon 120 parties de 22 tours (fiches banane avec rebonds, coupures de contact 20-100 ms,
+fiche entre 2 prises, 15 % de paquets ESP-NOW perdus, redémarrage du 2e S3), lettres, trappe, baie, codes, clés,
+labyrinthes sur 304 graines, et chaque texte d'écran EN/FR (police cp437 du CYD, largeur 320 px).
 
 ## Flasher (avec l'accord de Pascal)
 
@@ -95,7 +110,10 @@ Ordre conseillé (une carte à la fois d'abord) :
 Aucune voix n'est créée ni modifiée ici. `tools/make_voice_fs.sh` copie octet pour octet :
 - `intro` / `depart` = **originaux v0.1.5** (`voix/raw/*_elevenlabs.mp3`, md5 de `voix/RECETTE-VOIX.md` vérifiés) ;
 - les autres mp3 `mp3Ready` du manifeste (ceux du web v0.5.4). 27 sont vérifiés recette (v0.1.5 + lot v0.3) ; les autres (passe v0.2.5g) sont notés `a_confirmer` dans `_voix.txt`.
-- **36 répliques n'ont pas de mp3** (`_absentes.txt`, ex. `clue_mot_melange`, `cles_intro`, `obj_trappe_joy`, `noir_coupe`…). Le hub les saute et l'écrit au série (`[voix] manquante : …`). Pour les ajouter : générer selon la recette (Voix), déposer `voix/<id>.mp3`, `mp3Ready: true`, refaire l'image.
+- Liste finale : `textes/voix-fr.tsv` (id, texte, statut). **37 NOUVELLE** (aucun mp3), **22 MODIFIEE** (mp3 existant mais
+  texte changé le 30 nov. : l'ancien mp3 reste en secours, listé dans `_a_reenregistrer.txt`), le reste OK-MP3.
+- Un mp3 final pour la mallette se dépose dans `textes/mp3/<id>.mp3` (recette v0.1.5, voix bot) ; il passe avant celui du web.
+  Le hub saute une réplique absente et l'écrit au série (`[voix] manquante : …`).
 
 ## À confirmer sur le matériel (réglages dans `entite_hub/config.h` et en tête de `entite_s3b.ino`)
 
@@ -108,6 +126,23 @@ Aucune voix n'est créée ni modifiée ici. `tools/make_voice_fs.sh` copie octet
 - Barrettes : sens de chaque barrette en zigzag (`BAR_REVERSED_MASK`), luminosité max `LED_MAX` (pile 3 A).
 - Couleurs physiques des câbles B1–B5 = noir, bleu, vert, rouge, jaune (`PORT_WIRE`).
 - Tactile CYD : calibration (`CAL`).
+
+## Changements du 30 nov. (revue des énigmes)
+
+- **Bug Simon (fiches banane)** : une coupure de contact de plus de 30 ms quand on bouge une fiche déjà enfoncée était
+  vue comme « retirée puis rebranchée » = un 2e contact sur la même prise = erreur juste après la 1re couleur.
+  Maintenant (`PlugTracker`) : une fiche doit rester sortie 150 ms pour compter comme retirée, entrée 20 ms pour compter.
+  Aussi : le 2e S3 envoie un `bootId` ; s'il redémarre, le hub resynchronise (avant : jusqu'à 4 vieux contacts relus,
+  et les cases vides valaient 0 = prise 1 = la 1re couleur) et rejoue le tour Simon sans pénalité.
+- Simon : fenêtres de saisie plus longues que le web (moyen 12 s / 6 s, difficile 10 s / 5,5 s ; web 8/2,5 et 6/2 s) :
+  déplacer une fiche prend plus de temps que toucher un écran. **Écart voulu avec le web.**
+- Baie (étapes 4 et 10) : la consigne part seulement quand chaque câble est dans sa prise (noir 1, bleu 2, vert 3,
+  rouge 4, jaune 5) — réplique `patch_repos`. Le web remet les câbles droits tout seul ; une vraie mallette ne peut pas.
+  Pas de « fiche fautive renvoyée » comme le web (pas de servo sur les câbles) : seulement pas de succès.
+- Trappe : l'écran du bas montre la couleur des trappes A et B (le web a un liseré ; la mallette n'en a pas).
+- Écran du bas : une aide courte par étape, textes dans `libraries/EntiteText` (anglais d'abord, puis français ;
+  `-DENTITE_LANG_EN` pour l'anglais). Labyrinthe : toi = carré blanc, cible = cercle vert (comme les répliques).
+- Liaison ESP-NOW v2 : **flasher les 4 cartes ensemble** (une carte v1 et une v2 s'ignorent).
 
 ## Différences avec le web
 

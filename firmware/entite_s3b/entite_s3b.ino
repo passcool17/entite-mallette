@@ -3,8 +3,9 @@
 // Banc : taper TEST dans le moniteur série (115200), ou garder « # » appuyé au démarrage, ou commande BENCH du hub.
 #include <ESP32Servo.h>
 #include <EntiteLink.h>
+#include <EntitePuzzles.h>
 
-#define FW_VERSION "s3b-1.0.0"
+#define FW_VERSION "s3b-1.1.0"
 // ---- broches FINAL (Pascal 09:16 / 09:54) — ne pas changer
 static const uint8_t ROW[4] = {4, 5, 6, 7};          // clavier R1–R4 (sorties, LOW pour lire)
 static const uint8_t COL[4] = {8, 9, 10, 11};        // clavier C1–C4 (INPUT_PULLUP)
@@ -48,22 +49,20 @@ void pollKeypad() {
 }
 
 // ---------- baie banane : on tire une ligne à LOW, les autres en haute impédance, on lit les 5 prises
-int8_t plugRaw[5], plugCnt[5];
+// Anti-rebond et « contacts » : entite::PlugTracker (EntitePuzzles.h, testé sur PC). Une fiche doit rester SORTIE 150 ms
+// pour compter comme retirée (une coupure de contact quand on bouge la fiche n'est plus un 2e contact = bug Simon du 30 nov.).
+entite::PlugTracker plugs;
 void scanCables() {
-  int8_t now[5];
+  int8_t now[5], ev[5];
   for (int c = 0; c < 5; c++) {
     pinMode(LINE[c], OUTPUT); digitalWrite(LINE[c], LOW); delayMicroseconds(30);
     int s = -1, n = 0; for (int j = 0; j < 5; j++) if (!digitalRead(JACK[j])) { s = j; n++; }
     pinMode(LINE[c], INPUT);
     now[c] = n > 1 ? -2 : s;
   }
-  for (int c = 0; c < 5; c++) {
-    if (now[c] != plugRaw[c]) { plugRaw[c] = now[c]; plugCnt[c] = 0; continue; }
-    if (plugCnt[c] < 3 && ++plugCnt[c] == 3 && st.plug[c] != now[c]) {
-      if (now[c] >= 0) { memmove(st.touches, st.touches + 1, 3); st.touches[3] = now[c]; st.touchSeq++; }   // une fiche entre dans une prise
-      st.plug[c] = now[c]; dirty = true;
-    }
-  }
+  int ne = plugs.update(millis(), now, ev);
+  for (int i = 0; i < ne; i++) { memmove(st.touches, st.touches + 1, 3); st.touches[3] = ev[i]; st.touchSeq++; dirty = true; }   // une fiche entre dans une prise
+  for (int c = 0; c < 5; c++) if (st.plug[c] != plugs.stable[c]) { st.plug[c] = plugs.stable[c]; dirty = true; }
 }
 
 // ---------- servos (rail LM2596 réglé 5,0–5,2 V AVANT tout branchement)
@@ -145,11 +144,13 @@ void setup() {
   Serial.begin(115200); delay(300);
   for (int r = 0; r < 4; r++) { pinMode(ROW[r], OUTPUT); digitalWrite(ROW[r], HIGH); }
   for (int c = 0; c < 4; c++) pinMode(COL[c], INPUT_PULLUP);
-  for (int c = 0; c < 5; c++) { pinMode(LINE[c], INPUT); pinMode(JACK[c], INPUT_PULLUP); st.plug[c] = -1; plugRaw[c] = -1; }
+  for (int c = 0; c < 5; c++) { pinMode(LINE[c], INPUT); pinMode(JACK[c], INPUT_PULLUP); st.plug[c] = -1; }
+  memset(st.touches, 0xFF, 4);   // 0xFF = case vide (0 serait la prise 1)
   for (int i = 0; i < 2; i++) { locks[i].pin = LOCK[i]; levers[i].pin = LEVER[i]; pinMode(LOCK[i], INPUT_PULLUP); pinMode(LEVER[i], INPUT_PULLUP); locks[i].stable = locks[i].last = digitalRead(LOCK[i]); levers[i].stable = levers[i].last = digitalRead(LEVER[i]); }
   ESP32PWM::allocateTimer(0); ESP32PWM::allocateTimer(1);
   Serial.printf("\nEntite 2e S3 %s\n", FW_VERSION);
   if (!L.begin(enl::S3B)) Serial.println("ESP-NOW init FAIL");
+  st.bootId = (esp_random() ^ micros()) | 1;   // radio active = vrai aléa ; nouveau bootId = le hub voit un redémarrage
   Serial.println("MAC " + L.mac() + " — tape TEST pour le banc");
   bool bootBench = scanKeypad() == '#';
   if (bootBench) { Serial.println("# tenu au demarrage : banc"); runBench(false); }
@@ -170,5 +171,5 @@ void loop() {
     else if (m.h.type == enl::BENCH && m.len >= 1 && m.data[0]) runBench(false);
   }
   if (dirty || millis() - lastSend > 250) { L.send(enl::HUB, enl::S3B_IN, &st, sizeof st); lastSend = millis(); dirty = false; }
-  while (Serial.available()) { char ch = Serial.read(); if (ch == '\n' || ch == '\r') { line.trim(); line.toUpperCase(); if (line == "TEST") runBench(false); else if (line == "STATE") Serial.printf("plug %d %d %d %d %d locks %d levers %d keys %u\n", st.plug[0], st.plug[1], st.plug[2], st.plug[3], st.plug[4], st.locks, st.levers, st.keySeq); line = ""; } else line += ch; }
+  while (Serial.available()) { char ch = Serial.read(); if (ch == '\n' || ch == '\r') { line.trim(); line.toUpperCase(); if (line == "TEST") runBench(false); else if (line == "STATE") Serial.printf("plug %d %d %d %d %d locks %d levers %d keys %u touches %u boot %08lx\n", st.plug[0], st.plug[1], st.plug[2], st.plug[3], st.plug[4], st.locks, st.levers, st.keySeq, st.touchSeq, (unsigned long)st.bootId); line = ""; } else line += ch; }
 }

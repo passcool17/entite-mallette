@@ -12,8 +12,9 @@
 #include <XPT2046_Touchscreen.h>
 #include <Preferences.h>
 #include <EntiteLink.h>
+#include <EntiteText.h>
 
-#define CYD_FW_VERSION "cyd-1.0.0"
+#define CYD_FW_VERSION "cyd-1.1.0"
 // ---- broches de la carte (fixes, ne pas réutiliser)
 static const int TFT_MISO = 12, TFT_MOSI = 13, TFT_SCK = 14, TFT_CS = 15, TFT_DC = 2, TFT_BL = 21;
 static const int T_CLK = 25, T_MISO = 39, T_MOSI = 32, T_CS = 33, T_IRQ = 36;
@@ -36,9 +37,19 @@ bool touchXY(int &x, int &y, int &z) {
   x = constrain(x, 0, tft.width() - 1); y = constrain(y, 0, tft.height() - 1); return true;
 }
 bool touchRaw(int &rx, int &ry) { if (!ts.touched()) return false; TS_Point p = ts.getPoint(); rx = p.x; ry = p.y; return true; }
+// textes UTF-8 (EntiteText.h) -> cp437 de la police classique (accents français)
 void centerText(const char *s, int y, uint8_t size, uint16_t col, uint16_t bg = ILI9341_BLACK) {
-  tft.setTextSize(size); tft.setTextColor(col, bg); int16_t x1, y1; uint16_t w, h; tft.getTextBounds(s, 0, 0, &x1, &y1, &w, &h);
-  tft.setCursor((tft.width() - w) / 2, y); tft.print(s);
+  char b[160]; etx::toCp437(s, b, sizeof b);
+  tft.setTextSize(size); tft.setTextColor(col, bg); int16_t x1, y1; uint16_t w, h; tft.getTextBounds(b, 0, 0, &x1, &y1, &w, &h);
+  tft.setCursor((tft.width() - w) / 2, y); tft.print(b);
+}
+// texte coupé aux mots dans une boîte (x, y, largeur w), au plus maxLines lignes ; renvoie la hauteur utilisée
+int wrapText(const char *s, int x, int y, int w, uint8_t size, uint16_t col, int maxLines) {
+  char b[200]; etx::toCp437(s, b, sizeof b); int st[12], ln[12]; int maxC = w / (6 * size);
+  int n = etx::wrapLines(b, maxC, st, ln, maxLines > 12 ? 12 : maxLines); if (n > maxLines) n = maxLines;
+  tft.setTextSize(size); tft.setTextColor(col, ILI9341_BLACK);
+  for (int i = 0; i < n; i++) { char l[64]; int k = ln[i] < 63 ? ln[i] : 63; memcpy(l, b + st[i], k); l[k] = 0; tft.setCursor(x, y + i * (8 * size + 2)); tft.print(l); }
+  return n * (8 * size + 2);
 }
 
 // ---------------- banc
@@ -49,7 +60,7 @@ void calibrate() {
   for (int k = 0; k < 2; k++) {
     tft.fillScreen(ILI9341_BLACK); int cx = k ? tft.width() - 20 : 20, cy = k ? tft.height() - 20 : 20;
     tft.drawFastHLine(cx - 10, cy, 21, ILI9341_WHITE); tft.drawFastVLine(cx, cy - 10, 21, ILI9341_WHITE);
-    centerText(k ? "TOUCHE LA CROIX EN BAS A DROITE" : "TOUCHE LA CROIX EN HAUT A GAUCHE", 110, 1, ILI9341_WHITE);
+    centerText(etx::tx(k ? etx::CAL_BR : etx::CAL_TL), 110, 1, ILI9341_WHITE);
     while (ts.touched()) delay(10);
     uint32_t t0 = millis(); bool got = false;
     while (millis() - t0 < 20000 && !got) { if (touchRaw(rx, ry)) { delay(80); if (touchRaw(rx, ry)) got = true; } delay(10); }
@@ -72,7 +83,7 @@ void runBench() {
   blog("[2] DEL RVB de la carte : R, V, B");
   rgb(1, 0, 0); delay(400); rgb(0, 1, 0); delay(400); rgb(0, 0, 1); delay(400); rgb(0, 0, 0);
   blog("[3] Tactile 30 s : touche les 4 coins (coordonnees au serie). Tape CAL au serie pour calibrer.");
-  tft.fillScreen(ILI9341_BLACK); centerText("TOUCHE LES 4 COINS", 100, 2, ILI9341_YELLOW);
+  tft.fillScreen(ILI9341_BLACK); centerText(etx::tx(etx::TOUCH_CORNERS), 100, 2, ILI9341_YELLOW);
   bool q[4] = {}; uint32_t t0 = millis(), lastP = 0; String line;
   while (millis() - t0 < 30000) {
     int x, y, z; if (touchXY(x, y, z) && millis() - lastP > 120) {

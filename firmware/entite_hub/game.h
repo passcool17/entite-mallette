@@ -4,11 +4,13 @@
 #pragma once
 #include <EntiteGame.h>
 #include <EntiteLink.h>
+#include <EntitePuzzles.h>
+#include <EntiteText.h>
 #include "hw.h"
 using namespace entite;
 
 enum Phase : uint8_t { PH_ARM_WAIT_DOWN, PH_ARM, PH_PLAY, PH_WIN, PH_BOOM, PH_BENCH };
-struct S3bView { enl::S3bIn in = {}; bool seen = false; uint32_t at = 0; uint8_t keySeq = 0, touchSeq = 0; bool init = false; };
+struct S3bView { enl::S3bIn in = {}; uint32_t at = 0; bool init = false; RingRx keys, touches; };   // RingRx : compteurs + bootId (EntitePuzzles.h)
 
 struct Game {
   Run run; Phase phase = PH_ARM_WAIT_DOWN; int step = 0;
@@ -23,16 +25,18 @@ struct Game {
   // étape 2
   int trapSel = -1; bool trapOpen[2] = {false, false}; uint32_t barT0 = 0; bool waitBarT0 = false; uint32_t shakeUntil = 0;
   // étape 3 (Simon)
-  struct { int len = 0, round = 0; uint8_t ph = 0; uint32_t t0 = 0, deadline = 0, resumeAt = 0; int step = 36, gap = 200; std::vector<int> input; bool taunted = false; int flashS = -1; uint32_t flashT = 0; bool flashErr = false; int lastNote = -1; } sim;
+  SimonCore sim; bool simTaunted = false; int simFlashS = -1; uint32_t simFlashT = 0; bool simFlashErr = false;   // logique : EntitePuzzles.h
   // étapes 5 et 9
   int px = 0, py = 0; uint32_t cueEndAt = 0; bool swapDone = false; uint32_t glitchUntil = 0;
   int flashes = 0; uint32_t flashUntil = 0; bool sabotage = false; uint32_t sabT = 0, sabEnd = 0; bool noirPending = false;
   // étapes 6 et 11
-  std::string code; uint32_t codeLockUntil = 0;
+  CodeEntry code;
   // étape 7
-  struct { uint8_t ph = 0; int alerts = 0; uint32_t nextAt = 0, signalAt = 0, first = 0; std::vector<int> turned; bool waitRelease = false; } k7;
+  KeysCore keys;
   // étape 10
   uint32_t pclockT0 = 0; int pclockTotal = 0; bool waitPclock = false;
+  // étapes 4 et 10 : la consigne ne part que quand chaque câble est dans sa prise (le web les remet droits tout seul)
+  bool patchReady = false;
   // étape 12 / leviers
   uint8_t prevLevers = 0, prevLocks = 0; bool txHeld = false;
   uint32_t endAt = 0;
@@ -102,7 +106,7 @@ std::vector<std::string> hintCues(int step, int level) {
     case 1: return {"hint3_mot_melange", "lettre_" + lower1(R.word1[0])};
     case 8: return {"hint3_molette1", "lettre_" + lower1(RING[R.enc2[0]])};
     case 2: return {"hint3_trappe", couleur(R.trapColors[R.trap])};
-    case 3: { static const char *SC[5] = {"noir", "bleu", "vert", "rouge", "jaune"}; bool rev = R.simonT.lastReversed && g.sim.len == R.simonT.target;
+    case 3: { static const char *SC[5] = {"noir", "bleu", "vert", "rouge", "jaune"}; bool rev = g.sim.ph != SimonCore::S_OFF && g.sim.reversed();
       return {"hint3_simon", std::string("couleur_") + SC[rev ? R.simonSeq[R.simonT.target - 1] : R.simonSeq[0]]}; }
     case 6: return {"hint3_premier_chiffre", chiffre(R.code1[0] - '0')};
     case 11: return {"hint3_premier_chiffre", chiffre(R.code2[0] - '0')};
@@ -125,33 +129,39 @@ void giveHint(int level, bool autoHint = false) {
   if (cost) g.remaining -= cost;
   Serial.printf("[jeu] indice %d (etape %d) -%d s\n", level, k, cost);
   voice(hintCues(k, level), false, true);
-  if (k == 3 && level <= 2) simonReplay(0);
+  if (k == 3 && level <= 2) { simonReplay(0); g.waitCue = true; g.afterCue = 3; }   // le tour se rejoue après la voix (comme le web)
 }
 
 // ---------------- déroulé
 void setEncRandom() { for (int i = 0; i < 5; i++) g.encPos[i] = esp_random() % DETENTS; g.encTaunted = false; g.melScore = -1; }
+// étapes 4 / 10 : câbles au repos d'abord, puis la consigne (et le chrono de la barrette 1 à l'étape 10)
+void patchGo() {
+  g.patchReady = true; int n = g.step; std::vector<std::string> v = {objectiveId(g.run, n)}; for (auto &x : g.run.cues[n]) v.push_back(x);
+  voice(v);
+  if (n == 4) pressure(6000, 4); else { g.waitCue = true; g.afterCue = 10; if (g.run.wire2False) pressure(6000, 10); }
+}
+void patchStart() { if (patchRest(s3b.in.plug)) patchGo(); else voice1("patch_repos"); }
 void nextStep(int n) {
-  g.step = n; g.hint = 0; g.codeLockUntil = 0; g.pressAt = 0; g.waitCue = false; g.afterCue = 0; progress();
-  g.sim.ph = 0;
+  g.step = n; g.hint = 0; g.code = CodeEntry(); g.pressAt = 0; g.waitCue = false; g.afterCue = 0; progress();
+  g.sim.ph = SimonCore::S_OFF; g.patchReady = false;
   std::string O = objectiveId(g.run, n);
   auto C = [&](int k) { std::vector<std::string> v = {O}; for (auto &x : g.run.cues[k]) v.push_back(x); return v; };
   Serial.printf("[jeu] etape %d/12\n", n);
   switch (n) {
     case 1: setEncRandom(); voice(C(1)); if (g.run.encFalse) pressure(4000, 1); break;
     case 2: g.trapSel = -1; g.barT0 = 0; voice(C(2)); g.waitCue = true; g.afterCue = 2; pressure(5500, 2); break;
-    case 3: g.code = ""; g.sim = {}; g.sim.len = g.run.simonT.start; g.sim.ph = 1; voice(C(3)); g.waitCue = true; g.afterCue = 3; break;
-    case 4: voice(C(4)); pressure(6000, 4); break;
+    case 3: g.sim.begin(g.run.simonSeq, g.run.simonT, millis()); g.simTaunted = false; g.simFlashT = 0; voice(C(3)); g.waitCue = true; g.afterCue = 3; break;
+    case 4: patchStart(); break;
     case 5: g.px = g.run.maze1.sx; g.py = g.run.maze1.sy; g.swapDone = false; g.glitchUntil = 0; g.cueEndAt = 0;
       voice({O, "clue_verrou"}); g.waitCue = true; g.afterCue = 5; pressure(9000, 5); break;
-    case 6: g.code = ""; voice(C(6)); pressure(6000, 6); break;
+    case 6: voice(C(6)); pressure(6000, 6); break;
     case 7: { int other = (g.run.trap + 1) % 2; if (!g.trapOpen[other]) { servo(other, enl::SV_OPEN); g.trapOpen[other] = true; }
-      g.k7 = {}; voice(C(7)); g.waitCue = true; g.afterCue = 7; break; }
+      g.keys.begin(g.run.vKeys == "ensemble", g.run.keyOrder, g.run.hard); voice(C(7)); g.waitCue = true; g.afterCue = 7; break; }
     case 8: setEncRandom(); voice(C(8)); if (g.run.encFalse) pressure(5000, 8); break;
     case 9: g.px = g.run.maze2.sx; g.py = g.run.maze2.sy; g.flashes = g.run.hard ? 1 : 2; g.flashUntil = 0; g.sabotage = false; g.sabT = millis() + 5000;
       voice({O}); g.waitCue = true; g.afterCue = 9; break;
-    case 10: g.pclockTotal = g.run.hard ? PATCH_CLOCK_DIFF : PATCH_CLOCK_MOYEN; g.pclockT0 = 0; voice(C(10)); g.waitCue = true; g.afterCue = 10;
-      if (g.run.wire2False) pressure(6000, 10); break;
-    case 11: g.code = ""; voice(C(11)); pressure(7000, 11); break;
+    case 10: g.pclockTotal = g.run.hard ? PATCH_CLOCK_DIFF : PATCH_CLOCK_MOYEN; g.pclockT0 = 0; patchStart(); break;
+    case 11: voice(C(11)); pressure(7000, 11); break;
     case 12: voice({O, "clue_transmit"}); voice1("taunt_sceller", true); break;
   }
 }
@@ -170,35 +180,23 @@ void endGame(bool win) {
   Serial.printf("[jeu] FIN : %s, erreurs %d, reste %.0f s\n", win ? "VICTOIRE" : "ECHEC", g.errors, g.remaining);
 }
 
-// ---------------- Simon
-void simonReplay(uint32_t delayMs) { if (g.step != 3 || !g.sim.ph) return; g.sim.ph = 1; g.sim.input.clear(); g.sim.resumeAt = millis() + delayMs; }
-bool simonReversed() { return g.run.simonT.lastReversed && g.sim.len == g.run.simonT.target; }
-int simonWant(int i) { int n = g.sim.len; return simonReversed() ? g.run.simonSeq[n - 1 - i] : g.run.simonSeq[i]; }
-void simonPlay() {
-  double f = g.run.simonT.speedup ? pow(SIMON_SPEEDUP, g.sim.round) : 1;
-  g.sim.step = std::max(SIMON_STEP_MIN, (int)lround(SIMON_STEP_MS * f)); g.sim.gap = std::max(SIMON_GAP_MIN, (int)lround(SIMON_GAP_MS * f));
-  g.sim.ph = 2; g.sim.t0 = millis(); g.sim.input.clear(); g.sim.lastNote = -1;
-}
-void simonFail() { g.sim.flashS = -1; g.sim.flashErr = true; g.sim.flashT = millis(); bad(8); g.sim.ph = 1; g.sim.input.clear(); g.sim.resumeAt = millis() + 1400; }
+// ---------------- Simon (logique : entite::SimonCore, EntitePuzzles.h, testée sur PC)
+void simonReplay(uint32_t delayMs) { if (g.step != 3) return; g.sim.replay(millis(), delayMs); }
 void simonTouch(int s) {
-  if (g.sim.ph != 3) return;   // pendant la lecture : ne compte pas
-  if (s != simonWant(g.sim.input.size())) { simonFail(); return; }
-  g.sim.input.push_back(s); g.sim.flashS = s; g.sim.flashErr = false; g.sim.flashT = millis(); audioTone(SIMON_NOTES[s], 200); progress();
-  if ((int)g.sim.input.size() < g.sim.len) { g.sim.deadline = millis() + g.run.simonT.between; return; }
-  if (g.sim.len >= g.run.simonT.target) { g.sim.ph = 0; good(4, 1); return; }
-  g.sim.len++; g.sim.round++; g.sim.ph = 1; g.sim.input.clear();
-  if (simonReversed()) { voice1("simon_envers", false, true); g.sim.resumeAt = millis() + 700; g.waitCue = true; g.afterCue = 3; }
-  else g.sim.resumeAt = millis() + 700;
+  uint32_t now = millis(); SimonCore::Ev e = g.sim.touch(now, s);
+  Serial.printf("[simon] prise %d -> %d (tour %d, %u/%d)\n", s + 1, e, g.sim.len, (unsigned)g.sim.input.size(), g.sim.len);
+  if (e == SimonCore::S_IGNORED) { audioTone(700, 20); return; }   // pendant la lecture : ne compte pas
+  if (e == SimonCore::S_FAIL) { g.simFlashS = -1; g.simFlashErr = true; g.simFlashT = now; bad(8); return; }
+  g.simFlashS = s; g.simFlashErr = false; g.simFlashT = now; audioTone(SIMON_NOTES[s], 200); progress();
+  if (e == SimonCore::S_SOLVED) { good(4, 1); return; }
+  if (e == SimonCore::S_ROUND_REVERSED) { voice1("simon_envers", false, true); g.waitCue = true; g.afterCue = 3; }
 }
 void simonTick() {
-  uint32_t now = millis();
-  if (g.sim.ph == 1 && !g.waitCue && now >= g.sim.resumeAt) simonPlay();
-  if (g.sim.ph == 2) {
-    int beat = SIMON_SWEEPS * SIMON_LEDS * g.sim.step, per = beat + g.sim.gap; int t = now - g.sim.t0, k = t / per;
-    if (k < g.sim.len && k != g.sim.lastNote && (t - k * per) < beat) { g.sim.lastNote = k; audioTone(SIMON_NOTES[g.run.simonSeq[k]], beat); }
-    if (t >= g.sim.len * per) { g.sim.ph = 3; g.sim.deadline = now + g.run.simonT.first; if (!g.sim.taunted) { g.sim.taunted = true; pressure(1500, 3); } }
-  }
-  if (g.sim.ph == 3 && now > g.sim.deadline) simonFail();
+  uint32_t now = millis(); int note = -1;
+  SimonCore::Ev e = g.sim.tick(now, g.waitCue, &note);
+  if (e == SimonCore::S_NOTE) audioTone(SIMON_NOTES[note], g.sim.beatMs());
+  if (e == SimonCore::S_INPUT_OPEN && !g.simTaunted) { g.simTaunted = true; pressure(1500, 3); }
+  if (e == SimonCore::S_TIMEOUT) { g.simFlashS = -1; g.simFlashErr = true; g.simFlashT = now; bad(8); Serial.println("[simon] trop lent"); }
 }
 
 // ---------------- labyrinthes
@@ -211,59 +209,53 @@ void mazeMove(int d) {
 }
 
 // ---------------- baie banane
-bool patchDone(const Patch &p) {
-  for (int c = 0; c < 5; c++) { if (p.req[c] == REQ_FREE) continue; if (p.req[c] == REQ_OUT ? s3b.in.plug[c] != -1 : s3b.in.plug[c] != p.req[c]) return false; }
-  return true;
-}
+bool patchDone(const Patch &p) { return patchSolved(p, s3b.in.plug); }
 
-// ---------------- clavier
+// ---------------- clavier (logique : entite::CodeEntry)
 void keypadKey(char k) {
   if (g.phase != PH_PLAY || (g.step != 6 && g.step != 11)) return;
-  if (millis() < g.codeLockUntil) { audioTone(120, 80); return; }
-  if (k < '0' || k > '9') { if (k == '*' || k == 'D') g.code = ""; return; }   // * ou D = effacer
-  g.code += k; audioTone(1200, 25); progress();
-  if (g.code.size() < 4) return;
-  const std::string &want = g.step == 6 ? g.run.code1 : g.run.code2;
-  if (g.code == want) good(g.step == 6 ? 7 : 12);
-  else { g.code = ""; g.codeLockUntil = millis() + KEYPAD_LOCK_MS; bad(5); voice1("code_bloque"); }
+  CodeEntry::Res r = g.code.key(millis(), k, g.step == 6 ? g.run.code1 : g.run.code2);
+  switch (r) {
+    case CodeEntry::C_LOCKED: audioTone(120, 80); break;
+    case CodeEntry::C_DIGIT: audioTone(1200, 25); progress(); break;
+    case CodeEntry::C_CLEARED: audioTone(600, 40); progress(); break;
+    case CodeEntry::C_RIGHT: good(g.step == 6 ? 7 : 12); break;
+    case CodeEntry::C_WRONG: bad(5); voice1("code_bloque"); break;
+    default: break;   // # A B C : rien
+  }
 }
 
-// ---------------- clés (étape 7)
-void keysArm() {   // programme le signal vert après 0..2 fausses alertes (difficile)
-  g.k7.ph = 1; g.k7.turned.clear(); g.k7.first = 0;
-  g.k7.nextAt = millis() + (g.k7.alerts < (g.run.hard ? 2 : 0) ? 1600 + esp_random() % 1200 : 1800 + esp_random() % 1400);
-}
-void keysFail(const char *line) { g.k7.ph = 0; g.k7.waitRelease = true; bad(KEYS_PENALTY_S, line); }
+// ---------------- clés (étape 7, logique : entite::KeysCore)
 void keyTurn(int k) {
-  if (g.step != 7 || g.k7.waitRelease) return;
-  if (std::find(g.k7.turned.begin(), g.k7.turned.end(), k) != g.k7.turned.end()) return;
+  if (g.step != 7) return;
+  KeysCore::Ev e = g.keys.turn(millis(), k);
+  if (e == KeysCore::K_NONE) return;
   audioTone(500, 40);
-  if (g.k7.ph != 2) { keysFail("cles_trop_tot"); return; }
-  if (g.run.vKeys != "ensemble" && k != g.run.keyOrder[g.k7.turned.size()]) { keysFail("outcome_faux"); return; }
-  g.k7.turned.push_back(k); progress();
-  if (g.k7.turned.size() == 1) { g.k7.first = millis(); return; }
-  if (g.run.vKeys == "ensemble" && millis() - g.k7.first > KEYS_WINDOW_MS) { keysFail("cles_pas_ensemble"); return; }
-  g.k7.ph = 3; good(8, -1, g.run.vKeys == "ensemble" ? "cles_ensemble" : "outcome_ok");
+  if (e == KeysCore::K_TOO_EARLY) bad(KEYS_PENALTY_S, "cles_trop_tot");
+  else if (e == KeysCore::K_WRONG_ORDER) bad(KEYS_PENALTY_S, "outcome_faux");
+  else if (e == KeysCore::K_NOT_TOGETHER) bad(KEYS_PENALTY_S, "cles_pas_ensemble");
+  else if (e == KeysCore::K_FIRST_OK) progress();
+  else if (e == KeysCore::K_SOLVED) good(8, -1, g.run.vKeys == "ensemble" ? "cles_ensemble" : "outcome_ok");
 }
 void keysTick() {
   if (g.step != 7) return;
-  if (g.k7.waitRelease) { if ((s3b.in.locks & 3) == 0) { g.k7.waitRelease = false; keysArm(); } return; }
-  if (g.k7.ph == 1 && millis() >= g.k7.nextAt && audioIdle()) {
-    if (g.k7.alerts < (g.run.hard ? 2 : 0)) { g.k7.alerts++; voice1("cles_maintenant", true, true); g.k7.nextAt = millis() + 1600 + esp_random() % 1200; }
-    else { g.k7.ph = 2; g.k7.signalAt = millis(); audioTone(1000, 250); }
-  }
+  KeysCore::Ev e = g.keys.tick(millis(), s3b.in.locks, audioIdle(), esp_random());
+  if (e == KeysCore::K_FALSE_ALERT) voice1("cles_maintenant", true, true);
+  if (e == KeysCore::K_SIGNAL) audioTone(1000, 250);
 }
 
 // ---------------- entrées du 2e S3
 void onS3bIn(const enl::S3bIn &in) {
   enl::S3bIn old = s3b.in; s3b.in = in; s3b.at = millis();
-  if (!s3b.init) { s3b.init = true; s3b.keySeq = in.keySeq; s3b.touchSeq = in.touchSeq; g.prevLevers = in.levers; g.prevLocks = in.locks; if ((in.levers & 1) && g.phase == PH_ARM) g.phase = PH_ARM_WAIT_DOWN; return; }
-  uint8_t nk = in.keySeq - s3b.keySeq; if (nk > 4) nk = 4;
+  int nk = s3b.keys.take(in.bootId, in.keySeq), nt = s3b.touches.take(in.bootId, in.touchSeq);
+  if (!s3b.init) { s3b.init = true; g.prevLevers = in.levers; g.prevLocks = in.locks; if ((in.levers & 1) && g.phase == PH_ARM) g.phase = PH_ARM_WAIT_DOWN; return; }
+  if (s3b.touches.rebooted) {   // le 2e S3 a redémarré (ex. chute de tension d'un servo) : contacts perdus -> on rejoue le tour Simon, sans pénalité
+    s3b.touches.rebooted = s3b.keys.rebooted = false; Serial.println("[s3b] redemarrage detecte : compteurs resynchronises");
+    if (g.phase == PH_PLAY && g.step == 3) simonReplay(800);
+    old = in;   // pas de faux fronts de leviers / clés / câbles
+  }
   for (int i = 4 - nk; i < 4; i++) keypadKey(in.keys[i]);
-  s3b.keySeq = in.keySeq;
-  uint8_t nt = in.touchSeq - s3b.touchSeq; if (nt > 4) nt = 4;
-  for (int i = 4 - nt; i < 4; i++) if (g.phase == PH_PLAY && g.step == 3) simonTouch(in.touches[i]); else audioTone(700, 20);
-  s3b.touchSeq = in.touchSeq;
+  for (int i = 4 - nt; i < 4; i++) { if (in.touches[i] == RING_EMPTY) continue; if (g.phase == PH_PLAY && g.step == 3) simonTouch(in.touches[i]); else audioTone(700, 20); }
   // leviers : front montant = levé
   uint8_t up = in.levers & ~old.levers;
   if (up & 1) { if (g.phase == PH_ARM) { g.phase = PH_PLAY; g.lastTick = millis(); audioTone(440, 150); voice1("depart", false, true); nextStep(1); } }
@@ -273,7 +265,8 @@ void onS3bIn(const enl::S3bIn &in) {
   for (int k = 0; k < 2; k++) if (turned & (1 << k)) keyTurn(k);
   if (g.phase == PH_PLAY && (g.step == 4 || g.step == 10) && memcmp(old.plug, in.plug, 5)) {
     progress(); audioTone(520, 30);
-    if (patchDone(g.step == 4 ? g.run.patch1 : g.run.patch2)) good(g.step == 4 ? 5 : 11, g.step == 4 ? 2 : -1);
+    if (!g.patchReady) { if (patchRest(in.plug)) patchGo(); }   // pas de sayClear : un fragment de code peut être en train d'être dit
+    else if (patchDone(g.step == 4 ? g.run.patch1 : g.run.patch2)) good(g.step == 4 ? 5 : 11, g.step == 4 ? 2 : -1);
   }
 }
 
@@ -283,7 +276,7 @@ void pressureFire() {
   switch (g.pressKind) {
     case 1: { int i = 0; int w = (R.enc1[i] + 3) % DETENTS; voice({"taunt_cetait", "lettre_" + lower1(RING[w]), "taunt_depeche"}, true, true); break; }
     case 2: { int w = (R.trap + 1) % 2; voice({"taunt_trappe", couleur(R.trapColors[w])}, true, true); break; }
-    case 3: if (g.sim.ph == 3) voice1("taunt_regarde", true, true); break;
+    case 3: if (g.sim.ph == SimonCore::S_INPUT) voice1("taunt_regarde", true, true); break;
     case 4: voice({"taunt_branche", cableCue(R.decoyWire1.cable), priseCue(R.decoyWire1.socket)}, true, true); break;
     case 5: voice1("taunt_lent", false, true); break;
     case 6: voice({"taunt_cetait", chiffre(R.decoyFrags[esp_random() % 4]), "taunt_depeche"}, true, true); break;
@@ -300,9 +293,9 @@ void gameTick() {
     g.waitCue = false;
     switch (g.afterCue) {
       case 2: g.barT0 = now; break;
-      case 3: if (g.sim.ph == 1) g.sim.resumeAt = std::max(g.sim.resumeAt, now); break;
+      case 3: if (g.sim.ph == SimonCore::S_WAIT) g.sim.resumeAt = std::max(g.sim.resumeAt, now); break;
       case 5: g.cueEndAt = now; break;
-      case 7: keysArm(); break;
+      case 7: g.keys.arm(now, esp_random()); break;
       case 9: voice1("noir_coupe"); break;
       case 10: g.pclockT0 = now; break;
     }
@@ -376,13 +369,13 @@ void renderLeds() {
     bool dark = g.run.hard && g.barT0 && now - g.barT0 > (uint32_t)TRAP_DARK_MS;
     if (!dark) for (int h = 0; h < 10; h++) for (int i = 0; i < 4; i++) ledSet(h / 2, (h % 2) * 4 + i, C_TRAP[g.run.bar[h]], 1);
   } else if (g.phase == PH_PLAY && g.step == 3) {
-    if (g.sim.ph == 2) { int beat = SIMON_SWEEPS * SIMON_LEDS * g.sim.step, per = beat + g.sim.gap, t = now - g.sim.t0, k = t / per, w = t - k * per;
-      if (k < g.sim.len && w < beat) scanner(g.run.simonSeq[k], w, g.sim.step, STICK_RGB[g.run.simonSeq[k]]); }
-    if (g.sim.flashT && now - g.sim.flashT < 700) {
-      if (g.sim.flashErr) { if ((now - g.sim.flashT) % 240 < 140) for (int b = 0; b < 5; b++) for (int i = 0; i < 8; i++) ledSet(b, i, 0xFF2A1F, 160 / 255.0f); }
-      else scanner(g.sim.flashS, now - g.sim.flashT, 24, STICK_RGB[g.sim.flashS], 1);
+    if (g.sim.ph == SimonCore::S_PLAY) { int beat = g.sim.beatMs(), per = g.sim.perMs(), t = now - g.sim.t0, k = t / per, w = t - k * per;
+      if (k < g.sim.len && w < beat) scanner(g.run.simonSeq[k], w, g.sim.stepMs, STICK_RGB[g.run.simonSeq[k]]); }
+    if (g.simFlashT && now - g.simFlashT < 700) {
+      if (g.simFlashErr) { if ((now - g.simFlashT) % 240 < 140) for (int b = 0; b < 5; b++) for (int i = 0; i < 8; i++) ledSet(b, i, 0xFF2A1F, 160 / 255.0f); }
+      else scanner(g.simFlashS, now - g.simFlashT, 24, STICK_RGB[g.simFlashS], 1);
     }
-  } else if (g.phase == PH_PLAY && g.step == 7 && g.k7.ph == 2) { for (int b = 0; b < 5; b++) for (int i = 0; i < 8; i++) ledSet(b, i, 0x22C55E, 1); }
+  } else if (g.phase == PH_PLAY && g.step == 7 && g.keys.ph == KeysCore::K_GREEN) { for (int b = 0; b < 5; b++) for (int i = 0; i < 8; i++) ledSet(b, i, 0x22C55E, 1); }
   else if (g.phase == PH_PLAY && (g.step == 4 || g.step == 10)) {
     for (int c = 0; c < 5; c++) { int s = s3b.in.plug[c]; if (s >= 0) for (int i = 0; i < 8; i++) ledSet(s, i, STICK_OF_WIRE[g.run.wires[c]], 0.7f); }
     if (g.step == 10 && g.pclockTotal) { uint32_t el = g.pclockT0 ? now - g.pclockT0 : 0; int left = std::max(0, g.pclockTotal - (int)el); int n = (left * 8 + g.pclockTotal - 1) / g.pclockTotal; bool low = left < g.pclockTotal / 4;
@@ -419,17 +412,21 @@ void sendEye() {
   else if (g.phase == PH_PLAY && g.remaining <= 30) e.mood = enl::M_ALERT; else e.mood = enl::M_CALM;
   L.send(enl::CYD1, enl::EYE, &e, sizeof e);
 }
+// CYD 2 : le hub n'envoie aucun texte de langue, seulement des n° d'aide (etx::Id) et des valeurs ; les textes sont dans EntiteText.h
 void sendCyd2() {
-  enl::Cyd2 c = {}; uint32_t now = millis(); Run &R = g.run;
-  c.step = g.phase == PH_PLAY ? g.step : 0; strncpy(c.serial, R.serial, 5); c.lot = R.lot; c.timeLeft = std::max(0, (int)g.remaining); c.battPct = 100;
+  enl::Cyd2 c = {}; uint32_t now = millis(); Run &R = g.run; using namespace etx;
+  c.step = g.phase == PH_PLAY ? g.step : 0; strncpy(c.serial, R.serial, 5); c.lot = R.lot; c.timeLeft = std::max(0, (int)g.remaining); c.battPct = 100; c.help = 0xFF;
   c.flags = (g.sabotage ? 1 : 0) | (now < g.flashUntil ? 2 : 0) | (now < g.glitchUntil ? 4 : 0) | (voiceBusy ? 8 : 0);
-  if (g.phase == PH_ARM || g.phase == PH_ARM_WAIT_DOWN) { c.mode = enl::C_ARM; if (g.phase == PH_ARM_WAIT_DOWN) strcpy(c.sub, "levier ARM en bas"); }
+  if (g.phase == PH_ARM || g.phase == PH_ARM_WAIT_DOWN) { c.mode = enl::C_ARM; c.help = g.phase == PH_ARM_WAIT_DOWN ? H_ARM_DOWN : H_ARM; }
   else if (g.phase == PH_WIN) c.mode = enl::C_WIN; else if (g.phase == PH_BOOM) c.mode = enl::C_BOOM;
   else switch (g.step) {
     case 1: case 8: c.mode = enl::C_LETTERS; for (int i = 0; i < 5; i++) c.text[i] = RING[g.encPos[i]];
-      if (g.step == 1) { if (g.melScore >= 0) snprintf(c.sub, sizeof c.sub, "%s  %d/5", R.scramble.c_str(), g.melScore); else strncpy(c.sub, R.scramble.c_str(), sizeof c.sub - 1); } break;
-    case 6: case 11: c.mode = enl::C_CODE; if (now < g.codeLockUntil) strcpy(c.text, "BLOQUE"); else { for (int i = 0; i < 4; i++) c.text[i] = i < (int)g.code.size() ? '*' : '-'; } break;
-    case 3: c.mode = enl::C_SIMON; snprintf(c.text, sizeof c.text, "SIMON %d/%d", g.sim.len - R.simonT.start + 1, R.simonT.target - R.simonT.start + 1); strcpy(c.sub, g.sim.ph == 3 ? "touche les prises" : "regarde"); break;
+      if (g.step == 1) { strncpy(c.sub, R.scramble.c_str(), sizeof c.sub - 1); c.arg[0] = g.melScore >= 0 ? g.melScore + 1 : 0; c.help = H_MOT; }
+      else { c.help = H_CRYPTEX; c.arg[1] = 1; }   // arg1 = afficher l'anneau (20 lettres, sans K Q W X Y Z)
+      break;
+    case 6: case 11: c.mode = enl::C_CODE; c.help = H_CODE;
+      if ((int32_t)(now - g.code.lockUntil) < 0) c.flags |= 16; else { for (int i = 0; i < 4; i++) c.text[i] = i < (int)g.code.typed.size() ? '*' : '-'; } break;
+    case 3: c.mode = enl::C_SIMON; c.help = H_SIMON; c.arg[0] = g.sim.len - R.simonT.start + 1; c.arg[1] = R.simonT.target - R.simonT.start + 1; c.arg[2] = g.sim.ph == SimonCore::S_INPUT; break;
     case 5: case 9: {
       c.mode = enl::C_MAZE; Maze &m = g.step == 5 ? R.maze1 : R.maze2; c.px = g.px; c.py = g.py; c.gx = m.gx; c.gy = m.gy;
       bool dark = g.step == 9 && now >= g.flashUntil;
@@ -438,11 +435,13 @@ void sendCyd2() {
         if (dark) { int dx = abs(x - g.px), dy = abs(y - g.py); vis = R.hard ? (dx + dy <= 1) : (dx <= 1 && dy <= 1); }
         c.walls[y * 5 + x] = vis ? m.walls[y][x] : 0xFF;
       }
-      strcpy(c.text, g.step == 5 ? "VERROU" : "NOIR"); if (g.step == 9) snprintf(c.sub, sizeof c.sub, "eclairs : %d", g.flashes); break; }
-    case 2: c.mode = enl::C_TRAP; strcpy(c.text, g.trapSel == 0 ? "< A" : g.trapSel == 1 ? "B >" : "A  ?  B"); strcpy(c.sub, "joystick, puis appuie"); break;
-    case 7: c.mode = enl::C_KEYS; strcpy(c.text, "CLES I II"); break;
-    case 4: case 10: c.mode = enl::C_PATCH; strcpy(c.text, g.step == 4 ? "BAIE" : "BAIE 2"); break;
-    case 12: c.mode = enl::C_TX; strcpy(c.text, "TRANSMIT"); break;
+      c.help = g.step == 5 ? H_MAZE : H_DARK; c.arg[0] = g.flashes; break; }
+    case 2: c.mode = enl::C_TRAP; c.help = H_TRAP; c.arg[0] = R.trapColors[0]; c.arg[1] = R.trapColors[1]; c.arg[2] = g.trapSel < 0 ? 0xFF : g.trapSel; break;
+    case 7: c.mode = enl::C_KEYS; c.help = g.keys.waitRelease ? H_KEYS_RESET : R.vKeys == "ensemble" ? H_KEYS_TOGETHER : H_KEYS_ORDER; c.arg[0] = g.keys.ph == KeysCore::K_GREEN; break;
+    case 4: case 10: c.mode = enl::C_PATCH;
+      for (int j = 0; j < 5; j++) { c.arg[j] = 0; for (int k = 0; k < 5; k++) if (s3b.in.plug[k] == j) c.arg[j] = k + 1; }   // prise j : câble k+1 (port B k+1), 0 = vide
+      if (!g.patchReady) { c.flags |= 32; c.help = H_PATCH_REST; } else c.help = g.step == 4 ? H_PATCH : H_PATCH2; break;
+    case 12: c.mode = enl::C_TX; c.help = H_TX; break;
   }
   L.send(enl::CYD2, enl::CYD2_STATE, &c, sizeof c);
 }
@@ -453,6 +452,7 @@ void onTouch(uint8_t from, const enl::Touch &t) {
   if (g.phase == PH_ARM) { voice1("arm_cache", false, true); return; }
   if (g.phase != PH_PLAY) return;
   int s = g.step; std::vector<std::string> v = {objectiveId(g.run, s)}; for (auto &x : g.run.cues[s]) v.push_back(x);
+  if ((s == 4 || s == 10) && !g.patchReady) v = {"patch_repos"};   // câbles pas encore au repos : on redit seulement ça
   if (s == 5) v = {objectiveId(g.run, 5), "clue_verrou"}; if (s == 9) v = {objectiveId(g.run, 9)}; if (s == 12) v = {objectiveId(g.run, 12), "clue_transmit"};
   if (s == 8 && g.run.hard) g.remaining -= CRYPTEX_REPLAY_COST_S;
   if (s == 2 && g.run.hard) { g.remaining -= TRAP_REPLAY_COST_S; g.barT0 = 0; g.waitCue = true; g.afterCue = 2; }

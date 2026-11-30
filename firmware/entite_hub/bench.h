@@ -15,7 +15,7 @@ void benchPumpLink();
 void runBench() {
   Phase saved = g.phase; g.phase = PH_BENCH; sayClear(); benchFails = 0; benchSummary = "";
   Serial.printf("\n=== BANC HUB %s — MAC %s ===\n", FW_VERSION, L.mac().c_str());
-  { enl::Cyd2 c = {}; c.mode = enl::C_TEST; strcpy(c.text, "HUB"); strcpy(c.sub, "banc en cours"); L.send(enl::CYD2, enl::CYD2_STATE, &c, sizeof c); enl::Eye e = {enl::M_TEST, 0, 0, 0}; L.send(enl::CYD1, enl::EYE, &e, sizeof e); }
+  { enl::Cyd2 c = {}; c.mode = enl::C_TEST; c.help = 0xFF; strcpy(c.text, "HUB"); strcpy(c.sub, "banc en cours"); L.send(enl::CYD2, enl::CYD2_STATE, &c, sizeof c); enl::Eye e = {enl::M_TEST, 0, 0, 0}; L.send(enl::CYD1, enl::EYE, &e, sizeof e); }
 
   Serial.println("[1] Repos : ne touche a rien (molettes au cran, joystick au centre)");
   struct P { const char *n; uint8_t pin; } ins[] = {{"E1 CLK", 9}, {"E1 DT", 10}, {"E1 SW", 11}, {"E2 CLK", 12}, {"E2 DT", 13}, {"E2 SW", 14}, {"E3 CLK", 15}, {"E3 DT", 16}, {"E3 SW", 17},

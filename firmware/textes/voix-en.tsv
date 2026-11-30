@@ -1,0 +1,33 @@
+# Entité — voice lines written/rewritten Nov 30 (ENGLISH SOURCE). id<TAB>English text. Unlisted ids keep their existing French text.
+id	text_en
+clue_patch_double	Second layer. Unplug
+clue_code1	Code one. Type the four fragments on the keypad, in the order I gave them. Forget the ones I said while my eye was red.
+clue_cles_legere	Two locks. Each lock weighs one digit of the serial number: lock one, the first digit; lock two, the second. When the bars turn green, turn the lighter one first, then the heavier one.
+clue_cles_lourde	Two locks. Each lock weighs one digit of the serial number: lock one, the first digit; lock two, the second. When the bars turn green, turn the heavier one first, then the lighter one.
+clue_mot_ordre	Signal two. I spell a word. Put the first letter on knob one, the second on knob two, and so on. Then press any knob.
+clue_mot_envers	Signal two. I spell the word backwards. Put it back the right way: the last letter you hear goes on knob one. Then press any knob.
+clue_patch2_echange	Second layer. Swap
+clue_patch2_serie	Second layer. Unplug
+clue_code1_envers	Code one. Type the four fragments backwards: the last one first. Forget the ones I said while my eye was red.
+clue_code1_plus1	Code one. Add one to each fragment, in order. Nine becomes zero. Forget the ones I said while my eye was red.
+clue_code2_envers	Code two. The same four fragments, backwards: the last one first.
+clue_code2_rotation	Code two. The same fragments, starting with the third one: third, fourth, first, second.
+clue_code2_decale	Code two. Add the last digit of the serial number to each fragment, in order. Keep only the last digit: nine plus three gives two.
+clue_mot_suivante	Signal two. I spell a word. On each knob, set the letter that comes right after it on the ring shown on the screen. The ring has no K and no Q, and after V comes A. Then press any knob.
+hint1_armer	Hint: the blue lever. Lift its cover, then flip the lever up.
+hint1_barre	Hint: each bar has two halves. Count the halves of each colour, then look at the colours of trap A and trap B on the bottom screen.
+hint1_transmit	Hint: the red lever, next to the blue one. Lift its cover, then flip the lever up.
+hint2_patch_route	Take the cable of the colour I said and push it into the jack with the number I said. If that jack is taken, pull that cable out first.
+hint2_patch_echange	Unplug both cables, then plug each one into the other's jack.
+hint2_patch_debranche	Pull the two cables I named out of their jacks and leave them hanging. Do not plug them back in.
+hint2_mot_suivante	Move one notch forward on the ring: after J comes L, after P comes R, and after V comes A.
+hint3_trappe	Last hint. The right trap is the one in
+obj_simon	Watch the bars, then push a plug into their jacks, in the same order.
+clue_simon	Watch the light bars. To answer, push a plug into the jack under each bar, in the same order. If a cable is already in that jack, pull it out and push it back in. The series gets longer each round.
+hint1_simon	Hint: press Replay on the bottom screen and watch which bar lights up. Push a plug into the jack right under it, in the same order.
+hint2_simon	One bar, one jack. A jack that already holds a plug only counts if you pull the plug out and push it back in. If you get it wrong, I replay the series.
+clue_mot_melange	Signal one. The five letters on the bottom screen are mixed up. Turn the five knobs to spell the word: knob one holds the first letter. Then press any knob.
+hint1_mot_melange	Hint: the five letters are on the bottom screen. Put them in order to make a word. Turn a knob right for the next letter.
+hint2_mot_melange	A five-letter word, one letter per knob, from left to right.
+obj_mot_melange	Scrambled word: spell the word with the letters on the bottom screen, then press a knob.
+patch_repos	First, put every cable back in its own jack: black in one, blue in two, green in three, red in four, yellow in five.
