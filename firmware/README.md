@@ -141,6 +141,7 @@ Aucune voix n'est créée ni modifiée ici. `tools/make_voice_fs.sh` copie octet
   Pas de « fiche fautive renvoyée » comme le web (pas de servo sur les câbles) : seulement pas de succès.
 - Trappe : l'écran du bas montre la couleur des trappes A et B (le web a un liseré ; la mallette n'en a pas).
 - Écran du bas : une aide courte par étape, textes dans `libraries/EntiteText` (anglais d'abord, puis français ;
+  jeu Simon **sans accent** à l'écran — REGARDE / TON TOUR / TOUR n/m + aide — demande de Pascal 30 nov. 17:52 ;
   `-DENTITE_LANG_EN` pour l'anglais). Labyrinthe : toi = carré blanc, cible = cercle vert (comme les répliques).
 - Liaison ESP-NOW v2 : **flasher les 4 cartes ensemble** (une carte v1 et une v2 s'ignorent).
 

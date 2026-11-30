@@ -255,9 +255,12 @@ static void testTexts() {
     int n = etx::wrapLines(out, maxC, st, ln, b.lines);
     CHECK(n >= 1 && n <= b.lines, "%s id %d does not fit (%d chars/line, %d lines max): %s", names[L], i, maxC, b.lines, src);
     for (int k = 0; k < n && k < 12; k++) CHECK(ln[k] <= maxC, "%s id %d line too long", names[L], i);
+    bool simonId = i == etx::SIMON_WATCH || i == etx::SIMON_GO || i == etx::SIMON_ROUND || i == etx::H_SIMON;
+    if (L && simonId) { bool ascii = true; for (const unsigned char *p = (const unsigned char *)src; *p; p++) ascii &= *p >= 0x20 && *p <= 0x7E;
+      CHECK(ascii, "FR Simon id %d has an accent / non-ASCII byte (Pascal 17:52: no accents in Simon): %s", i, src); }
     worst = std::max(worst, (int)strlen(out));
   }
-  printf("[Texts] %d ids x EN/FR: cp437 + fit checked (longest %d glyphs)\n", (int)etx::N_IDS, worst);
+  printf("[Texts] %d ids x EN/FR: cp437 + fit checked, FR Simon texts pure ASCII (no accents) (longest %d glyphs)\n", (int)etx::N_IDS, worst);
 }
 
 int main() {

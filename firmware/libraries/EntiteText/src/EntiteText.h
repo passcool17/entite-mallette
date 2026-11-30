@@ -56,15 +56,16 @@ static const char *const EN[N_IDS] = {
   "SIGNAL", "SENT", "FAILED", "BENCH",
   "TOUCH THE CROSS, TOP LEFT", "TOUCH THE CROSS, BOTTOM RIGHT", "TOUCH THE 4 CORNERS"};
 
-// ---------------- Français (Québec) — traduit de l'anglais ci-dessus
+// ---------------- Français (Québec) — traduit de l'anglais ci-dessus. Jeu Simon (étape 3) : textes SANS accent
+// (Pascal 30 nov. 17:52 ; test PC : SIMON_WATCH, SIMON_GO, SIMON_ROUND, H_SIMON en ASCII pur). Les autres écrans gardent les accents.
 static const char *const FR[N_IDS] = {
   "RÉÉCOUTER", "INDICE", "en attente du hub", "L'ENTITÉ", "ARMER",
   "Lève le capot bleu, puis bascule le levier ARM vers le haut.",
   "Remets d'abord le levier ARM en bas.",
   "Forme un vrai mot avec les lettres mêlées (en bleu). Molette E1 = 1re lettre. Vers la droite = lettre suivante. Puis appuie sur une molette.",
   "Joystick à gauche = trappe A, à droite = trappe B. Appuie sur le joystick pour l'ouvrir.",
-  "REGARDE", "À TOI", "TOUR %d/%d",
-  "Enfonce une fiche dans la prise sous chaque barrette allumée, dans le même ordre. Prise déjà pleine? Retire la fiche et rebranche-la.",
+  "REGARDE", "TON TOUR", "TOUR %d/%d",   // Simon : AUCUN accent (Pascal 30 nov. 17:52)
+  "Enfonce une fiche dans la prise sous chaque barrette qui s'allume, dans cet ordre. Prise pleine? Retire la fiche et rebranche-la.",
   "CÂBLES AU REPOS", "Remets chaque câble dans sa prise : noir 1, bleu 2, vert 3, rouge 4, jaune 5. Puis écoute.",
   "BAIE BANANE", "BAIE BANANE 2",
   "Fais ce que la voix a dit : quel câble, quelle prise. Prises 1 à 5 depuis la gauche. RÉÉCOUTER = l'entendre encore.",
