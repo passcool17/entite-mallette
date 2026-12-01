@@ -1,5 +1,5 @@
 {
- "version": "0.5.4",
+ "version": "0.6.0",
  "note": "Voix de l'Entité. Chaque réplique = un id ou une suite d'ids. mp3Ready true : voix/<id>.mp3 est joué (repli synthèse française si échec). mp3Ready false : synthèse française directe, aucun fichier demandé. Pour remplacer une voix : déposer voix/<id>.mp3 puis mettre mp3Ready à true, sans toucher au code. dfplayerTrack = nom du fichier sur la microSD du DFPlayer Mini (dossier mp3/0001.mp3…).",
  "cues": [
   {
@@ -244,7 +244,7 @@
    "category": "clue",
    "source": "elevenlabs",
    "mp3Ready": true,
-   "text": "Deuxième couche. J'ai remis les câbles droits. Débranche"
+   "text": "Deuxième couche. Débranche"
   },
   {
    "id": "clue_verrou",
@@ -885,7 +885,7 @@
    "category": "clue",
    "source": "elevenlabs",
    "mp3Ready": true,
-   "text": "Deuxième couche. J'ai remis les câbles droits. Intervertis"
+   "text": "Deuxième couche. Intervertis"
   },
   {
    "id": "patch_et",
@@ -939,7 +939,7 @@
    "category": "clue",
    "source": "elevenlabs",
    "mp3Ready": true,
-   "text": "Deuxième couche. J'ai remis les câbles droits. Débranche"
+   "text": "Deuxième couche. Débranche"
   },
   {
    "id": "patch_rang",
@@ -1076,7 +1076,7 @@
    "dfplayerTrack": "0118",
    "category": "objective",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Tourne les deux serrures dans le bon ordre."
   },
   {
@@ -1189,7 +1189,7 @@
    "dfplayerTrack": "0130",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Indice : la serrure un pèse le premier chiffre du numéro de série, la deux le deuxième."
   },
   {
@@ -1386,7 +1386,7 @@
    "dfplayerTrack": "0150",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Lis les chiffres du numéro de série de gauche à droite : le premier chiffre, c'est la prise un, le deuxième, la prise deux, et ainsi de suite."
   },
   {
@@ -1458,7 +1458,7 @@
    "dfplayerTrack": "0158",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Tourne d'abord la serrure au plus petit chiffre, puis l'autre."
   },
   {
@@ -1467,7 +1467,7 @@
    "dfplayerTrack": "0159",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Tourne d'abord la serrure au plus grand chiffre, puis l'autre."
   },
   {
@@ -1671,7 +1671,7 @@
    "dfplayerTrack": "0181",
    "category": "clue",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "C'est un objet."
   },
   {
@@ -1680,7 +1680,7 @@
    "dfplayerTrack": "0182",
    "category": "clue",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "C'est dans la nature."
   },
   {
@@ -1689,7 +1689,7 @@
    "dfplayerTrack": "0183",
    "category": "clue",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "C'est une machine."
   },
   {
@@ -1716,7 +1716,7 @@
    "dfplayerTrack": "0186",
    "category": "hint",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Dernier indice. La première lettre :"
   },
   {
@@ -1725,7 +1725,7 @@
    "dfplayerTrack": "0187",
    "category": "clue",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "dans la prise qui porte le rang, sur le numéro de série, du chiffre"
   },
   {
@@ -1743,7 +1743,7 @@
    "dfplayerTrack": "0189",
    "category": "clue",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Écoute les notes."
   },
   {
@@ -1752,7 +1752,7 @@
    "dfplayerTrack": "0190",
    "category": "clue",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Cette fois, à l'envers."
   },
   {
@@ -1761,7 +1761,7 @@
    "dfplayerTrack": "0191",
    "category": "objective",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Ouvre la bonne trappe : joystick à gauche pour A, à droite pour B, puis appuie."
   },
   {
@@ -1770,7 +1770,7 @@
    "dfplayerTrack": "0192",
    "category": "objective",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Prends les deux clés dans les trappes. Au vert, tourne-les ensemble."
   },
   {
@@ -1779,7 +1779,7 @@
    "dfplayerTrack": "0193",
    "category": "objective",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Prends les deux clés dans les trappes. Au vert, tourne les serrures dans le bon ordre."
   },
   {
@@ -1788,7 +1788,7 @@
    "dfplayerTrack": "0194",
    "category": "clue",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Deux clés. Deux mains. Attends mon signal."
   },
   {
@@ -1797,7 +1797,7 @@
    "dfplayerTrack": "0195",
    "category": "taunt",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Maintenant !"
   },
   {
@@ -1806,7 +1806,7 @@
    "dfplayerTrack": "0196",
    "category": "outcome",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Trop tôt."
   },
   {
@@ -1815,8 +1815,8 @@
    "dfplayerTrack": "0197",
    "category": "outcome",
    "source": "tts",
-   "mp3Ready": false,
-   "text": "Pas ensemble. Recommence."
+   "mp3Ready": true,
+   "text": "Non. Tourne les deux clés ensemble. Recommence."
   },
   {
    "id": "cles_ensemble",
@@ -1824,7 +1824,7 @@
    "dfplayerTrack": "0198",
    "category": "outcome",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Ensemble. Bien."
   },
   {
@@ -1833,7 +1833,7 @@
    "dfplayerTrack": "0199",
    "category": "hint",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Indice : les clés sont dans les trappes A et B. Mets-les dans les serrures, puis attends que les barrettes passent au vert."
   },
   {
@@ -1842,7 +1842,7 @@
    "dfplayerTrack": "0200",
    "category": "hint",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Au vert, tourne les deux clés en même temps. Le vert, pas ma voix."
   },
   {
@@ -1851,7 +1851,7 @@
    "dfplayerTrack": "0201",
    "category": "hint",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Dernier indice. Moins d'une seconde entre les deux clés."
   },
   {
@@ -1860,7 +1860,7 @@
    "dfplayerTrack": "0202",
    "category": "sabotage",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Je coupe la lumière."
   },
   {
@@ -1869,7 +1869,7 @@
    "dfplayerTrack": "0203",
    "category": "sabotage",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Un éclair. Une seule fois."
   },
   {
@@ -1878,7 +1878,7 @@
    "dfplayerTrack": "0204",
    "category": "outcome",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Clavier bloqué. Respire."
   },
   {
@@ -1887,7 +1887,7 @@
    "dfplayerTrack": "0205",
    "category": "objective",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Dans le noir : guide le point au cercle vert. Appuie sur le joystick pour un éclair."
   },
   {
@@ -1896,8 +1896,17 @@
    "dfplayerTrack": "0206",
    "category": "hint",
    "source": "tts",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Indice : tu ne vois que les cases autour du point. Appuie sur le joystick : un éclair montre tout pendant une seconde, et coûte cinq secondes."
+  },
+  {
+   "id": "patch_repos",
+   "file": "voix/patch_repos.mp3",
+   "dfplayerTrack": "0207",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": true,
+   "text": "D'abord, remets chaque câble dans sa prise : noir dans la un, bleu dans la deux, vert dans la trois, rouge dans la quatre, jaune dans la cinq."
   }
  ]
 }

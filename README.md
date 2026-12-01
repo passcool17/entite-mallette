@@ -18,9 +18,20 @@ Archive figée de la v0.4.0 (commit d7c1ba2, plan v0.8, n° de série à lettres
 Archive figée de la v0.3.2 (commit 5e9d940, avant la refonte : trois trappes, trois serrures) : https://passcool17.github.io/entite-mallette-v032/
 (dépôt passcool17/entite-mallette-v032, cache séparé `entite-mallette-v032-0.3.2`).
 
+Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : https://passcool17.github.io/entite-mallette-v054/
+(dépôt passcool17/entite-mallette-v054, cache séparé `entite-mallette-v054-0.5.4`).
+
+## Version 0.6.0 (30 nov. 2026) — revue des énigmes, Simon, voix
+
+État : en ligne (cache `entite-mallette-v0.6.0`, imports `?v=0.6.0`). Textes d'écran dans `strings/en.js` (source) et `strings/fr.js` (défaut).
+
+- **Simon** : un appui commencé pendant la lecture ne compte plus une fois la saisie ouverte (ça faisait une erreur juste après la 1re couleur, analogue web du double contact des fiches). Un toucher commencé sur une prise reste cette prise, même si le doigt glisse un peu. À l'écran, sans accent : REGARDE / TON TOUR / TOUR n/m, bouton REJOUER (les autres écrans et les voix gardent les accents).
+- **Consigne** : mot mêlé / cryptex (étapes 1 et 8) — anneau de 20 lettres, sans K, Q, W–Z ; codes (6 / 11) — `*` efface, mauvais code bloque 3 s ; trappe (2) — couleurs A et B visibles sur l'écran du bas ; baie (4 / 10) — chaque câble doit d'abord être dans sa propre prise (`patch_repos`), le simulateur ne les remet plus tout seul ; labyrinthe — carré blanc vers le cercle vert.
+- **Voix** : 32 répliques avec MP3 là où le texte web correspond (ou a été aligné : `cles_pas_ensemble`, préfixes baie 2, `patch_repos`). Les enregistrements viennent d'un compte ElevenLabs gratuit : usage non commercial.
+
 ## Version 0.5.4 (26 nov. 2026) — moquerie après la consigne
 
-État : en ligne (cache `entite-mallette-v0.5.4`, imports `?v=0.5.4`). Correctif seulement : pas de changement de jeu.
+État : archivée (https://passcool17.github.io/entite-mallette-v054/, cache `entite-mallette-v054-0.5.4`). Correctif seulement : pas de changement de jeu.
 À l'étape 1, tourner les molettes (essai presque juste) lançait `taunt_cetait` au bout de 300 ms avec « maintenant », ce qui coupait `obj_mot_melange` quand la vraie voix (synthèse) durait plus longtemps que la voix simulée. Les moqueries passent par `pressure` et une réplique « maintenant » ne coupe plus une consigne en cours : elle s'ajoute après, 1,5 s après la fin de la voix.
 
 ## Version 0.5.3 (26 nov. 2026) — labyrinthe dans le noir, mur mobile, clavier bloqué

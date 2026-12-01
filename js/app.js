@@ -8,17 +8,18 @@
 // Paliers cachés ~50/50 (moyen / difficile), ?seed=N reproductible, ?debug=1 expose window.__entiteDebug.
 // v0.2.4 : voix PAR-DESSUS la musique (−8 dB sous la voix), jauge de batterie 3S sur le CYD 2, variantes d'énigmes
 // tirées par étape (deux parties de suite ne se ressemblent pas : signature de la partie précédente dans localStorage).
-import { createEye } from './eye.js?v=0.5.4';
-import { EYE, deepMerge } from './eye-config.js?v=0.5.4';
-import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall } from './game.js?v=0.5.4';
-import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.5.4';
-import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.5.4';
-import { sfx } from './sfx.js?v=0.5.4';
-import { preloadAll } from './preload.js?v=0.5.4';
-import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.5.4';
-import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.5.4';
+import { createEye } from './eye.js?v=0.6.0';
+import { EYE, deepMerge } from './eye-config.js?v=0.6.0';
+import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall } from './game.js?v=0.6.0';
+import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.6.0';
+import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.6.0';
+import { sfx } from './sfx.js?v=0.6.0';
+import { preloadAll } from './preload.js?v=0.6.0';
+import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.6.0';
+import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.6.0';
+import { t } from './i18n.js?v=0.6.0';
 
-const VERSION = '0.5.4';
+const VERSION = '0.6.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);
@@ -351,6 +352,10 @@ function afterPatch(ev, before) {
   const tok = ++g.patchTok;
   const revert = (ms) => setTimeout(() => { if (g.patchTok !== tok) return; g.cables.forEach((k, i) => { k.socket = before[i]; }); g.sel = null; sfx.servo(); batt?.dip('servo'); syncPatchDom(); drawCables(); }, ms);
   if (g.phase !== 'play') { revert(700); return; }
+  if ((g.step === 4 || g.step === 10) && !g.patchReady) {
+    if (cablesHome()) patchGo();
+    return;
+  }
   if (g.step === 4 || g.step === 10) {
     const p = g.step === 4 ? run.patch1 : run.patch2;
     if (patchDone(p.req)) { g.step === 4 ? good(5, 2) : good(11); return; }
@@ -359,7 +364,10 @@ function afterPatch(ev, before) {
   }
   bad(5); revert(900);
 }
-function straightCables() { g.cables.forEach((k, i) => { k.socket = i; }); g.sel = null; syncPatchDom(); drawCables(); }
+function straightCables() {
+  g.cables.forEach((k, i) => { k.socket = i; }); g.sel = null; syncPatchDom(); drawCables();
+  if ((g.step === 4 || g.step === 10) && !g.patchReady && cablesHome()) patchGo();
+}
 function wirePatchbay() {
   const fm = $('#face-mallette');
   fm.addEventListener('pointerdown', (e) => {
@@ -367,7 +375,10 @@ function wirePatchbay() {
     if (!jack && !port) return;
     e.preventDefault();
     const s = jack ? +jack.dataset.s : null, c = port ? +port.dataset.c : cableOf(s);
-    drag = { c, s, from: port ? 'port' : 'socket', x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false, pose: null, hover: null };
+    // v0.6.0 : un appui commencé pendant la lecture Simon ne doit pas compter à la saisie
+    // (relâché après simonEndPlay = 2e contact sur la 1re couleur, analogue du bug fiches firmware).
+    drag = { c, s, from: port ? 'port' : 'socket', x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false, pose: null, hover: null,
+      simonInput: simonActive() && g.simon.phase === 'input' };
   });
   addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -387,9 +398,16 @@ function wirePatchbay() {
     const d = drag; drag = null; setHover(null);
     if (cancel) { drawCables(); return; }
     // v0.3 étape 3 (Simon) : toucher une prise = un pas ; glisser une fiche sur une prise = un pas, la fiche revient
+    // v0.6.0 : seulement si l'appui a commencé pendant la saisie (pas pendant la lecture).
+    // Un toucher commencé sur une prise reste cette prise, même si le doigt a bougé de ≥10 px.
     if (simonActive()) {
-      const s = d.on ? socketAt(e.clientX, e.clientY) : d.from === 'socket' ? d.s : null;
       if (d.on) { pose[d.c] = { ...d.pose }; drawCables(); }
+      if (!d.simonInput) {
+        input();
+        if (g.simon && g.simon.phase !== 'off') { g.simon.ignored++; sfx.plugIn(); }
+        return;
+      }
+      const s = d.from === 'socket' ? d.s : (d.on ? socketAt(e.clientX, e.clientY) : null);
       if (s != null) simonTouch(s); else input();
       return;
     }
@@ -459,39 +477,68 @@ function cydBigState() {
     const sr = `Molettes : ${L.join(' ')}` + (mel ? `. Lettres mélangées : ${mel.split('').join(' ')}` : '') + (score ? `. ${g.melScore} sur 5 bien placées` : '');
     return { mode: 'letters', text: L.join(''), sub: mel, score, sr, lie: !!lie };
   }
-  if ((g.step === 6 || g.step === 11) && performance.now() < (g.codeLockUntil || 0)) return { mode: 'code', text: 'BLOQUÉ', lock: true, sr: 'Clavier bloqué pendant trois secondes' };
-  if (g.step === 6 || g.step === 11) { const n = g.code.length; return { mode: 'code', text: '●'.repeat(n) + '–'.repeat(4 - n), sr: `Code : ${n} sur 4` }; }
+  if ((g.step === 6 || g.step === 11) && performance.now() < (g.codeLockUntil || 0)) return { mode: 'code', text: t('CODE_LOCKED'), lock: true, sr: t('CODE_LOCK_SR') };
+  if (g.step === 6 || g.step === 11) { const n = g.code.length; return { mode: 'code', text: '●'.repeat(n) + '–'.repeat(4 - n), sr: t('CODE_SR', n) }; }
   if (g.step === 3 && g.simon) {
     const S = g.simon, rounds = run.simon.target - run.simon.start + 1, r = Math.min(rounds, S.round + 1);
     const rev = simonReversed(S);
-    return { mode: 'simon', text: `SIMON ${r}/${rounds}${rev ? ' ↺' : ''}`, sr: `Simon, tour ${r} sur ${rounds}${rev ? ', à l’envers' : ''}` };
+    const watching = S.phase === 'play' || S.phase === 'wait';
+    const text = watching ? t('SIMON_WATCH') : t('SIMON_GO');
+    const sub = t('SIMON_ROUND', r, rounds);
+    const sr = rev ? t('SIMON_SR_REV', r, rounds) : t('SIMON_SR', r, rounds);
+    return { mode: 'simon', text, sub, sr, rev };
+  }
+  if (g.step === 2) {
+    const cols = run.trapColors || [];
+    return { mode: 'trap', text: '', colors: cols, sr: `Trappe A, ${cols[0] || ''} ; trappe B, ${cols[1] || ''}` };
   }
   return { mode: '', text: '', sr: '' };
 }
 function drawCydBig() {
   const el = $('#cyd2Big'), cy = $('.cyd2'); if (!el || !cy) return;
-  const st = cydBigState(), key = `${st.mode}|${st.text}|${st.lock ? 1 : 0}|${st.lie ? 1 : 0}|${st.sub || ''}|${st.score || ''}`;
+  const st = cydBigState(), key = `${st.mode}|${st.text}|${st.lock ? 1 : 0}|${st.lie ? 1 : 0}|${st.sub || ''}|${st.score || ''}|${(st.colors || []).join(',')}`;
   const sub = $('#cyd2Sub');
   if (sub) {
-    const sk = `${st.sub || ''}|${st.score || ''}`;
+    const sk = `${st.mode || ''}|${st.sub || ''}|${st.score || ''}`;
     if (sub.dataset.key !== sk) {
       sub.dataset.key = sk; sub.textContent = '';
-      if (st.sub) {
-        const lab = document.createElement('b'); lab.textContent = 'MÊLÉ'; sub.append(lab);
+      if (st.mode === 'letters' && st.sub) {
+        const lab = document.createElement('b'); lab.textContent = t('MEL_LABEL'); sub.append(lab);
         const w = document.createElement('span'); w.className = 'mel'; w.textContent = st.sub; sub.append(w);
         if (st.score) { const sc = document.createElement('span'); sc.className = 'score'; sc.textContent = st.score; sub.append(sc); }
       }
     }
   }
-  const painted = el.dataset.key === key && cy.classList.contains('big') === !!st.mode && (el.textContent || '').trim() === (st.text || '');
+  const painted = el.dataset.key === key && cy.classList.contains('big') === !!st.mode && (st.mode === 'trap' || st.mode === 'simon' || (el.textContent || '').trim() === (st.text || ''));
   cy.classList.toggle('big', !!st.mode); cy.dataset.big = st.mode || '';
+  updateReplayBtn();
   if (painted) return;
   el.dataset.key = key;
   el.classList.toggle('lie', !!st.lie); el.classList.toggle('lockd', !!st.lock);
   el.textContent = '';
   if (st.mode === 'letters') for (const ch of st.text) { const s = document.createElement('span'); s.textContent = ch; el.append(s); }
-  else el.textContent = st.text;
+  else if (st.mode === 'simon') {
+    const title = document.createElement('b'); title.className = 'simon-ph'; title.textContent = st.text;
+    const tour = document.createElement('span'); tour.className = 'simon-round'; tour.textContent = st.sub || '';
+    el.append(title, tour);
+  } else if (st.mode === 'trap') {
+    (st.colors || []).forEach((col, i) => {
+      const chip = document.createElement('span'); chip.className = 'trap-chip'; chip.dataset.col = col || '';
+      const lab = document.createElement('b'); lab.textContent = i === 0 ? t('TRAP_A') : t('TRAP_B');
+      const sw = document.createElement('i'); sw.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('em'); name.textContent = col || '';
+      chip.append(lab, sw, name); el.append(chip);
+    });
+  } else el.textContent = st.text;
   el.setAttribute('aria-label', st.sr); el.setAttribute('role', st.mode ? 'img' : 'presentation');
+}
+function updateReplayBtn() {
+  const btn = $('#btnReplay'); if (!btn) return;
+  const simon = g.phase === 'play' && g.step === 3;
+  const label = simon ? t('BTN_REPLAY_SIMON') : t('BTN_REPLAY');
+  const aria = simon ? t('BTN_REPLAY_SIMON_ARIA') : t('BTN_REPLAY_ARIA');
+  const span = $('span', btn); if (span && span.textContent !== label) span.textContent = label;
+  if (btn.getAttribute('aria-label') !== aria) btn.setAttribute('aria-label', aria);
 }
 function setEncVisual() {
   $$('.enc').forEach((el, i) => {
@@ -604,8 +651,29 @@ function drawCyd2() {
 }
 
 // ================= déroulé =================
+function cablesHome() { return !!g.cables && g.cables.every((k, i) => k.socket === i); }
+function patchGo() {
+  g.patchReady = true;
+  const n = g.step;
+  const O = objectiveId(run, n), ids = [O, ...(run.cues[n] || [])];
+  const p = voice(ids, { clue: true });
+  showObjective();
+  if (n === 4) {
+    pressure(6000, () => { const w = run.decoys.wire1; decoy('wire', w); voice(['taunt_branche', cableCue(w.cable), prise(w.socket)], { lie: true, now: true }); });
+  } else if (n === 10) {
+    p.then(() => { if (g.step === 10 && g.pclock && !g.pclock.t0) g.pclock.t0 = performance.now(); });
+    if (run.lies.wire2False) pressure(6000, () => { const w = run.decoys.wire2; decoy('wire', w); voice(['taunt_branche', cableCue(w.cable), prise(w.socket)], { lie: true, now: true }); });
+  }
+}
+function patchStart() {
+  g.patchReady = false;
+  showObjective();
+  if (cablesHome()) patchGo();
+  else voice('patch_repos', { clue: true });
+}
+
 function nextStep(n, { holdStrip = 0 } = {}) {
-  g.step = n; g.pressure.forEach(clearTimeout); g.pressure = []; g.decoy = null; clearDecoys();
+  g.step = n; g.pressure.forEach(clearTimeout); g.pressure = []; g.decoy = null; clearDecoys(); g.patchReady = false;
   if (n !== 10) g.pclock = null; g.pflash = null; g.acc = null;
   stopSimon();
   g.hint = 0; g.codeLockUntil = 0; $('#keypad')?.classList.remove('locked'); progress(); showStep();
@@ -619,8 +687,7 @@ function nextStep(n, { holdStrip = 0 } = {}) {
       voice(C[2], { clue: true }).then(() => { if (g.step === 2 && !g.barT0) g.barT0 = performance.now(); });   // difficile : 5 s puis noir
       pressure(5500, () => { const w = (run.trap + 1) % 2; decoy('trap', w); voice(['taunt_trappe', color(run.trapColors[w])], { lie: true, now: true }); }); break;
     case 3: g.code = ''; startSimon(voice(C[3], { clue: true })); break;
-    case 4: voice(C[4], { clue: true });
-      pressure(6000, () => { const w = run.decoys.wire1; decoy('wire', w); voice(['taunt_branche', cableCue(w.cable), prise(w.socket)], { lie: true, now: true }); }); break;
+    case 4: patchStart(); break;
     case 5: g.pos = run.maze1.start.slice(); g.swapDone = false; g.glitchUntil = 0; g.q5At = 0;   // v0.5.3 : difficile, un mur bouge 8 s après la fin de la consigne (voir la boucle)
       voice([O, 'clue_verrou'], { clue: true });
       pressure(9000, () => voice('taunt_lent', { now: true })); break;
@@ -633,10 +700,9 @@ function nextStep(n, { holdStrip = 0 } = {}) {
       voice(C[8], { clue: true }); pressureEnc(); break;
     case 9: g.pos = run.maze2.start.slice(); g.flashes = DARK9[run.tier].flashes; g.flashUntil = 0; g.flashLog = []; g.sabT = performance.now() + 5000; g.noirPending = true;
       voice([O], { clue: true }); break;   // v0.5.3 : dans le noir ; « Je coupe la lumière. » (voix de l'appareil) vient à la fin de la consigne (voir la boucle)
-    case 10: straightCables(); sfx.servo(); batt?.dip('servo');
-      g.pclock = { total: PATCH_CLOCK[run.tier] || PATCH_CLOCK.moyen, t0: 0, expired: 0 };   // pleine pendant la consigne
-      voice(C[10], { clue: true }).then(() => { if (g.step === 10 && g.pclock && !g.pclock.t0) g.pclock.t0 = performance.now(); });
-      if (run.lies.wire2False) pressure(6000, () => { const w = run.decoys.wire2; decoy('wire', w); voice(['taunt_branche', cableCue(w.cable), prise(w.socket)], { lie: true, now: true }); }); break;
+    case 10:
+      g.pclock = { total: PATCH_CLOCK[run.tier] || PATCH_CLOCK.moyen, t0: 0, expired: 0 };   // pleine pendant la consigne (démarre à patchGo)
+      patchStart(); break;
     case 11: g.code = ''; voice(C[11], { clue: true });
       pressure(7000, () => { decoy('tx'); voice('taunt_rouge', { lie: true, now: true }); }); break;
     case 12: $('#gtTx').classList.add('armed'); voice([O, 'clue_transmit'], { clue: true }); voice('taunt_sceller', { lie: true }); break;
@@ -712,10 +778,22 @@ function input() {
 const cueText = (id) => cue(id)?.text ?? '';
 let stripTimer = 0;
 function objectiveText() {
-  if (g.phase === 'idle') return 'Ouvre la mallette.';
-  if (g.phase === 'win') return 'Mallette désamorcée.';
-  if (g.phase === 'boom') return 'Détonation.';
+  if (g.phase === 'idle') return t('OBJ_IDLE');
+  if (g.phase === 'win') return t('OBJ_WIN');
+  if (g.phase === 'boom') return t('OBJ_BOOM');
   const step = g.phase === 'play' ? g.step : 0;
+  if (step === 1) return `${t('H_MOT')} ${t('RING_LINE')}`;
+  if (step === 8) return `${t('H_CRYPTEX')} ${t('RING_LINE')}`;
+  if (step === 2) return t('H_TRAP');
+  if (step === 3) return t('H_SIMON');
+  if (step === 5) return t('H_MAZE');
+  if (step === 9) return t('H_DARK');
+  if (step === 6 || step === 11) return t('H_CODE');
+  if (step === 4 || step === 10) {
+    if (!g.patchReady) return t('H_PATCH_REST');
+    if (step === 10) return sentence(objectiveIds(run, 10)) || t('H_PATCH2');
+    return t('H_PATCH');
+  }
   return sentence(objectiveIds(run, step)) || cueText(OBJECTIVE[step]);
 }
 // Portrait : si le bandeau long (étape 10) ferait défiler, la mallette est légèrement zoomée
@@ -769,7 +847,7 @@ function showObjective() {
   const long = g.phase === 'play' && g.step === 10;
   o.classList.toggle('long', long);
   document.body.classList.toggle('obj-long', long);
-  $('#objLabel').textContent = g.phase === 'play' ? `Étape ${g.step}/${NSTEPS}` : 'Objectif';
+  $('#objLabel').textContent = g.phase === 'play' ? t('STEP_LABEL', g.step, NSTEPS) : t('OBJ_LABEL');
   $('#objText').textContent = text;
   fitPlayfield();
 }
@@ -779,7 +857,7 @@ function setStrip(label, text, kind, ms = 2200) {
   const o = $('#objective'); o.classList.remove('ok', 'ko', 'hint', 'long');
   document.body.classList.remove('obj-long');
   if (kind) o.classList.add(kind);
-  $('#objLabel').textContent = g.phase === 'play' && !/^Étape/.test(label) ? `Étape ${g.step}/${NSTEPS} · ${label}` : label; $('#objText').textContent = text;
+  $('#objLabel').textContent = g.phase === 'play' && !/^Étape|^Step /.test(label) ? `${t('STEP_LABEL', g.step, NSTEPS)} · ${label}` : label; $('#objText').textContent = text;
   fitPlayfield();
   stripTimer = setTimeout(showObjective, ms);
 }
@@ -1202,6 +1280,7 @@ function simonEndPlay(S, gen) {
   S.phase = 'input'; S.deadline = performance.now() + run.simon.first;
   // l'Entité taquine une fois, pendant la saisie seulement (jamais une fausse série)
   if (!S.taunted) { S.taunted = true; pressure(1500, () => { if (g.simon === S && S.phase === 'input') voice('taunt_regarde', { lie: true, now: true }); }); }
+  drawCydBig();
   return true;
 }
 function simonPlay() {
@@ -1232,7 +1311,7 @@ function simonTouch(s) {
   drawCydBig();
   simonTrace('advance', { gen, round: S.round });
   // v0.5.1 difficile : dernier tour à l'envers ; l'Entité l'annonce, puis le tour se joue (dans l'ordre, on répond à l'envers)
-  if (simonReversed(S)) { setTimeout(() => { if (S.gen !== gen || !simonActive()) return; setStrip('À l’envers', 'Dernier tour : touche la série à l’envers.', 'hint', 5000); simonAfter(voice('simon_envers', { now: true })); }, 700); return; }
+  if (simonReversed(S)) { setTimeout(() => { if (S.gen !== gen || !simonActive()) return; setStrip(t('SIMON_REVERSE_TITLE'), t('SIMON_REVERSE_BODY'), 'hint', 5000); simonAfter(voice('simon_envers', { now: true })); }, 700); return; }
   setTimeout(() => { const ok = S.gen === gen && simonActive(); simonTrace('advance-timer', { gen, now: S.gen, ok, act: simonActive(), ph: g.phase, st: g.step, run: g.running }); if (ok) simonPlay(); }, 700);
 }
 // v0.5.1 : série attendue au toucher (à l'envers au dernier tour en difficile)
@@ -1592,6 +1671,8 @@ function init() {
         vqCur = saveCur; vqBusy = saveBusy;
         return { ok: cuts.length === 0 && heldOk && q.length === 1, cuts, held: heldOk, queued: q.length };
       },
+      skipTo(n) { if (q.get('debug') !== '1' && q.get('debug') !== '') return false; if (!g.running) return false; g.pressure.forEach(clearTimeout); g.pressure = []; clearVoice(); nextStep(n); return true; },
+      cablesHome, get patchReady() { return !!g.patchReady; }, straightCables() { straightCables(); },
       lockInfo: () => ({ until: g.codeLockUntil || 0, left: Math.max(0, (g.codeLockUntil || 0) - performance.now()), n: g.lockLog || 0, blockedPresses: g.lockedPresses || 0 }),
       forceSabotage(on) { if (on) startSabotage(); else endSabotage(); },
       idle(ms) { g.lastInput = performance.now() - ms; g.quietAt = performance.now() - ms; },

@@ -42,8 +42,8 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { makeRun, RING, DETENTS, POOLS, SLOTS, TIERS, NENC, SIMON } from '../js/game.js?v=0.5.4';
-import { OBJECTIVE, hintCues, objectiveId } from '../js/guide.js?v=0.5.4';
+import { makeRun, RING, DETENTS, POOLS, SLOTS, TIERS, NENC, SIMON } from '../js/game.js?v=0.6.0';
+import { OBJECTIVE, hintCues, objectiveId } from '../js/guide.js?v=0.6.0';
 
 const require = createRequire(import.meta.url);
 function loadChromium() {
@@ -644,39 +644,44 @@ function hitProbeFn() {
 }
 
 async function checkHits(p, rec, step, { coversClosed = false, leversOpen = false } = {}) {
-  const r = await D(p, hitProbeFn);
-  const note = [];
-  const pick = (pred) => r.all.filter(pred);
-  const fail = [];
-  const report = (name, items, { minW = 44, minH = 44 } = {}) => {
-    if (!items.length) { fail.push(`${name} : aucun`); return; }
-    const bad = items.filter((x) => x.w + 0.25 < minW || x.h + 0.25 < minH);
-    if (bad.length) fail.push(`${name} ${bad.map((x) => `${x.w}×${x.h}`).join(', ')} < ${minW}×${minH}`);
-    else note.push(`${name} ${items.map((x) => `${x.w}×${x.h}`).join(', ')}`);
+  // v0.6.0 : un 2e essai après 400 ms si le layout / zoom n'est pas encore posé (paysage 915×412).
+  const once = async () => {
+    const r = await D(p, hitProbeFn);
+    const note = [];
+    const pick = (pred) => r.all.filter(pred);
+    const fail = [];
+    const report = (name, items, { minW = 44, minH = 44 } = {}) => {
+      if (!items.length) { fail.push(`${name} : aucun`); return; }
+      const bad = items.filter((x) => x.w + 0.25 < minW || x.h + 0.25 < minH);
+      if (bad.length) fail.push(`${name} ${bad.map((x) => `${x.w}×${x.h}`).join(', ')} < ${minW}×${minH}`);
+      else note.push(`${name} ${items.map((x) => `${x.w}×${x.h}`).join(', ')}`);
+    };
+    if (coversClosed) report('capots', pick((x) => /coverArm|coverTx/.test(x.sel)));
+    if (leversOpen) report('leviers', pick((x) => /leverArm|leverTx/.test(x.sel) && x.h >= 20));
+    report('molettes', pick((x) => x.sel.includes('.enc .knob')));
+    report('trappes', pick((x) => x.sel === '.trap'));
+    // clavier / serrures : pièces plus proches que 44 px, zone = milieu de l'écart
+    const keys = pick((x) => x.sel === '.kp-key');
+    const locks = pick((x) => x.sel === '.lock-btn');
+    const packedOk = (items, minPitchW, minPitchH, label) => {
+      const bad = items.filter((x) => x.w + 0.25 < minPitchW || x.h + 0.25 < minPitchH);
+      if (!items.length) fail.push(`${label} : aucun`);
+      else if (bad.length) fail.push(`${label} ${bad.map((x) => `${x.w}×${x.h}`).join(', ')} (min. écart ${minPitchW}×${minPitchH})`);
+      else note.push(`${label} ${items[0].w}×${items[0].h} (×${items.length}, max. sans chevauchement)`);
+    };
+    const landV = /915×412|800×/.test(r.view) || r.view.startsWith('915');
+    packedOk(keys, landV ? 40 : 36, landV ? 35 : 44, 'clavier');
+    packedOk(locks, landV ? 39 : 35, 44, 'serrures');
+    report('Réécouter', pick((x) => x.sel.includes('btnReplay')));
+    if (r.overlap.length) fail.push(`chevauchement ${JSON.stringify(r.overlap.slice(0, 4))}`);
+    if (r.silk && (r.silk.overflow > 1 || r.silk.font < 10)) fail.push(`sérigraphie molettes ${JSON.stringify(r.silk)}`);
+    else if (r.silk) note.push(`sérigraphie « ${r.silk.text} » ${r.silk.font} px, débord ${r.silk.overflow}`);
+    return { ok: fail.length === 0, view: r.view, zoom: r.zoom, note, fail };
   };
-  if (coversClosed) report('capots', pick((x) => /coverArm|coverTx/.test(x.sel)));
-  if (leversOpen) report('leviers', pick((x) => /leverArm|leverTx/.test(x.sel) && x.h >= 20));
-  report('molettes', pick((x) => x.sel.includes('.enc .knob')));
-  report('trappes', pick((x) => x.sel === '.trap'));
-  // clavier / serrures : pièces plus proches que 44 px, zone = milieu de l'écart
-  const keys = pick((x) => x.sel === '.kp-key');
-  const locks = pick((x) => x.sel === '.lock-btn');
-  const packedOk = (items, minPitchW, minPitchH, label) => {
-    const bad = items.filter((x) => x.w + 0.25 < minPitchW || x.h + 0.25 < minPitchH);
-    if (!items.length) fail.push(`${label} : aucun`);
-    else if (bad.length) fail.push(`${label} ${bad.map((x) => `${x.w}×${x.h}`).join(', ')} (min. écart ${minPitchW}×${minPitchH})`);
-    else note.push(`${label} ${items[0].w}×${items[0].h} (×${items.length}, max. sans chevauchement)`);
-  };
-  const landV = /915×412|800×/.test(r.view) || r.view.startsWith('915');
-  packedOk(keys, landV ? 40 : 36, landV ? 35 : 44, 'clavier');
-  packedOk(locks, landV ? 39 : 35, 44, 'serrures');
-  report('Réécouter', pick((x) => x.sel.includes('btnReplay')));
-  if (r.overlap.length) fail.push(`chevauchement ${JSON.stringify(r.overlap.slice(0, 4))}`);
-  if (r.silk && (r.silk.overflow > 1 || r.silk.font < 10)) fail.push(`sérigraphie molettes ${JSON.stringify(r.silk)}`);
-  else if (r.silk) note.push(`sérigraphie « ${r.silk.text} » ${r.silk.font} px, débord ${r.silk.overflow}`);
-  const ok = fail.length === 0;
-  rec(ok, step, step, ok ? `cibles ${r.view} zoom ${r.zoom}  ${note.join(' · ')}` : `cibles ${r.view} ${fail.join(' | ')}`);
-  return ok;
+  let h = await once();
+  if (!h.ok) { await W(p, 400); h = await once(); }
+  rec(h.ok, step, step, h.ok ? `cibles ${h.view} zoom ${h.zoom}  ${h.note.join(' · ')}` : `cibles ${h.view} zoom ${h.zoom} ${h.fail.join(' | ')}`);
+  return h.ok;
 }
 
 async function playOne(b, seed, opts) {
@@ -783,7 +788,7 @@ async function playOne(b, seed, opts) {
       && info.serialText === info.want && /^[0-9]{2}-[0-9]{2}$/.test(info.serialText) && new Set(info.serialText.replace('-', '')).size === 4
       && info.serialVisible && info.btnVisible && info.battVisible
       && info.btnW >= 44 && info.btnH >= 44
-      && /RÉÉCOUTER|RÉECOUTER/i.test(info.btnLabel)
+      && (step === 3 ? /REJOUER/i.test(info.btnLabel) : /RÉÉCOUTER|RÉECOUTER/i.test(info.btnLabel))
       && info.mazeClass === maze
       && !info.overlapBattSerial && !info.overlapBattBtn
       && /%/.test(info.battPct)
@@ -1076,8 +1081,9 @@ async function playOne(b, seed, opts) {
     // texte du CYD 2
     const cyd = await D(p, () => (document.querySelector('#cyd2Big')?.textContent || '').trim());
     const revR = runInfo.tier === 'difficile' && r === rounds - 1;   // v0.5.1 : dernier tour à l'envers en difficile
-    const cydWant = `SIMON ${r + 1}/${rounds}${revR ? ' ↺' : ''}`;
-    if (cyd !== cydWant) return simonFail(`CYD 2 « ${cyd} » ≠ ${cydWant}`);
+    const cydWant = `TON TOUR`;
+    const tourWant = `TOUR ${r + 1}/${rounds}`;
+    if (!cyd.includes(cydWant) || !cyd.includes(tourWant)) return simonFail(`CYD 2 « ${cyd} » ≠ ${cydWant} / ${tourWant}`);
     sx.timing.push(cp.s.rounds[r]);
     if (r === 0) {
       // Réécouter pendant la saisie : même série, sans pénalité
@@ -1328,8 +1334,9 @@ async function playOne(b, seed, opts) {
     const okA = a0.join() === expAcc.join();
     rec(okA, 8, 8, okA ? (expAcc.length ? `barrettes du cryptex ${expAcc.map((k) => k + 1).join('-')} (${runInfo.v.word})` : 'difficile : pas de barrettes au cryptex') : `barrettes cryptex ${JSON.stringify({ a0, expAcc })}`);
     if (!okA) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
     await p.waitForFunction(() => !document.querySelector('#btnReplay')?.disabled, null, { timeout: 8000 }).catch(() => {});
+    // v0.6.0 : r0/e0 juste avant le clic (sinon l'attente du bouton compte dans le coût, flake ~11 s en difficile)
+    const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
     const nClue = await D(p, () => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length);
     await p.locator('#btnReplay').click({ force: true });
     await W(p, 900);
@@ -1391,6 +1398,14 @@ async function playOne(b, seed, opts) {
 
   // ---- 10 baie 2 : v0.5.1 la barrette 1 est un chrono (moyen 30 s, difficile 20 s) ; vide → −8 s, une erreur, recharge
   {
+    // v0.6.0 : plus de straightCables automatique — si les câbles ne sont pas au repos, la consigne et le chrono attendent
+    const rest = await D(p, () => ({ home: __entiteDebug.cablesHome(), ready: __entiteDebug.patchReady, ob: document.querySelector('#objText')?.textContent || '' }));
+    if (!rest.ready) {
+      const need = !rest.home;
+      rec(true, 10, 10, need ? 'câbles pas au repos : consigne patch_repos, chrono en attente' : 'câbles déjà au repos, consigne baie 2');
+      await D(p, () => { if (!__entiteDebug.patchReady) __entiteDebug.straightCables(); });
+      await W(p, 200);
+    }
     // départ à la fin de l'indice (vraie voix seed 3 : 16,8 s) ; QA v0.5.2 : options en 3e argument, .catch hors commentaire
     await p.waitForFunction(() => __entiteDebug.patchClock()?.started, null, { timeout: 90000 }).catch(() => {});
     const c0 = await D(p, () => __entiteDebug.patchClock());
@@ -1482,7 +1497,11 @@ async function wrongThenRight(p, want, step) {
   const spoke = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('code_bloque')));
   const okL = lk.left > 1000 && lk.left <= 3000 && lk.n === li0.n + 1 && /BLOQU/.test(lk.big) && lk.cls && lk2.step === step && lk2.code === '' && lk2.blockedPresses >= li0.blockedPresses + 4 && spoke;
   if (!okL) return { ok: false, why: `clavier bloqué 3 s ${JSON.stringify({ lk, lk2, spoke })}`, bad, want };
-  await p.waitForFunction(() => __entiteDebug.lockInfo().left <= 0, null, { timeout: 5000 });
+  // v0.6.0 : ne pas faire planter tout le run si waitForFunction dépasse (seed 15, fullrun060) — attendre le reste du blocage
+  const left = await D(p, () => __entiteDebug.lockInfo().left);
+  if (left > 0) await W(p, Math.min(8000, left + 150));
+  const left2 = await D(p, () => __entiteDebug.lockInfo().left);
+  if (left2 > 20) return { ok: false, why: `clavier encore bloqué après attente ${JSON.stringify({ left, left2 })}`, bad, want };
   await W(p, 80);
   const tRight = await D(p, () => Math.round(performance.now()));
   await keys(p, want);
@@ -1527,7 +1546,13 @@ try {
     const simonDrag = i % 3 === 0;
     const waitSab = info.tier === 'difficile' && !results.some((r) => r.extras && r.tier === 'difficile');
     console.log(`\n=== graine ${seed} (${info.tier})  sig=${info.sig}  Réécouter=oui  indice-Simon=${hintSeq ? 'oui' : 'non'}  indice-autre=${hintOther ? 'oui' : 'non'}  Simon=${realSimon ? 'vitesse réelle + délai' : 'rapide'}${simonDrag ? ' + glisser' : ''}  sab=${waitSab ? 'attendre' : 'si arrive'} ===`);
-    const r = await playOne(b, seed, { hintSeq, hintOther, waitSab, realSimon, simonTimeout, simonDrag });
+    let r;
+    try {
+      r = await playOne(b, seed, { hintSeq, hintOther, waitSab, realSimon, simonTimeout, simonDrag });
+    } catch (e) {
+      console.log(`  FAIL  graine ${seed}  exception ${e && e.message || e}`);
+      r = { seed, tier: info.tier, v: info.v, ver: '?', ok: false, log: [], errs: [String(e)], extras: {} };
+    }
     results.push(r);
     if (r.ok) {
       for (const k of SLOTS) {

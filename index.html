@@ -40,19 +40,19 @@
     @keyframes b-scan { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
     @media (prefers-reduced-motion: reduce) { .b-eye i { animation-duration: 30s; } .b-scan { animation-duration: 3s; } .b-eye b { animation: none; } }
   </style>
-  <link rel="stylesheet" href="css/app.css?v=0.5.4" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="css/app.css?v=0.5.4"></noscript>
-  <link rel="modulepreload" href="js/eye.js?v=0.5.4">
-  <link rel="modulepreload" href="js/eye-config.js?v=0.5.4">
-  <link rel="modulepreload" href="js/game.js?v=0.5.4">
-  <link rel="modulepreload" href="js/audio.js?v=0.5.4">
-  <link rel="modulepreload" href="js/sfx.js?v=0.5.4">
-  <link rel="modulepreload" href="js/voice-manifest.js?v=0.5.4">
-  <link rel="modulepreload" href="js/preload.js?v=0.5.4">
-  <link rel="modulepreload" href="js/panel-config.js?v=0.5.4">
-  <link rel="modulepreload" href="js/battery.js?v=0.5.4">
-  <link rel="modulepreload" href="js/guide.js?v=0.5.4">
-  <script type="module" src="js/app.js?v=0.5.4"></script>
+  <link rel="stylesheet" href="css/app.css?v=0.6.0" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="css/app.css?v=0.6.0"></noscript>
+  <link rel="modulepreload" href="js/eye.js?v=0.6.0">
+  <link rel="modulepreload" href="js/eye-config.js?v=0.6.0">
+  <link rel="modulepreload" href="js/game.js?v=0.6.0">
+  <link rel="modulepreload" href="js/audio.js?v=0.6.0">
+  <link rel="modulepreload" href="js/sfx.js?v=0.6.0">
+  <link rel="modulepreload" href="js/voice-manifest.js?v=0.6.0">
+  <link rel="modulepreload" href="js/preload.js?v=0.6.0">
+  <link rel="modulepreload" href="js/panel-config.js?v=0.6.0">
+  <link rel="modulepreload" href="js/battery.js?v=0.6.0">
+  <link rel="modulepreload" href="js/guide.js?v=0.6.0">
+  <script type="module" src="js/app.js?v=0.6.0"></script>
 </head>
 <body>
   <div id="boot" aria-live="polite">
@@ -85,12 +85,12 @@
         $('bootActions').hidden = false; $('bootSkip').hidden = !canSkip;
       };
       // Réessayer (code bloqué) : désinscrit le service worker de CETTE app et vide ses anciens caches (jamais les archives
-      // entite-mallette-v015- / v016- / v026a- / v032- / v040-), puis recharge. app.js remplace ce bouton par sa propre reprise une fois chargé.
+      // entite-mallette-v015- / v016- / v026a- / v032- / v040- / v054-), puis recharge. app.js remplace ce bouton par sa propre reprise une fois chargé.
       B.purge = function () {
         var dir = location.pathname.replace(/[^/]*$/, ''), jobs = [];
         try {
           if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.filter(function (r) { return new URL(r.scope).pathname === dir; }).map(function (r) { return r.unregister(); })); }));
-          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('entite-mallette-') === 0 && k.indexOf('entite-mallette-v015-') !== 0 && k.indexOf('entite-mallette-v016-') !== 0 && k.indexOf('entite-mallette-v026a-') !== 0 && k.indexOf('entite-mallette-v032-') !== 0 && k.indexOf('entite-mallette-v040-') !== 0; }).map(function (k) { return caches.delete(k); })); }));
+          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('entite-mallette-') === 0 && k.indexOf('entite-mallette-v015-') !== 0 && k.indexOf('entite-mallette-v016-') !== 0 && k.indexOf('entite-mallette-v026a-') !== 0 && k.indexOf('entite-mallette-v032-') !== 0 && k.indexOf('entite-mallette-v040-') !== 0 && k.indexOf('entite-mallette-v054-') !== 0; }).map(function (k) { return caches.delete(k); })); }));
         } catch (e) { /* rien à purger */ }
         return Promise.all(jobs).catch(function () {});
       };
