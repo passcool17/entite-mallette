@@ -377,6 +377,41 @@ function wrongCode(want) {
   return bad;
 }
 
+// v0.7.2 : suivre le bandeau « câbles au repos » à la lettre (couleurs + prises), pas un ordre figé ni straightCables()
+const WIRE_FROM_BANNER = {
+  noir: 'noir', bleu: 'bleu', vert: 'vert', rouge: 'rouge', jaune: 'jaune',
+  black: 'noir', blue: 'bleu', green: 'vert', red: 'rouge', yellow: 'jaune',
+};
+function parsePatchRestList(text) {
+  const out = [];
+  const re = /\b(noir|bleu|vert|rouge|jaune|black|blue|green|red|yellow)\s+(\d)\b/gi;
+  for (const m of text.matchAll(re)) out.push({ color: WIRE_FROM_BANNER[m[1].toLowerCase()], jack: +m[2] - 1 });
+  return out;
+}
+async function doPatchRestFromBanner(p) {
+  const info = await D(p, () => ({
+    ready: !!__entiteDebug.patchReady,
+    text: (document.querySelector('#objText')?.textContent || '').trim(),
+    cables: __entiteDebug.state.cables.map((k) => ({ color: k.color, socket: k.socket })),
+  }));
+  if (info.ready) return { ok: true, skipped: true, text: info.text };
+  const list = parsePatchRestList(info.text);
+  if (list.length !== 5) return { ok: false, text: info.text, why: `bandeau repos : ${list.length} couleurs lues, pas 5 (« ${info.text} »)` };
+  const req = {};
+  for (const { color, jack } of list) {
+    if (jack < 0 || jack > 4) return { ok: false, text: info.text, why: `prise hors plage dans « ${info.text} »` };
+    const c = info.cables.findIndex((k) => k.color === color);
+    if (c < 0) return { ok: false, text: info.text, why: `câble ${color} absent` };
+    if (req[c] != null) return { ok: false, text: info.text, why: `couleur ${color} répétée` };
+    req[c] = jack;
+  }
+  await doPatch(p, req);
+  await p.waitForFunction(() => __entiteDebug.patchReady, null, { timeout: 8000 }).catch(() => {});
+  const after = await D(p, () => ({ ready: !!__entiteDebug.patchReady, home: __entiteDebug.cablesHome(), sockets: __entiteDebug.state.cables.map((k) => k.socket) }));
+  if (after.ready && after.home) return { ok: true, skipped: false, text: info.text };
+  return { ok: false, text: info.text, why: `suivi du bandeau n’a pas mis au repos : « ${info.text} » sockets=${JSON.stringify(after.sockets)}` };
+}
+
 // v0.7 câbles logiques : tout débrancher, puis brancher chaque câble dans sa prise de la solution
 async function doPatchAll(p, target) {
   for (let c = 0; c < 5; c++) {
@@ -1217,9 +1252,12 @@ async function playOne(b, seed, opts) {
   STEPRUN[4] = async () => {
     if (!(await hud(4, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
     // ---- 4 baie : v0.5.1 chaque barrette au-dessus d'une prise branchée a la couleur du câble (noir → violet)
-    {   // v0.7 : la baie 2 a pu passer avant — câbles au repos d'abord (consigne patch_repos)
-      const rest = await D(p, () => ({ home: __entiteDebug.cablesHome(), ready: __entiteDebug.patchReady }));
-      if (!rest.ready) { rec(true, 4, 4, rest.home ? 'câbles au repos' : 'câbles pas au repos : patch_repos, remis au repos'); await D(p, () => { if (!__entiteDebug.patchReady) __entiteDebug.straightCables(); }); await W(p, 300); }
+    {   // v0.7.2 : suivre le bandeau à la lettre pour mettre les câbles au repos (plus de straightCables)
+      const rest = await doPatchRestFromBanner(p);
+      if (rest.skipped) rec(true, 4, 4, 'câbles déjà au repos');
+      else rec(rest.ok, 4, 4, rest.ok ? `câbles au repos d’après le bandeau (${rest.text})` : rest.why);
+      if (!rest.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      await W(p, 300);
     }
     {
       await W(p, 200);
@@ -1446,13 +1484,11 @@ async function playOne(b, seed, opts) {
     // ---- 10 baie 2 : v0.5.1 la barrette 1 est un chrono (moyen 30 s, difficile 20 s) ; vide → −8 s, une erreur, recharge
     {
       // v0.6.0 : plus de straightCables automatique — si les câbles ne sont pas au repos, la consigne et le chrono attendent
-      const rest = await D(p, () => ({ home: __entiteDebug.cablesHome(), ready: __entiteDebug.patchReady, ob: document.querySelector('#objText')?.textContent || '' }));
-      if (!rest.ready) {
-        const need = !rest.home;
-        rec(true, 10, 10, need ? 'câbles pas au repos : consigne patch_repos, chrono en attente' : 'câbles déjà au repos, consigne baie 2');
-        await D(p, () => { if (!__entiteDebug.patchReady) __entiteDebug.straightCables(); });
-        await W(p, 200);
-      }
+      const rest = await doPatchRestFromBanner(p);
+      if (rest.skipped) rec(true, 10, 10, 'câbles déjà au repos, consigne baie 2');
+      else rec(rest.ok, 10, 10, rest.ok ? `câbles au repos d’après le bandeau (${rest.text})` : rest.why);
+      if (!rest.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      await W(p, 200);
       // départ à la fin de l'indice (vraie voix seed 3 : 16,8 s) ; QA v0.5.2 : options en 3e argument, .catch hors commentaire
       if (answers.kind2 === 'logique') {
         const pc = await D(p, () => __entiteDebug.patchClock());

@@ -24,9 +24,18 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.7.2 (1er déc. 2026) — consigne des câbles au repos selon la partie
+
+État : en ligne (cache `entite-mallette-v0.7.2`, imports `?v=0.7.2`). Go de Pascal le 1er déc. à 13 h 21 (« go v0.7.2 »). Pas d’archive Prototypes : le jeu ne change pas, seulement le texte de la consigne. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
+
+- Le bandeau « câbles au repos » énumère les couleurs dans l’ordre de la partie (`run.wires`), plus un ordre fixe (noir 1, bleu 2…). Chaque câble va dans la prise juste au-dessus de son port sur la base.
+- La réplique `patch_repos` ne nomme plus d’ordre de couleurs : « D’abord, remets chaque câble dans la prise juste au-dessus de son port sur la base. » L’ancien MP3 n’est plus utilisé (`mp3Ready: false`, synthèse en attendant un nouvel enregistrement).
+- Le test automatique suit le bandeau à la lettre et doit arriver à `patchReady`.
+- Le micrologiciel n’est pas modifié : sur la vraie mallette, les couleurs des ports sont fixes (noir, bleu, vert, rouge, jaune = `PORT_WIRE`), donc sa consigne actuelle reste juste.
+
 ## Version 0.7.1 (1er déc. 2026) — trois correctifs d’affichage
 
-État : en ligne (cache `entite-mallette-v0.7.1`, imports `?v=0.7.1`). Go de Pascal le 1er déc. à 12 h 53. L’archive figée de la v0.7.0 reste à https://passcool17.github.io/entite-mallette-v070/. Le service worker de l’app principale garde aussi les caches `entite-mallette-v070-`.
+État : remplacée par la 0.7.2 (pas d’archive Prototypes : correctifs d’affichage seulement). Go de Pascal le 1er déc. à 12 h 53. L’archive figée de la v0.7.0 reste à https://passcool17.github.io/entite-mallette-v070/. Le service worker de l’app principale garde aussi les caches `entite-mallette-v070-`.
 
 - Le bouton RÉÉCOUTER du CYD 2 montre le mot en entier, en portrait et en paysage (il passe sous le n° ou les lettres quand l’écran est étroit). Aux étapes labyrinthe, il reste une icône 44 × 44 px pour ne pas couvrir la grille.
 - Écran de fin : s’il n’y a aucun indice ou aucune erreur, on lit « 0 » (plus « 0 (−0 s) »). La pénalité s’affiche dès qu’il y en a une.
