@@ -428,12 +428,20 @@ const joyZones = (p) => D(p, () => {
   return out;
 });
 // v0.5.3 : ink des murs lu sur le canvas du CYD 2 (cases cachées : aucun mur ; cases visibles : tous)
-const darkProbe = (p) => D(p, () => {
+// v0.6.2 : pendant le sabotage, les bandes de glitch rouges (aléatoires, pleine largeur) se superposent parfois et dépassent
+// le seuil d'« encre » sur 1 ou 2 murs cachés (CI 46638808906, graine 1 : 2/14 ; reproduit 1 image sur 400 en local).
+// Un vrai mur caché dessiné reste d'une image à l'autre ; une bande ne reste pas : on relit jusqu'à 4 images.
+const darkProbe = async (p) => {
+  let o = await darkProbe1(p);
+  for (let k = 0; k < 4 && o.hiddenInk > 0 && o.sab; k++) { await W(p, 40); const o2 = await darkProbe1(p); o = { ...o2, retried: k + 1 }; }
+  return o;
+};
+const darkProbe1 = (p) => D(p, () => {
   const G = __entiteDebug.mazeGeom(), st = __entiteDebug.state, run = __entiteDebug.run, m = run.maze2, n = m.n, [px, py] = st.pos;
   const cv = document.querySelector('#cyd2'), c = cv.getContext('2d');
   const inkAt = (x, y) => { const d = c.getImageData(Math.round(x) - 1, Math.round(y) - 1, 3, 3).data; let mx = 0; for (let i = 0; i < d.length; i += 4) mx = Math.max(mx, d[i] + d[i + 1] + d[i + 2]); return mx > 330; };
   const hid = (x, y) => run.tier === 'difficile' ? Math.abs(x - px) + Math.abs(y - py) > 1 : Math.max(Math.abs(x - px), Math.abs(y - py)) > 1;
-  const o = { hiddenInk: 0, hiddenN: 0, visInk: 0, visN: 0 };
+  const o = { hiddenInk: 0, hiddenN: 0, visInk: 0, visN: 0, sab: !!st.sabotage };
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const w = m.walls[y][x];
     if (y > 0 && (w & 1)) { const k = hid(x, y) && hid(x, y - 1) ? 'hidden' : 'vis'; o[k + 'N']++; if (inkAt(G.ox + x * G.cs + G.cs / 2, G.oy + y * G.cs)) o[k + 'Ink']++; }

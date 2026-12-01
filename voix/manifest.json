@@ -1,5 +1,5 @@
 {
- "version": "0.6.1",
+ "version": "0.6.2",
  "note": "Voix de l'Entité. Chaque réplique = un id ou une suite d'ids. mp3Ready true : voix/<id>.mp3 est joué (repli synthèse française si échec). mp3Ready false : synthèse française directe, aucun fichier demandé. Pour remplacer une voix : déposer voix/<id>.mp3 puis mettre mp3Ready à true, sans toucher au code. dfplayerTrack = nom du fichier sur la microSD du DFPlayer Mini (dossier mp3/0001.mp3…).",
  "cues": [
   {
@@ -1507,6 +1507,15 @@
    "text": "Dernier indice. La molette un :"
   },
   {
+   "id": "hint3_molette2",
+   "file": "voix/hint3_molette2.mp3",
+   "dfplayerTrack": "0209",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": true,
+   "text": "Molette deux :"
+  },
+  {
    "id": "hint3_trappe",
    "file": "voix/hint3_trappe.mp3",
    "dfplayerTrack": "0164",
@@ -1718,6 +1727,15 @@
    "source": "tts",
    "mp3Ready": true,
    "text": "Dernier indice. La première lettre :"
+  },
+  {
+   "id": "hint3_deuxieme_lettre",
+   "file": "voix/hint3_deuxieme_lettre.mp3",
+   "dfplayerTrack": "0208",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": true,
+   "text": "La deuxième lettre est"
   },
   {
    "id": "patch_rang_chiffre",

@@ -33,6 +33,7 @@ export const STRINGS = {
   CODE_SR: 'Code: %d of 4',
   SIMON_SR: 'Simon, round %d of %d',
   SIMON_SR_REV: 'Simon, round %d of %d, reverse',
+  HINT3_TWO_LETTERS: 'the 1st and 2nd letters',
   MEL_LABEL: 'MIXED',
   TRAP_A: 'A',
   TRAP_B: 'B',

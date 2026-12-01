@@ -21,9 +21,21 @@ Archive figée de la v0.3.2 (commit 5e9d940, avant la refonte : trois trappes, t
 Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : https://passcool17.github.io/entite-mallette-v054/
 (dépôt passcool17/entite-mallette-v054, cache séparé `entite-mallette-v054-0.5.4`).
 
+## Version 0.6.2 (1er déc. 2026) — mots simples, aide pour une 2e lettre
+
+État : en ligne (cache `entite-mallette-v0.6.2`, imports `?v=0.6.2`). Même design que la 0.6.1 (pas de nouveau prototype).
+Demande de Pascal : « les mots avec les encodeurs, pas de mots difficiles », « pas de mots pluriels et de l'aide pour une 2e lettre ».
+
+- **Mots** (étapes 1 et 8) : 20 mots simples, au singulier, toutes leurs lettres sur l'anneau de 20 : PORTE TABLE LAMPE VERRE CABLE PIANO PLUME ROUGE FLEUR ARBRE TIGRE NUAGE ORAGE GLACE SABLE TRAIN ROBOT RADIO BOMBE FUSIL. Retirés : SIGNE CODES SONDE PANNE OMBRE TEMPS VAGUE ACIER AGENT LIGNE FORGE PISTE CORDE PHARE. Thèmes de l'étape 1 : objet (CABLE VERRE FUSIL PIANO TABLE PLUME), nature (TIGRE ORAGE NUAGE GLACE FLEUR ARBRE), machine (RADIO BOMBE ROBOT TRAIN) ; toujours sans anagramme courante.
+- **Indice 3** des étapes 1 et 8 : donne la 1re ET la 2e lettre (même coût, 30 s). Bandeau : « la 1re et la 2e lettre » (`HINT3_TWO_LETTERS` dans `strings/en.js` puis `strings/fr.js`). Voix, mêmes répliques aux deux étapes (Pascal 06:46) : `hint3_mot_melange` (« Dernier indice. La première lettre : ») + lettre, puis `hint3_deuxieme_lettre` + lettre. À l'étape 8, ce sont les lettres à régler sur E1 et E2 (règle « suivante » comprise).
+- **Voix** : `hint3_deuxieme_lettre` (« La deuxième lettre est », piste 0208) enregistrée par Voix (recette v0.1.5, compte ElevenLabs gratuit : usage non commercial), même texte que le micrologiciel. `hint3_molette2` (« Molette deux : », piste 0209) est enregistrée et gardée dans `voix/`, mais le jeu ne la dit plus. Environ 0,85 à 0,9 s de silence avant la lettre (laissé tel quel).
+- Test : `node tests/v062.mjs` (liste de mots, thèmes, indice 3 sur 400 graines, manifeste).
+- Limites connues : touches du clavier sous 44 px (34×46 portrait, 38×33 paysage) ; en paysage, les câbles passent par-dessus ARM et TRANSMIT.
+- Prochaines étapes : flasher le micrologiciel v0.6.2 (Électronique, déjà poussé, non flashé) ; resserrer le silence avant la lettre dans le lecteur si Pascal le trouve long.
+
 ## Version 0.6.1 (30 nov. 2026) — cibles du joystick en paysage
 
-État : en ligne (cache `entite-mallette-v0.6.1`, imports `?v=0.6.1`).
+État : remplacée par la 0.6.2 (cache `entite-mallette-v0.6.1`, imports `?v=0.6.1`).
 Correctif QA : en paysage (zoom 0,991), le bord intérieur des flèches Haut et Gauche du joystick ne déclenche plus l'appui (éclair). Les cinq zones font au moins 44 px après le zoom. Le bandeau des étapes 1 et 8 montre toute la consigne de l'anneau. « VERT » n'est plus coupé sur le CYD 2. Les consignes du labyrinthe disent « point », comme les voix déjà enregistrées. En difficile, l'éclair dit toujours « Un éclair. Une seule fois. », même si une consigne est encore en cours (elle s'ajoute après, sans la couper).
 
 ## Version 0.6.0 (30 nov. 2026) — revue des énigmes, Simon, voix

@@ -26,11 +26,12 @@ export const NENC = 5;               // 5 molettes KY-040 (v0.4 / plan v0.8 : en
 // (pas CORDE/DÉCOR, LAMPE/PALME, PHARE/HARPE, AGENT/GÉANT, PORTE/OPTER, SABLE/BLASÉ), pour qu'il n'y ait qu'une réponse.
 export const THEMES = {
   objet:   ['CABLE', 'VERRE', 'FUSIL', 'PIANO', 'TABLE', 'PLUME'],
-  nature:  ['TIGRE', 'ORAGE', 'NUAGE', 'OMBRE', 'GLACE', 'VAGUE', 'FLEUR', 'ARBRE'],
-  machine: ['RADIO', 'BOMBE', 'SONDE', 'ROBOT', 'TRAIN'],
+  nature:  ['TIGRE', 'ORAGE', 'NUAGE', 'GLACE', 'FLEUR', 'ARBRE'],
+  machine: ['RADIO', 'BOMBE', 'ROBOT', 'TRAIN'],
 };
 export const THEME_NAMES = Object.keys(THEMES);
-export const WORDS = ['SIGNE', 'PORTE', 'CABLE', 'ROUGE', 'LAMPE', 'CODES', 'VERRE', 'TIGRE', 'SABLE', 'ORAGE', 'PLUME', 'RADIO', 'BOMBE', 'SONDE', 'PANNE', 'FUSIL', 'NUAGE', 'OMBRE', 'GLACE', 'TEMPS', 'VAGUE', 'PIANO', 'FLEUR', 'ROBOT', 'ACIER', 'AGENT', 'TABLE', 'LIGNE', 'FORGE', 'PISTE', 'ARBRE', 'CORDE', 'TRAIN', 'PHARE'];
+// v0.6.2 (Pascal 1 déc. : « pas de mots difficiles », « pas de mots pluriels ») : 20 mots simples, au singulier.
+export const WORDS = ['PORTE', 'TABLE', 'LAMPE', 'VERRE', 'CABLE', 'PIANO', 'PLUME', 'ROUGE', 'FLEUR', 'ARBRE', 'TIGRE', 'NUAGE', 'ORAGE', 'GLACE', 'SABLE', 'TRAIN', 'ROBOT', 'RADIO', 'BOMBE', 'FUSIL'];
 // Simon (étape 3) : 5 barrettes de 8 LED, une couleur par barrette (barrette 1 = câble noir, pulse violet)
 export const STICK_COLORS = ['#B44AFF', '#2B7CFF', '#22C55E', '#E53935', '#F5C518'];
 export const STICK_NAMES = ['violet', 'bleu', 'vert', 'rouge', 'jaune'];

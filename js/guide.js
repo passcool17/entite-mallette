@@ -3,7 +3,7 @@
 // (contour qui pulse), et 3 niveaux d'INDICES. Règle de Pascal : le bandeau dit QUOI faire et OÙ, jamais une réponse
 // calculée (aucun code, sauf ?debug=1). À l'étape 10 le bandeau reprend la consigne dictée (couleur / prise). Seul l'indice 3 DIT (à voix haute) un morceau de la réponse.
 // Logique pure (sans DOM) : testable avec node.
-import { RING, DIRS, canMove } from './game.js?v=0.6.1';
+import { RING, DIRS, canMove } from './game.js?v=0.6.2';
 
 // objectif : id de réplique (voix/manifest.json) ; le texte du bandeau = le texte de la réplique (même phrase)
 export const OBJECTIVE = {
@@ -35,7 +35,7 @@ const H1 = { 1: 'hint1_mot_melange', 2: 'hint1_barre', 3: 'hint1_simon', 4: 'hin
 const RULE = 'Indice : écoute la règle, pas à pas';
 const STRIP = {
   0: ['Indice : capot bleu, puis levier', 'Indice : deux gestes, capot puis levier', 'Indice : deux gestes, capot puis levier'],
-  1: ['Indice : les lettres mélangées sont sur l’écran du bas', 'Indice : un mot de cinq lettres, une lettre par molette', 'Indice : la première lettre est dite'],
+  1: ['Indice : les lettres mélangées sont sur l’écran du bas', 'Indice : un mot de cinq lettres, une lettre par molette', 'Indice : la 1re et la 2e lettre'],
   2: ['Indice : compte les moitiés de barrette de chaque couleur', RULE, 'Indice : la bonne trappe est dite'],
   3: ['Indice : Réécouter, sur l’écran du bas, puis regarde les barrettes', 'Indice : une barrette qui pulse = sa prise, dans le même ordre', 'Indice : la première prise est dite'],
   4: ['Indice : écoute la couleur et la prise', RULE, 'Indice : le premier geste est dit'],
@@ -43,7 +43,7 @@ const STRIP = {
   6: ['Indice : reprends les fragments dictés (œil bleu)', 'Indice : écoute la règle et les fragments', 'Indice : le premier chiffre est dit'],
   7: ['Indice : regarde les chiffres du n° de série, sur l’écran du bas', RULE, 'Indice : la première serrure est dite'],
   '7e': ['Indice : les clés sont dans les trappes A et B', 'Indice : au vert, les deux clés ensemble', 'Indice : moins d’une seconde entre les deux'],
-  8: ['Indice : Réécouter, puis lis les lettres sur l’écran du bas', RULE, 'Indice : la première molette est dite'],
+  8: ['Indice : Réécouter, puis lis les lettres sur l’écran du bas', RULE, 'Indice : la 1re et la 2e lettre'],
   12: ['Indice : capot rouge, puis levier', 'Indice : deux gestes, capot puis levier', 'Indice : deux gestes, capot puis levier'],
 };
 STRIP[9] = STRIP[5]; STRIP[10] = STRIP[4]; STRIP[11] = STRIP[6];
@@ -89,8 +89,10 @@ export function hintCues(run, step, level, ctx = {}) {
     }
   }
   switch (step) {
-    case 1: return ['hint3_mot_melange', let_(run.word1[0])];
-    case 8: return ['hint3_molette1', let_(RING[run.enc2[0]])];
+    // v0.6.2 (Pascal : « de l'aide pour une 2e lettre ») : l'indice 3 dit la 1re ET la 2e lettre (même coût, 30 s)
+    case 1: return ['hint3_mot_melange', let_(run.word1[0]), 'hint3_deuxieme_lettre', let_(run.word1[1])];
+    // Pascal 06:46 : à l'étape 8, mêmes répliques qu'à l'étape 1 (« 2e lettre », pas « molette deux ») ; lettres = celles à régler sur E1 et E2
+    case 8: return ['hint3_mot_melange', let_(RING[run.enc2[0]]), 'hint3_deuxieme_lettre', let_(RING[run.enc2[1]])];
     case 2: return ['hint3_trappe', `couleur_${run.trapColors[run.trap]}`];
     case 3: { const k = ctx.simonRev ? run.simon.seq[run.simon.target - 1] : run.simon.seq[0];   // dernier tour à l'envers : la 1re prise est la dernière de la série
       return ['hint3_simon', `couleur_${['noir', 'bleu', 'vert', 'rouge', 'jaune'][k]}`]; }
@@ -119,5 +121,5 @@ export const GUIDE_CUES = [
   ...['ordre', 'envers', 'plus1'].map((k) => `hint2_code1_${k}`), ...['envers', 'rotation', 'decale'].map((k) => `hint2_code2_${k}`),
   'hint2_cles_legere', 'hint2_cles_lourde', 'obj_cles_ensemble', 'obj_cles_signal', 'hint1_cles_ensemble', 'hint2_cles_ensemble', 'hint3_cles_ensemble',
   'cles_intro', 'cles_maintenant', 'cles_trop_tot', 'cles_pas_ensemble', 'cles_ensemble', ...['ordre', 'envers', 'suivante'].map((k) => `hint2_mot_${k}`),
-  'hint3_molette1', 'hint3_trappe', 'hint3_premier_chiffre', 'hint3_geste', 'hint3_debranche', 'hint3_direction', 'hint3_serrure', ...Object.values(DIR_CUE),
+  'hint3_molette1', 'hint3_deuxieme_lettre', 'hint3_trappe', 'hint3_premier_chiffre', 'hint3_geste', 'hint3_debranche', 'hint3_direction', 'hint3_serrure', ...Object.values(DIR_CUE),
 ];
