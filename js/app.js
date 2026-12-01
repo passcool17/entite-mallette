@@ -8,18 +8,18 @@
 // Paliers cachés ~50/50 (moyen / difficile), ?seed=N reproductible, ?debug=1 expose window.__entiteDebug.
 // v0.2.4 : voix PAR-DESSUS la musique (−8 dB sous la voix), jauge de batterie 3S sur le CYD 2, variantes d'énigmes
 // tirées par étape (deux parties de suite ne se ressemblent pas : signature de la partie précédente dans localStorage).
-import { createEye } from './eye.js?v=0.7.0';
-import { EYE, deepMerge } from './eye-config.js?v=0.7.0';
-import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall, rulesOk } from './game.js?v=0.7.0';
-import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.7.0';
-import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.7.0';
-import { sfx } from './sfx.js?v=0.7.0';
-import { preloadAll } from './preload.js?v=0.7.0';
-import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.7.0';
-import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.7.0';
-import { t } from './i18n.js?v=0.7.0';
+import { createEye } from './eye.js?v=0.7.1';
+import { EYE, deepMerge } from './eye-config.js?v=0.7.1';
+import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall, rulesOk } from './game.js?v=0.7.1';
+import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.7.1';
+import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.7.1';
+import { sfx } from './sfx.js?v=0.7.1';
+import { preloadAll } from './preload.js?v=0.7.1';
+import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.7.1';
+import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.7.1';
+import { t } from './i18n.js?v=0.7.1';
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);
@@ -863,6 +863,25 @@ function fitPlayfield() {
     }
   });
 }
+// v0.7.1 : le bandeau montre tout le texte (pas d'ellipse). D'abord assez de lignes, puis la police diminue (plancher 9,5 px).
+function fitObjBanner() {
+  const el = $('#objText');
+  if (!el) return;
+  el.style.fontSize = '';
+  el.style.webkitLineClamp = 'unset';
+  el.style.display = 'block';
+  el.style.overflow = 'hidden';
+  const fits = () => el.scrollHeight <= el.clientHeight + 1;
+  if (!fits() && g.phase === 'play') {
+    $('#objective')?.classList.add('long');
+    document.body.classList.add('obj-long');
+  }
+  let fs = parseFloat(getComputedStyle(el).fontSize) || 12;
+  for (let i = 0; i < 10 && !fits() && fs > 9.5; i++) {
+    fs -= 0.5;
+    el.style.fontSize = `${fs}px`;
+  }
+}
 function showObjective() {
   clearTimeout(stripTimer);
   const o = $('#objective'); o.classList.remove('ok', 'ko', 'hint');
@@ -875,6 +894,7 @@ function showObjective() {
   document.body.classList.toggle('obj-mid', mid);
   $('#objLabel').textContent = g.phase === 'play' ? t('STEP_LABEL', g.idx, NSTEPS) : t('OBJ_LABEL');
   $('#objText').textContent = text;
+  fitObjBanner();
   fitPlayfield();
 }
 // message temporaire dans le bandeau (retour Bien / Faux, indice), puis retour à l'objectif
@@ -1031,8 +1051,8 @@ function showEnd() {
   $('#endSub').textContent = '';
   const rows = [
     ['time', t('END_TIME'), t('END_TIME_VAL', mm, String(ss).padStart(2, '0'))],
-    ['hints', t('END_HINTS'), t('END_HINTS_VAL', g.hintsUsed, g.hintPen), g.hintsUsed ? t('END_HINTS_LV', g.hintLv[1], g.hintLv[2], g.hintLv[3]) : ''],
-    ['errors', t('END_ERRORS'), t('END_ERRORS_VAL', g.errors, g.errPen)],
+    ['hints', t('END_HINTS'), g.hintPen > 0 ? t('END_HINTS_VAL', g.hintsUsed, g.hintPen) : String(g.hintsUsed), g.hintsUsed ? t('END_HINTS_LV', g.hintLv[1], g.hintLv[2], g.hintLv[3]) : ''],
+    ['errors', t('END_ERRORS'), g.errPen > 0 ? t('END_ERRORS_VAL', g.errors, g.errPen) : String(g.errors)],
     ['step', t('END_STEP'), `${win ? NSTEPS : Math.max(0, g.idx)}/${NSTEPS}`],
     ['seed', t('END_SEED'), String(run.seed)],
   ];

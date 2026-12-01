@@ -24,9 +24,19 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.7.1 (1er déc. 2026) — trois correctifs d’affichage
+
+État : en ligne (cache `entite-mallette-v0.7.1`, imports `?v=0.7.1`). Go de Pascal le 1er déc. à 12 h 53. L’archive figée de la v0.7.0 reste à https://passcool17.github.io/entite-mallette-v070/. Le service worker de l’app principale garde aussi les caches `entite-mallette-v070-`.
+
+- Le bouton RÉÉCOUTER du CYD 2 montre le mot en entier, en portrait et en paysage (il passe sous le n° ou les lettres quand l’écran est étroit). Aux étapes labyrinthe, il reste une icône 44 × 44 px pour ne pas couvrir la grille.
+- Écran de fin : s’il n’y a aucun indice ou aucune erreur, on lit « 0 » (plus « 0 (−0 s) »). La pénalité s’affiche dès qu’il y en a une.
+- Le bandeau d’instruction n’est plus coupé par une ellipse : le texte tient sur jusqu’à 5 lignes, ou la police baisse un peu (pas sous 9,5 px). Le clavier reste à au moins 44 × 44 px.
+
+Ces trois changements sont seulement l’interface web : le micrologiciel n’a pas à les recopier.
+
 ## Version 0.7.0 (1er déc. 2026) — ordre variable, un seul niveau moyen, écran de fin
 
-État : en ligne (cache `entite-mallette-v0.7.0`, imports `?v=0.7.0`). Go de Pascal le 1er déc. à 8 h 59 (« 1 à 6 go. et tout l'Entité difficulté moyenne, plus rien de difficile et rien de facile. et ajouter ecran de fin avec ton temps et tes indices utilisés »), précisions à 9 h 06 (règles d'ordre, fragments, Simon piège, « le labyrinthe pas trop facile »).
+État : remplacée par la 0.7.1, archive figée à https://passcool17.github.io/entite-mallette-v070/ (cache `entite-mallette-v070-0.7.0`). Go de Pascal le 1er déc. à 8 h 59 (« 1 à 6 go. et tout l'Entité difficulté moyenne, plus rien de difficile et rien de facile. et ajouter ecran de fin avec ton temps et tes indices utilisés »), précisions à 9 h 06 (règles d'ordre, fragments, Simon piège, « le labyrinthe pas trop facile »).
 
 - **Ordre variable** : ARM au début, TRANSMIT à la fin ; les 11 étapes du milieu changent d'ordre selon la graine, avec les règles C1–C11 de l'Électronique (`v07-contraintes-ordre.md`). Les ids d'étape gardent les anciens numéros (`run.flow`, `run.pos`) ; le bandeau affiche le rang (Étape N/12). Les 4 fragments viennent des 4 premières étapes réussies.
 - **Un seul niveau** : tout est en moyen, le palier difficile n'existe plus. Le Simon garde un piège : une partie sur deux, un tour (3, 4 ou 5 notes) se joue à l'envers. Le labyrinthe noir garde 2 éclairs, sans mur qui bouge, avec une route d'au moins 12 cases.

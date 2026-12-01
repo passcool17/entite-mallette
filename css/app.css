@@ -899,3 +899,40 @@ body.boom .end-row[data-k="time"] dd { color: var(--red); }
   .end-stats { grid-template-columns: 1fr 1fr; column-gap: var(--s-4); }
   .end-row[data-k="time"] { grid-column: 1 / -1; }
 }
+
+/* ---------- v0.7.1 (Pascal 1 déc. 12:53) : RÉÉCOUTER entier, bandeau sans ellipse, écran de fin « 0 » si aucune pénalité ---------- */
+@media (orientation: portrait) and (max-width: 999px) {
+  /* CYD 2 : le bouton passe sous le n° / les lettres, pleine largeur, libellé RÉÉCOUTER entier */
+  .cyd2:not(.maze) .cyd2-hud { flex-direction: column; align-items: stretch; justify-content: flex-start; }
+  .cyd2:not(.maze) .cyd2-replay { width: 100%; justify-content: center; padding: 0 8px; gap: 4px; }
+  .cyd2.big .cyd2-replay { width: 100%; padding: 0 8px; gap: 4px; }
+  .cyd2.big .cyd2-replay span {
+    position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none;
+  }
+  /* bandeau : plus d'ellipse ; jusqu'à 5 lignes, la police peut baisser (voir fitObjBanner) */
+  .obj-text, .obj.mid .obj-text, .obj.long .obj-text {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: hidden;
+    text-overflow: clip;
+    max-height: calc(5 * 1.22em);
+  }
+  .obj.mid, .obj.long { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 8px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* CYD 2 en mode grand affichage : RÉÉCOUTER sous les lettres, libellé entier */
+  .cyd2.big .cyd2-hud { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .cyd2.big .cyd2-big { grid-column: 1; grid-row: 3; }
+  .cyd2.big .cyd2-replay { grid-column: 1; grid-row: 4; width: 100%; justify-self: stretch; padding: 0 8px; gap: 4px; }
+  .cyd2.big .cyd2-replay span {
+    position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none;
+  }
+  .obj-text, .obj.mid .obj-text, .obj.long .obj-text,
+  body.obj-mid .obj-text, body.obj-long .obj-text {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: hidden;
+    text-overflow: clip;
+    max-height: calc(5 * 1.22em);
+  }
+}
