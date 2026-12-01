@@ -1385,6 +1385,7 @@ async function playOne(b, seed, opts) {
     const r2 = await D(p, () => __entiteDebug.state.remaining);
     await p.tap('#joy .joy-press'); await W(p, 200);   // plus d'éclair : aucun coût, rien ne s'allume
     const pr3 = await darkProbe(p), r3 = await D(p, () => __entiteDebug.state.remaining), di3 = await D(p, () => __entiteDebug.darkInfo());
+    if (hard9) await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_eclair')), null, { timeout: 20000 }).catch(() => {});
     const eclairVoix = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_eclair')));
     const okF3 = r2 - r3 < 1.5 && pr3.hiddenInk === 0 && di3.flashes === 0 && di3.flashLog.length === nFl && (!hard9 || eclairVoix);
     const okS = di3.sabMs === (hard9 ? 8000 : 5500);
@@ -1481,6 +1482,12 @@ async function wrongThenRight(p, want, step) {
   const bad = wrongCode(want);
   const before = await snap(p);
   const li0 = await D(p, () => __entiteDebug.lockInfo());
+  // v0.6.1 : voix réelle — vider la file (consigne + suite) avant le faux code, sinon code_bloque arrive trop tard
+  for (let i = 0; i < 16; i++) {
+    await p.waitForFunction(() => !__entiteDebug.audio()?.speaking, null, { timeout: 20000 }).catch(() => {});
+    await W(p, 250);
+    if (!(await D(p, () => !!__entiteDebug.audio()?.speaking))) break;
+  }
   await keys(p, bad);
   await W(p, 350);
   const mid = await snap(p);
@@ -1493,7 +1500,7 @@ async function wrongThenRight(p, want, step) {
   await keys(p, want);   // le bon code pendant le blocage : ignoré
   const lk2 = await D(p, () => ({ ...__entiteDebug.lockInfo(), code: __entiteDebug.state.code, step: __entiteDebug.state.step }));
   // la voix vient après « Faux » (vraie voix : plusieurs secondes) : attente par événement
-  await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('code_bloque')), null, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('code_bloque')), null, { timeout: 30000 }).catch(() => {});
   const spoke = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('code_bloque')));
   const okL = lk.left > 1000 && lk.left <= 3000 && lk.n === li0.n + 1 && /BLOQU/.test(lk.big) && lk.cls && lk2.step === step && lk2.code === '' && lk2.blockedPresses >= li0.blockedPresses + 4 && spoke;
   if (!okL) return { ok: false, why: `clavier bloqué 3 s ${JSON.stringify({ lk, lk2, spoke })}`, bad, want };

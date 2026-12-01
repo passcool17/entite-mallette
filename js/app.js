@@ -8,18 +8,18 @@
 // Paliers cachés ~50/50 (moyen / difficile), ?seed=N reproductible, ?debug=1 expose window.__entiteDebug.
 // v0.2.4 : voix PAR-DESSUS la musique (−8 dB sous la voix), jauge de batterie 3S sur le CYD 2, variantes d'énigmes
 // tirées par étape (deux parties de suite ne se ressemblent pas : signature de la partie précédente dans localStorage).
-import { createEye } from './eye.js?v=0.6.0';
-import { EYE, deepMerge } from './eye-config.js?v=0.6.0';
-import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall } from './game.js?v=0.6.0';
-import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.6.0';
-import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.6.0';
-import { sfx } from './sfx.js?v=0.6.0';
-import { preloadAll } from './preload.js?v=0.6.0';
-import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.6.0';
-import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.6.0';
-import { t } from './i18n.js?v=0.6.0';
+import { createEye } from './eye.js?v=0.6.1';
+import { EYE, deepMerge } from './eye-config.js?v=0.6.1';
+import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall } from './game.js?v=0.6.1';
+import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.6.1';
+import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.6.1';
+import { sfx } from './sfx.js?v=0.6.1';
+import { preloadAll } from './preload.js?v=0.6.1';
+import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.6.1';
+import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.6.1';
+import { t } from './i18n.js?v=0.6.1';
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);
@@ -845,8 +845,11 @@ function showObjective() {
   const o = $('#objective'); o.classList.remove('ok', 'ko', 'hint');
   const text = objectiveText();
   const long = g.phase === 'play' && g.step === 10;
+  const mid = g.phase === 'play' && (g.step === 1 || g.step === 8);
   o.classList.toggle('long', long);
+  o.classList.toggle('mid', mid);
   document.body.classList.toggle('obj-long', long);
+  document.body.classList.toggle('obj-mid', mid);
   $('#objLabel').textContent = g.phase === 'play' ? t('STEP_LABEL', g.step, NSTEPS) : t('OBJ_LABEL');
   $('#objText').textContent = text;
   fitPlayfield();
@@ -854,8 +857,8 @@ function showObjective() {
 // message temporaire dans le bandeau (retour Bien / Faux, indice), puis retour à l'objectif
 function setStrip(label, text, kind, ms = 2200) {
   clearTimeout(stripTimer);
-  const o = $('#objective'); o.classList.remove('ok', 'ko', 'hint', 'long');
-  document.body.classList.remove('obj-long');
+  const o = $('#objective'); o.classList.remove('ok', 'ko', 'hint', 'long', 'mid');
+  document.body.classList.remove('obj-long', 'obj-mid');
   if (kind) o.classList.add(kind);
   $('#objLabel').textContent = g.phase === 'play' && !/^Étape|^Step /.test(label) ? `${t('STEP_LABEL', g.step, NSTEPS)} · ${label}` : label; $('#objText').textContent = text;
   fitPlayfield();
@@ -1445,7 +1448,8 @@ function darkFlash() {
   g.remaining -= DARK9.FLASH_COST_S; showTime(g.remaining);
   setStrip('Éclair', `−${DARK9.FLASH_COST_S} s · il en reste ${g.flashes}`, 'hint', 1800);
   sfx.flash(); batt?.dip('sabotage');
-  if (run.tier === 'difficile' && !isSpeaking() && !vqBusy && !vqItems.length) voice('noir_eclair', { now: true });
+  // v0.6.1 : toujours dire « Un éclair. Une seule fois. » en difficile. Avant, on sautait la réplique si une consigne jouait encore (voix réelle). now:true ne coupe pas une autre consigne (garde v0.5.4) : elle s'ajoute après.
+  if (run.tier === 'difficile') voice('noir_eclair', { now: true });
   drawCyd2();
 }
 // ================= batterie 3S (CYD 2, coin haut droit) =================
