@@ -164,6 +164,7 @@ hint2_mot_ordre	Compose les lettres dans l'ordre où je les dis : la première s
 hint2_mot_envers	J'épelle à l'envers : la dernière lettre entendue va sur la molette un.	OK-MP3
 hint2_mot_suivante	Avance d'un cran sur l'anneau : après J vient L, après P vient R, et après V, on revient à A.	MODIFIEE
 hint3_molette1	Dernier indice. La molette un :	OK-MP3
+hint3_molette2	La molette deux :	NOUVELLE
 hint3_trappe	Dernier indice. La bonne trappe est celle en	MODIFIEE
 hint3_premier_chiffre	Dernier indice. Le premier chiffre :	OK-MP3
 hint3_geste	Dernier indice. Premier geste : branche	OK-MP3
@@ -187,6 +188,7 @@ theme_machine	C'est une machine.	NOUVELLE
 hint1_mot_melange	Indice : les cinq lettres sont sur l'écran du bas. Remets-les dans l'ordre pour faire un mot. Tourne une molette vers la droite pour la lettre suivante.	NOUVELLE
 hint2_mot_melange	Un mot de cinq lettres, une lettre par molette, de gauche à droite.	NOUVELLE
 hint3_mot_melange	Dernier indice. La première lettre :	NOUVELLE
+hint3_deuxieme_lettre	La deuxième lettre :	NOUVELLE
 patch_rang_chiffre	dans la prise qui porte le rang, sur le numéro de série, du chiffre	NOUVELLE
 obj_mot_melange	Mot mêlé : forme le mot avec les lettres de l'écran du bas, puis appuie sur une molette.	NOUVELLE
 simon_notes	Écoute les notes.	NOUVELLE
@@ -197,7 +199,7 @@ obj_cles_signal	Prends les deux clés dans les trappes. Au vert, tourne les serr
 cles_intro	Deux clés. Deux mains. Attends mon signal.	NOUVELLE
 cles_maintenant	Maintenant !	NOUVELLE
 cles_trop_tot	Trop tôt.	NOUVELLE
-cles_pas_ensemble	Pas ensemble. Recommence.	NOUVELLE
+cles_pas_ensemble	Non. Tourne les deux clés ensemble. Recommence.	NOUVELLE
 cles_ensemble	Ensemble. Bien.	NOUVELLE
 hint1_cles_ensemble	Indice : les clés sont dans les trappes A et B. Mets-les dans les serrures, puis attends que les barrettes passent au vert.	NOUVELLE
 hint2_cles_ensemble	Au vert, tourne les deux clés en même temps. Le vert, pas ma voix.	NOUVELLE

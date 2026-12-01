@@ -171,6 +171,15 @@ static const char *NEXT_ALPHA = "ABCDEFGHIJLMNOPRSTUV";
 static void testLetters(const Run &R) {
   for (auto &th : THEMES) for (auto w : th) for (int i = 0; i < 5; i++) CHECK(ringIdx(w[i]) >= 0, "theme word %s letter %c not on the ring", w, w[i]);
   for (auto w : WORDS) for (int i = 0; i < 5; i++) CHECK(ringIdx(w[i]) >= 0, "word %s letter %c not on the ring", w, w[i]);
+  // v0.6.2 (Pascal 1 dec.): exactly 20 simple singular words; every theme word is one of them; no duplicate
+  CHECK(WORDS.size() == 20, "WORDS has %d words, want 20", (int)WORDS.size());
+  for (size_t i = 0; i < WORDS.size(); i++) for (size_t j = i + 1; j < WORDS.size(); j++) CHECK(strcmp(WORDS[i], WORDS[j]), "duplicate word %s", WORDS[i]);
+  for (auto &th : THEMES) for (auto w : th) { bool in = false; for (auto x : WORDS) in |= !strcmp(x, w); CHECK(in, "theme word %s not in WORDS", w); }
+  // hint 3 (steps 1 and 8) says the 1st AND 2nd letter of the answer
+  auto lc = [](char c) { return std::string("lettre_") + (char)(c + 32); };
+  auto h1 = hint3Letters(R, 1), h8 = hint3Letters(R, 8);
+  CHECK(h1.size() == 4 && h1[0] == "hint3_mot_melange" && h1[1] == lc(R.word1[0]) && h1[2] == "hint3_deuxieme_lettre" && h1[3] == lc(R.word1[1]), "seed %u hint3 step 1", R.seed);
+  CHECK(h8.size() == 4 && h8[0] == "hint3_molette1" && h8[1] == lc(RING[R.enc2[0]]) && h8[2] == "hint3_molette2" && h8[3] == lc(RING[R.enc2[1]]), "seed %u hint3 step 8", R.seed);
   std::string a = R.scramble, b = R.word1; std::sort(a.begin(), a.end()); std::sort(b.begin(), b.end());
   CHECK(a == b && R.scramble != R.word1, "seed %u scramble %s is a real mix of %s", R.seed, R.scramble.c_str(), R.word1.c_str());
   int tgt1[5]; for (int i = 0; i < 5; i++) tgt1[i] = ringIdx(R.word1[i]);

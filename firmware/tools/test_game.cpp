@@ -22,7 +22,8 @@ int main(int argc, char **argv) {
     o << s << " | " << r.sig << " | " << r.serial << " | " << r.lot << " | " << r.word1 << " | " << r.scramble << " | " << bar << " | " << tcs << " | " << r.trap << " | " << seq
       << " | " << wires << " | " << joinI(req1, 5) << " | " << joinS(r.patch1.cues) << " | " << joinI(req2, 5) << " | " << joinS(r.patch2.cues) << " | " << mz(r.maze1) << " | " << mz(r.maze2) << " | " << sw
       << " | " << joinI(r.frags, 4, "") << " | " << r.code1 << " | " << r.code2 << " | " << joinI(r.keyOrder, 2, "") << " | " << fl << " | " << r.decoyWire1.cable << r.decoyWire1.socket << r.decoyWire2.cable << r.decoyWire2.socket
-      << " | " << joinI(r.decoyFrags, 4, "") << " | " << r.word << " | " << joinI(r.enc2, 5) << " | " << joinS(r.cues[8]) << " | " << r.decoyWord;
+      << " | " << joinI(r.decoyFrags, 4, "") << " | " << r.word << " | " << joinI(r.enc2, 5) << " | " << joinS(r.cues[8]) << " | " << r.decoyWord
+      << " | " << joinS(hint3Letters(r, 1)) << " | " << joinS(hint3Letters(r, 8));
     std::cout << o.str() << "\n";
   }
 }

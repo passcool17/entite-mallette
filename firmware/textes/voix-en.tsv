@@ -31,3 +31,6 @@ hint1_mot_melange	Hint: the five letters are on the bottom screen. Put them in o
 hint2_mot_melange	A five-letter word, one letter per knob, from left to right.
 obj_mot_melange	Scrambled word: spell the word with the letters on the bottom screen, then press a knob.
 patch_repos	First, put every cable back in its own jack: black in one, blue in two, green in three, red in four, yellow in five.
+hint3_deuxieme_lettre	The second letter:
+hint3_molette2	Knob two:
+cles_pas_ensemble	No. Turn both keys together. Start again.

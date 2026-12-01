@@ -17,9 +17,10 @@ static const char *TRAP_COLORS[3] = {"rouge", "vert", "bleu"};
 static const char *THEME_NAMES[3] = {"objet", "nature", "machine"};
 static const std::vector<std::vector<const char *>> THEMES = {
   {"CABLE", "VERRE", "FUSIL", "PIANO", "TABLE", "PLUME"},
-  {"TIGRE", "ORAGE", "NUAGE", "OMBRE", "GLACE", "VAGUE", "FLEUR", "ARBRE"},
-  {"RADIO", "BOMBE", "SONDE", "ROBOT", "TRAIN"}};
-static const std::vector<const char *> WORDS = {"SIGNE", "PORTE", "CABLE", "ROUGE", "LAMPE", "CODES", "VERRE", "TIGRE", "SABLE", "ORAGE", "PLUME", "RADIO", "BOMBE", "SONDE", "PANNE", "FUSIL", "NUAGE", "OMBRE", "GLACE", "TEMPS", "VAGUE", "PIANO", "FLEUR", "ROBOT", "ACIER", "AGENT", "TABLE", "LIGNE", "FORGE", "PISTE", "ARBRE", "CORDE", "TRAIN", "PHARE"};
+  {"TIGRE", "ORAGE", "NUAGE", "GLACE", "FLEUR", "ARBRE"},
+  {"RADIO", "BOMBE", "ROBOT", "TRAIN"}};
+// v0.6.2 (Pascal 1 dec. : pas de mots difficiles, pas de pluriels) : 20 mots simples, au singulier (= js/game.js)
+static const std::vector<const char *> WORDS = {"PORTE", "TABLE", "LAMPE", "VERRE", "CABLE", "PIANO", "PLUME", "ROUGE", "FLEUR", "ARBRE", "TIGRE", "NUAGE", "ORAGE", "GLACE", "SABLE", "TRAIN", "ROBOT", "RADIO", "BOMBE", "FUSIL"};
 // Simon
 static const uint8_t SIMON_LEDS = 8;
 static const uint16_t SIMON_NOTES[5] = {262, 294, 330, 392, 440};
@@ -152,6 +153,13 @@ struct Run {
 };
 
 static inline int ringIdx(char ch) { for (int i = 0; i < DETENTS; i++) if (RING[i] == ch) return i; return -1; }
+// v0.6.2 (= js/guide.js hintCues, niveau 3) : etapes 1 et 8, l'indice 3 dit la 1re ET la 2e lettre
+static inline std::string lettreCue(char ch) { return std::string("lettre_") + (char)(ch >= 'A' && ch <= 'Z' ? ch + 32 : ch); }
+static inline std::vector<std::string> hint3Letters(const Run &R, int step) {
+  if (step == 1) return {"hint3_mot_melange", lettreCue(R.word1[0]), "hint3_deuxieme_lettre", lettreCue(R.word1[1])};
+  if (step == 8) return {"hint3_molette1", lettreCue(RING[R.enc2[0]]), "hint3_molette2", lettreCue(RING[R.enc2[1]])};
+  return {};
+}
 static inline std::string lower1(char c) { std::string s(1, (char)(c - 'A' + 'a')); return s; }
 
 // fixedWires : couleurs imposées par le matériel (câble du port c) ; le tirage du web est quand même consommé

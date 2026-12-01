@@ -103,8 +103,7 @@ std::vector<std::string> hintCues(int step, int level) {
     }
   }
   switch (step) {
-    case 1: return {"hint3_mot_melange", "lettre_" + lower1(R.word1[0])};
-    case 8: return {"hint3_molette1", "lettre_" + lower1(RING[R.enc2[0]])};
+    case 1: case 8: return hint3Letters(R, step);   // v0.6.2 : 1re + 2e lettre
     case 2: return {"hint3_trappe", couleur(R.trapColors[R.trap])};
     case 3: { static const char *SC[5] = {"noir", "bleu", "vert", "rouge", "jaune"}; bool rev = g.sim.ph != SimonCore::S_OFF && g.sim.reversed();
       return {"hint3_simon", std::string("couleur_") + SC[rev ? R.simonSeq[R.simonT.target - 1] : R.simonSeq[0]]}; }
