@@ -867,7 +867,7 @@ function showObjective() {
   clearTimeout(stripTimer);
   const o = $('#objective'); o.classList.remove('ok', 'ko', 'hint');
   const text = objectiveText();
-  const long = g.phase === 'play' && g.step === 10;
+  const long = g.phase === 'play' && (g.step === 10 || (g.step === 4 && run.patch1.kind === 'logique'));   // v0.7 : règles logiques = bandeau long
   const mid = g.phase === 'play' && (g.step === 1 || g.step === 8);
   o.classList.toggle('long', long);
   o.classList.toggle('mid', mid);

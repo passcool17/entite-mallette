@@ -864,6 +864,7 @@ body.lying .spk-cone { box-shadow: inset 0 0 0 3px #2a2d31, inset 0 4px 10px #00
    Paysage : clavier 44 × 44 et joystick À CÔTÉ du clavier (dessous, la colonne débordait de 15 px). */
 @media (orientation: portrait) and (min-width: 400px) and (max-width: 999px) {
   :root { --kpw: 44px; --kp: 46px; --gt-w: 44px; }
+  body.obj-long { --kp: 44px; }   /* v0.7 : bandeau long (baie 2, câbles logiques) : touches toujours ≥ 44 px */
   #face-mallette .base-panel { padding-left: 3px; padding-right: 0; }
   .keypad { gap: 2px; padding: 3px; }
   .b4-main { gap: 4px; }
@@ -872,7 +873,7 @@ body.lying .spk-cone { box-shadow: inset 0 0 0 3px #2a2d31, inset 0 4px 10px #00
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --kpw: 44px; --kp: 44px; }
   .keypad { gap: 2px; padding: 3px; }
-  .b4-c3 { flex-direction: row; align-items: center; justify-content: center; gap: 14px; }   /* les zones 44 px du joystick ne touchent pas les touches */
+  .b4-c3 { flex-direction: row; align-items: center; justify-content: center; gap: 24px; }   /* v0.7 : zone gauche du joystick en mode appui (trappe) hors du clavier */   /* les zones 44 px du joystick ne touchent pas les touches */
   .b4-c3 .mod-keypad { flex: none; }
   .b4-c3 .mod-joy { margin-right: 26px; }   /* zone « droite » du joystick entièrement dans l'écran */
   .b4-c2 .traps { grid-template-columns: repeat(2, minmax(0, 96px)); gap: 8px; }

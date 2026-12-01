@@ -24,9 +24,21 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.7.0 (1er déc. 2026) — ordre variable, un seul niveau moyen, écran de fin
+
+État : en ligne (cache `entite-mallette-v0.7.0`, imports `?v=0.7.0`). Go de Pascal le 1er déc. à 8 h 59 (« 1 à 6 go. et tout l'Entité difficulté moyenne, plus rien de difficile et rien de facile. et ajouter ecran de fin avec ton temps et tes indices utilisés »), précisions à 9 h 06 (règles d'ordre, fragments, Simon piège, « le labyrinthe pas trop facile »).
+
+- **Ordre variable** : ARM au début, TRANSMIT à la fin ; les 11 étapes du milieu changent d'ordre selon la graine, avec les règles C1–C11 de l'Électronique (`v07-contraintes-ordre.md`). Les ids d'étape gardent les anciens numéros (`run.flow`, `run.pos`) ; le bandeau affiche le rang (Étape N/12). Les 4 fragments viennent des 4 premières étapes réussies.
+- **Un seul niveau** : tout est en moyen, le palier difficile n'existe plus. Le Simon garde un piège : une partie sur deux, un tour (3, 4 ou 5 notes) se joue à l'envers. Le labyrinthe noir garde 2 éclairs, sans mur qui bouge, avec une route d'au moins 12 cases.
+- **Nouvelles variantes** : câbles logiques (règles « dans la prise », « côte à côte », « jamais côte à côte », « dans une prise du bout », toutes les dispositions valides comptent, pas de chrono) ; code à trouver (somme fragment + n° de série, date de fabrication « FAB. 18 JUIL » sur le CYD 2, lettres A=01 du 1er mot) ; écoute (l'Entité dit une seule fois 4 chiffres ou 5 lettres deux étapes avant ; RÉÉCOUTER ne les redit pas, l'indice 2 oui pour 15 s) ; devinette au cryptex.
+- L'autre trappe s'ouvre au début de l'étape des clés (comme le micrologiciel, `game.h`).
+- **Écran de fin** : ton temps réel depuis ARM, indices utilisés et leur pénalité (détail par niveau), erreurs et leur pénalité, étape atteinte, graine, Rejouer. En victoire comme en défaite, portrait et paysage.
+- Voix : 41 nouvelles répliques (1 601 caractères en français) dans `voix/manifest.json` avec `mp3Ready: false` (synthèse en attendant les MP3, pistes 0210–0250). Liste : `/workspace/qa/entite-mallette/v0.7/voix-v070-nouvelles.tsv`.
+- Tests : `tests/v070-logic.mjs` (10 000 graines), `tests/fullrun.mjs` suit `run.flow`, 40 graines fixes + 4 au hasard.
+
 ## Version 0.6.3 (1er déc. 2026) — clavier ≥ 44 px, câbles hors des leviers en paysage
 
-État : en ligne (cache `entite-mallette-v0.6.3`, imports `?v=0.6.3`). Go de Pascal le 1er déc. à 9 h 36 (« ok règle ça »), étape 0 de la v0.7.
+État : remplacée par la 0.7.0 (cache `entite-mallette-v0.6.3`, imports `?v=0.6.3`). Go de Pascal le 1er déc. à 9 h 36 (« ok règle ça »), étape 0 de la v0.7.
 
 - Clavier 4×4 : chaque touche fait au moins 44 × 44 px au toucher, en portrait 412×915 (44 × 46) et en paysage 915×412 (44 × 44). En paysage, le joystick passe à droite du clavier ; en portrait, la colonne trappes + CYD 2 cède environ 16 px.
 - Paysage et bureau : les câbles longent d'abord la rangée des ports jusqu'à la charnière, puis descendent dans le couvercle. Ils ne passent plus sur ARM ni TRANSMIT (vérifié sur 6 dispositions des câbles).
