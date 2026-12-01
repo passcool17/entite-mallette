@@ -40,13 +40,14 @@ export const SIMON = {
   LEDS: 8, STICKS: 5, STEP_MS: 36, TAIL: 3, LEVELS: [255, 140, 56, 16], SWEEPS: 2, GAP_MS: 200,
   INPUT_STEP_MS: 24, ERROR_ON_MS: 140, ERROR_OFF_MS: 100, ERROR_FLASHES: 2, ERROR_LEVEL: 160,
   SPEEDUP: 0.88, STEP_MIN: 20, GAP_MIN: 120, PENALTY_S: 8,
-  moyen:     { start: 2, target: 5, first: 8000, between: 2500, speedup: false, lastReversed: false },
-  difficile: { start: 3, target: 6, first: 6000, between: 2000, speedup: true, lastReversed: true },
+  // v0.7 (Pascal 1 déc. : « tout l'Entité difficulté moyenne ») : un seul palier. Simon piège : une partie sur deux, un tour
+  // (longueur 3, 4 ou 5) se répond à l'envers, annoncé par l'Entité (« Cette fois, à l'envers. »).
+  moyen:     { start: 2, target: 5, first: 8000, between: 2500, speedup: false, reverseChance: 0.5 },
 };
 // v0.5.1 : une note par barrette (gamme pentatonique do ré mi sol la, barrette 1 → 5), jouée dans SPK-L / SPK-R
 export const SIMON_NOTES = [262, 294, 330, 392, 440];
 // v0.5.1 : étape 10 contre la montre : la barrette 1 se vide LED par LED ; à zéro −8 s, une erreur, et elle se recharge
-export const PATCH_CLOCK = { moyen: 30000, difficile: 20000, PENALTY_S: 8 };
+export const PATCH_CLOCK = { moyen: 30000, PENALTY_S: 8 };
 // v0.5.1 : étape 8 (cryptex) : en moyen, la barrette n s'allume à chaque lettre épelée ; en difficile, Réécouter coûte 5 s
 export const CRYPTEX_REPLAY_COST_S = 5;
 // v0.5.2 : tremblement d'une trappe SG90 sur une erreur (Électronique : ±5–8°, ≤ 3 cycles, 80–120 ms par pas, une porte
@@ -56,7 +57,7 @@ export const SERVO_SHAKE = { deg: 6, cycles: 3, stepMs: 100, ledMax: 0.3 };
 export const TRAP_BARS = { darkMs: 5000, REPLAY_COST_S: 5 };
 // v0.5.2 : étape 7 « deux clés, deux mains ». keyTrap[k] = trappe où dort la clé k (I → A, II → B, Impression 3D :
 // clé debout sur la tranche, à gauche, sous la porte). windowMs = écart max entre les deux clés (moyen).
-export const KEYS7 = { windowMs: 1000, falseAlerts: { moyen: 0, difficile: 2 }, keyTrap: [0, 1], PENALTY_S: 5 };
+export const KEYS7 = { windowMs: 1000, falseAlerts: { moyen: 0 }, keyTrap: [0, 1], PENALTY_S: 5 };
 // v0.5.3 (proposition §6, étapes 5, 6 et 9) :
 //  - étape 5, difficile : au bout de 8 s (après la consigne), un mur APPARAÎT et un autre DISPARAÎT (échange, avec glitch) ;
 //    le labyrinthe reste toujours résoluble depuis n'importe quelle case.
@@ -65,8 +66,9 @@ export const KEYS7 = { windowMs: 1000, falseAlerts: { moyen: 0, difficile: 2 }, 
 //  - codes 1 et 2 : après une erreur, le clavier est bloqué 3 s (bip bas).
 export const MAZE5 = { swapAfterMs: 8000 };
 export const DARK9 = {
-  moyen: { shape: 'carre', flashes: 2, sabMs: 5500 }, difficile: { shape: 'croix', flashes: 1, sabMs: 8000 },
+  moyen: { shape: 'carre', flashes: 2, sabMs: 5500 },
   flashMs: 1000, FLASH_COST_S: 5,
+  minPath: 12,   // v0.7 (Pascal 9:06 « le labyrinthe pas trop facile ») : route la plus courte ≥ 12 pas (5×5, 8 au minimum avant)
 };
 export const KEYPAD_LOCK_MS = 3000;
 // timing d'un tour (round = index 0..) : en difficile, ×0,88 par tour réussi, avec planchers
@@ -106,18 +108,73 @@ export const STEPS = [
 // (app.js compare la signature run.sig à celle de la partie précédente, gardée dans localStorage).
 // Bassins de variantes par étape et par palier (moyen / difficile). Toutes se résolvent avec ce qui est sur la mallette
 // (plaque, barre DEL, anneau des encodeurs) et ce que l'Entité dicte. Rien n'est jamais écrit à l'écran.
+// v0.7 : un seul palier (moyen). patch1 / patch2 = 1re / 2e baie banane JOUÉE (l'ordre varie) ; l'une des deux peut être
+// « logique » (règles). code1 = clavier « à trouver » (id 6), code2 = id 11 (écoute ou fragments). word = cryptex (id 8).
 export const POOLS = {
-  enc1:   { moyen: ['theme'],                    difficile: ['nu'] },   // v0.5.0 mot mêlé : thème dit + score (moyen) ; rien (difficile)
-  trap:   { moyen: ['frequente', 'gauche'],      difficile: ['rare', 'moyenne'] },
-  patch1: { moyen: ['route', 'echange', 'debranche'], difficile: ['route', 'echange', 'serie'] },
-  code1:  { moyen: ['ordre', 'envers'],          difficile: ['envers', 'plus1'] },
-  keys:   { moyen: ['ensemble'],                 difficile: ['lourde', 'legere'] },   // v0.5.2 : moyen = deux clés ensemble au vert ; difficile = ordre par poids après le vert
-  word:   { moyen: ['ordre', 'envers'],          difficile: ['envers', 'suivante'] },
-  patch2: { moyen: ['double', 'echange'],        difficile: ['double', 'serie'] },
-  code2:  { moyen: ['envers', 'rotation'],       difficile: ['envers', 'decale'] },
+  enc1:   { moyen: ['theme'] },
+  trap:   { moyen: ['frequente', 'rare', 'gauche', 'moyenne'] },
+  patch1: { moyen: ['route', 'echange', 'debranche', 'logique'] },
+  code1:  { moyen: ['somme', 'date', 'lettres'] },
+  keys:   { moyen: ['ensemble'] },
+  word:   { moyen: ['devinette', 'ecoute'] },
+  patch2: { moyen: ['double', 'echange', 'logique'] },
+  code2:  { moyen: ['ecoute', 'rotation', 'envers'] },
 };
 export const SLOTS = Object.keys(POOLS);
-export const TIERS = ['moyen', 'difficile'];
+export const TIERS = ['moyen'];
+// v0.7 « Ordre variable » : contraintes (Électronique C1–C5, confirmées ; APP C6–C11, OK Électronique 9:07 ; non testé sur la vraie valise)
+export const PART = { 1: 'enc', 8: 'enc', 5: 'maze', 9: 'maze', 4: 'wire', 10: 'wire', 6: 'pad', 11: 'pad' };
+export function flowOk(flow, strict = true) {
+  if (flow[0] !== 0 || flow[12] !== 12 || flow.length !== 13) return false;
+  const pos = {}; flow.forEach((id, i) => { pos[id] = i; });
+  if (!(pos[2] < pos[7])) return false;                      // C2 trappe avant les clés
+  if (pos[6] < 5 || pos[11] < 5) return false;               // C3 claviers après les 4 fragments
+  if (!(pos[6] < pos[11])) return false;                     // C6
+  if (!(pos[1] < pos[8])) return false;                      // C7 « Signal un » avant le cryptex
+  if (!(pos[5] < pos[9])) return false;                      // C8 labyrinthe éclairé avant le noir
+  if (strict) for (let i = 2; i < 12; i++) if (PART[flow[i]] && PART[flow[i]] === PART[flow[i - 1]]) return false;   // C9 (souple)
+  return true;
+}
+export function makeFlow(seed) {
+  const r = mulberry32(((seed >>> 0) ^ 0x0de7b1a5) >>> 0), mid = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  for (let k = 0; k < 400; k++) {
+    const a = mid.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const f = [0, ...a, 12]; if (flowOk(f, k < 300)) return f;
+  }
+  return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];         // repli (ordre v0.6) : un test vérifie qu'il n'arrive jamais
+}
+// v0.7 « Câbles logiques » : 5 câbles tous branchés, règles (côte à côte / jamais côte à côte / prise du bout / prise N).
+// sol = disposition câble → prise ; toute disposition qui respecte toutes les règles est acceptée.
+export const PERMS5 = (() => { const out = []; (function p(a, k) { if (k === 5) { out.push(a.slice()); return; } for (let i = k; i < 5; i++) { [a[k], a[i]] = [a[i], a[k]]; p(a, k + 1); [a[k], a[i]] = [a[i], a[k]]; } })([0, 1, 2, 3, 4], 0); return out; })();
+export function ruleOk(rl, sol) {
+  if (rl.t === 'cote') return Math.abs(sol[rl.a] - sol[rl.b]) === 1;
+  if (rl.t === 'pas') return Math.abs(sol[rl.a] - sol[rl.b]) > 1;
+  if (rl.t === 'bout') return sol[rl.a] === 0 || sol[rl.a] === 4;
+  return sol[rl.a] === rl.s;
+}
+export const rulesOk = (rules, sol) => sol.every((s) => s != null) && rules.every((rl) => ruleOk(rl, sol));
+export function makeLogic(seed) {
+  const r = mulberry32(((seed >>> 0) ^ 0x10c1c) >>> 0), int = (n) => Math.floor(r() * n), home = [0, 1, 2, 3, 4];
+  for (let k = 0; k < 30; k++) {
+    const tgt = PERMS5[int(120)]; if (tgt.every((j, c) => j === c)) continue;
+    const cands = [];
+    for (let a = 0; a < 5; a++) { if (tgt[a] === 0 || tgt[a] === 4) cands.push({ t: 'bout', a }); for (let b = a + 1; b < 5; b++) cands.push({ t: Math.abs(tgt[a] - tgt[b]) === 1 ? 'cote' : 'pas', a, b }); }
+    for (let i = cands.length - 1; i > 0; i--) { const j = int(i + 1); [cands[i], cands[j]] = [cands[j], cands[i]]; }
+    const sa = int(5); cands.push({ t: 'slot', a: sa, s: tgt[sa] });
+    const rules = []; let sols = PERMS5;
+    while (rules.length < 4 && sols.length > 2) {
+      let best = null, bn = 1e9;
+      for (const c of cands) { if (rules.includes(c)) continue; const n = sols.filter((q) => ruleOk(c, q)).length; if (n < bn && n < sols.length) { bn = n; best = c; } }
+      if (!best) break; rules.push(best); sols = sols.filter((q) => ruleOk(best, q));
+    }
+    if (sols.length > 2 || rulesOk(rules, home)) continue;
+    return { target: tgt, rules, sols };
+  }
+  return null;
+}
+// v0.7 « Code à trouver » : date de fabrication sur le CYD 2 (jour 1–28, mois 1–12)
+export const MONTHS = { fr: ['JANV', 'FEVR', 'MARS', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOUT', 'SEPT', 'OCT', 'NOV', 'DEC'], en: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'] };
+export const a1z26 = (ch) => String(ch.charCodeAt(0) - 64).padStart(2, '0');
 // nombre d'étapes à règle différente entre deux signatures
 export function sigDiff(a, b) {
   if (!a || !b) return SLOTS.length + 1;
@@ -133,9 +190,12 @@ export function makeRun(seed) {
   const int = (n) => Math.floor(r() * n);
   const pick = (a) => a[int(a.length)];
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const tier = r() < 0.5 ? 'moyen' : 'difficile';      // ~50/50, caché (?debug=1 l'affiche)
-  const hard = tier === 'difficile';
+  r();                                                   // v0.7 : plus de tirage de palier, mais le flux r() reste identique
+  const tier = 'moyen', hard = false;
   const v = {}; for (const k of SLOTS) v[k] = pick(POOLS[k][tier]);
+  // v0.7 : tirages nouveaux sur des flux dérivés (le contenu tiré par r() ne bouge pas)
+  const flow = makeFlow(seed), pos = {}; flow.forEach((id, i) => { pos[id] = i; });
+  const re = mulberry32(((seed >>> 0) ^ 0xec0de) >>> 0), ie = (n) => Math.floor(re() * n);
 
   // ---- n° de série v0.5.0 : 4 chiffres tous différents, affichés « 47-19 » sur le CYD 2 (+ un lot leurre).
   // Il sert aux serrures, au code 2 (décalé) et à la baie banane (rang d'un chiffre). Plus aucune lettre.
@@ -174,7 +234,8 @@ export function makeRun(seed) {
   // ---- 3. Simon (v0.3) : série de barrettes 0..4 (répétitions permises, même de suite). On la reproduit en touchant
   // les prises sous les barrettes. Moyen : tours de 2 à 5 ; difficile : 3 à 6, plus rapide à chaque tour.
   const sp = SIMON[tier];
-  const simon = { seq: Array.from({ length: sp.target }, () => int(5)), start: sp.start, target: sp.target, first: sp.first, between: sp.between, lastReversed: !!sp.lastReversed };
+  const simon = { seq: Array.from({ length: sp.target }, () => int(5)), start: sp.start, target: sp.target, first: sp.first, between: sp.between, reversedLen: 0 };
+  { const rs = mulberry32(((seed >>> 0) ^ 0x51e0) >>> 0); if (rs() < sp.reverseChance) simon.reversedLen = 3 + Math.floor(rs() * 3); }   // v0.7 Simon piège
   cues[3] = ['clue_simon', 'clue_simon_noir', 'simon_notes'];   // v0.5.1 : « Écoute les notes. »
 
   // ---- 4 et 10. baie banane 5x5 : 5 câbles ancrés sur la base (ports 0..4, couleurs toutes différentes),
@@ -198,20 +259,41 @@ export function makeRun(seed) {
     const [Bd, C] = two(); let M = int(4); if (M >= C) M++; if (M === Bd) M = [0, 1, 2, 3, 4].find((s) => s !== C && s !== Bd);
     return { kind, req: { [Bd]: null, [C]: M }, cues: ['clue_patch_double', cab(Bd), 'patch_laisse', cab(C), pr(M)] };
   };
-  const patch1 = patchOf(v.patch1, 1);
-  const patch2 = patchOf(v.patch2, 2);
+  // v0.7 : patch1 = 1re baie JOUÉE, patch2 = 2e (« Deuxième couche » reste juste quel que soit l'ordre). Une seule logique au plus.
+  if (v.patch1 === 'logique' && v.patch2 === 'logique') v.patch2 = 'double';
+  const logic = (v.patch1 === 'logique' || v.patch2 === 'logique') ? makeLogic(seed) : null;
+  if (!logic) { if (v.patch1 === 'logique') v.patch1 = 'route'; if (v.patch2 === 'logique') v.patch2 = 'double'; }
+  const logicPatch = () => ({ kind: 'logique', req: null, rules: logic.rules, target: logic.target, nsol: logic.sols.length,
+    cues: ['clue_patch_logique', ...logic.rules.flatMap((rl) => rl.t === 'slot' ? [cab(rl.a), pr(rl.s)] : rl.t === 'bout' ? [cab(rl.a), 'patch_bout'] : [cab(rl.a), 'patch_et', cab(rl.b), rl.t === 'cote' ? 'patch_cote' : 'patch_pas_cote'])] });
+  const pA = v.patch1 === 'logique' ? (patchOf('route', 1), logicPatch()) : patchOf(v.patch1, 1);   // patchOf consomme r() : même flux
+  const pB = v.patch2 === 'logique' ? (patchOf('double', 2), logicPatch()) : patchOf(v.patch2, 2);
+  const first4 = pos[4] < pos[10];
+  const patch1 = first4 ? pA : pB, patch2 = first4 ? pB : pA;   // patch1 = id 4, patch2 = id 10
   cues[4] = patch1.cues; cues[10] = patch2.cues;
 
   // ---- 5 et 9. verrous de signal : labyrinthe 5x5 visible sur le CYD 2
-  const maze1 = makeMaze(5, r), maze2 = makeMaze(5, r);
+  const maze1 = makeMaze(5, r); let maze2 = makeMaze(5, r);
+  { const rm = mulberry32(((seed >>> 0) ^ 0x3a2e) >>> 0); for (let k = 0; k < 60 && maze2.path.length < DARK9.minPath; k++) maze2 = makeMaze(5, rm); }   // v0.7 noir : route ≥ 12
   const swap5 = hard ? wallSwap(maze1, seed) : null;     // v0.5.3 : jamais tiré avec r() (les autres tirages ne bougent pas)
 
   // ---- fragments (dictés après les étapes 1, 3, 4, 5, jamais écrits) ; codes 1 et 2 = règles tirées
   const frags = Array.from({ length: 4 }, () => int(10));
-  const code1 = (v.code1 === 'envers' ? frags.slice().reverse() : v.code1 === 'plus1' ? frags.map((f) => (f + 1) % 10) : frags).join('');
-  const last = digits[3];                                   // dernier chiffre de la plaque
-  const code2 = (v.code2 === 'rotation' ? [frags[2], frags[3], frags[0], frags[1]] : v.code2 === 'decale' ? frags.map((f) => (f + last) % 10) : frags.slice().reverse()).join('');
-  cues[6] = [v.code1 === 'ordre' ? 'clue_code1' : `clue_code1_${v.code1}`]; cues[11] = [`clue_code2_${v.code2}`];
+  // v0.7 « Écoute » : un seul mémo par partie, dit une fois au succès de l'étape jouée 2 rangs avant le rappel (rang ≥ 5).
+  let memo = null;
+  { const tgts = ie(2) ? [11, 8] : [8, 11];
+    if (v.code2 !== 'ecoute' && v.word !== 'ecoute') tgts.length = 0;
+    for (const t of tgts) { if (pos[t] - 2 >= 5) { memo = { target: t, at: pos[t] - 2, source: flow[pos[t] - 2] }; break; } }
+    if (memo && memo.target === 11) { v.code2 = 'ecoute'; if (v.word === 'ecoute') v.word = 'devinette'; }
+    else if (memo) { v.word = 'ecoute'; if (v.code2 === 'ecoute') v.code2 = ['rotation', 'envers'][ie(2)]; }
+    else { if (v.code2 === 'ecoute') v.code2 = ['rotation', 'envers'][ie(2)]; if (v.word === 'ecoute') v.word = 'devinette'; } }
+  // v0.7 « Code à trouver » (id 6) : somme (fragment + chiffre du n° au même rang), date (JJMM), lettres (A1Z26 du mot 1)
+  if (v.code1 === 'lettres' && !(pos[1] < pos[6])) v.code1 = ['somme', 'date'][ie(2)];
+  const fab = { d: 1 + ie(28), m: 1 + ie(12) };
+  const code1 = v.code1 === 'somme' ? frags.map((f, i) => (f + digits[i]) % 10).join('')
+    : v.code1 === 'date' ? String(fab.d).padStart(2, '0') + String(fab.m).padStart(2, '0') : a1z26(word1[0]) + a1z26(word1[1]);
+  const memoDigits = Array.from({ length: 4 }, () => ie(10));
+  const code2 = (v.code2 === 'ecoute' ? memoDigits : v.code2 === 'rotation' ? [frags[2], frags[3], frags[0], frags[1]] : frags.slice().reverse()).join('');
+  cues[6] = [`clue_code_${v.code1}`]; cues[11] = [v.code2 === 'ecoute' ? 'clue_code_ecoute' : `clue_code2_${v.code2}`];
 
   // ---- 7. clés I, II (v0.4 : 2 serrures) : chacune « pèse » un chiffre (I = 1er, II = 2e) ; légère → lourde ou l'inverse
   const keyOrder = [0, 1].sort((a, b) => (v.keys === 'lourde' ? digits[b] - digits[a] : digits[a] - digits[b]));
@@ -222,6 +304,7 @@ export function makeRun(seed) {
   const lies = { fragLies, encFalse: hard, wire2False: hard, keysTwice: hard };
   // leurre de branchement : un câble et une prise qui violent la consigne
   const wrongPlug = (p) => {
+    if (!p.req) { const c = p.target.findIndex((j, k) => j !== k); return { cable: c, socket: c }; }   // v0.7 logique : leurre = câble remis chez lui
     const ent = Object.entries(p.req).map(([c, s]) => [+c, s]);
     const tgt = ent.find(([, s]) => s != null);
     if (tgt) { const others = [0, 1, 2, 3, 4].filter((c) => c !== tgt[0]); return { cable: others[int(4)], socket: tgt[1] }; }
@@ -231,17 +314,18 @@ export function makeRun(seed) {
 
   // ---- 8. cryptex : 5 encodeurs (anneau de 20) ; l'Entité épelle un mot (ordre / à l'envers / « lettre suivante »)
   const word = pick(WORDS.filter((w) => w !== word1));    // v0.5.0 : jamais le mot de l'étape 1
-  const encWord = v.word === 'suivante' ? word.split('').map(nextOnRing).join('') : word;
+  const encWord = word;                                     // v0.7 : devinette ou écoute, le mot se compose tel quel
   const enc2 = encWord.split('').map((ch) => RING.indexOf(ch));
-  const spell = v.word === 'envers' ? word.split('').reverse().join('') : word;
-  cues[8] = [`clue_mot_${v.word}`, ...spell.split('').map((ch) => `lettre_${ch.toLowerCase()}`)];
+  const spell = word;
+  cues[8] = v.word === 'ecoute' ? ['clue_mot_ecoute'] : ['clue_devinette', `dev_${word.toLowerCase()}`];
   decoys.word = RING[(enc2[0] + 3 + int(15)) % DETENTS];
-  const sig = [tier, ...SLOTS.map((k) => v[k])].join('|');
+  if (memo) memo.cues = ['ecoute_retiens', ...(memo.target === 11 ? memoDigits.map((d) => `chiffre_${d}`) : word.split('').map((ch) => `lettre_${ch.toLowerCase()}`))];
+  const sig = [tier, ...SLOTS.map((k) => v[k]), flow.join('.')].join('|');
   return {
     seed: seed >>> 0, tier, v, sig, serial, lot, digits, theme, word1, scramble, encLetters,
     enc1, enc2, word, encWord, spell, bar, counts, order, trapColors, trap, simon,
     wires, patch1, patch2, maze1, maze2, swap5, frags, code1, code2, keyOrder, lies, cues,
-    decoys,
+    decoys, flow, pos, memo, fab, memoDigits,
   };
 }
 
