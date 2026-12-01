@@ -24,9 +24,18 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.6.3 (1er déc. 2026) — clavier ≥ 44 px, câbles hors des leviers en paysage
+
+État : en ligne (cache `entite-mallette-v0.6.3`, imports `?v=0.6.3`). Go de Pascal le 1er déc. à 9 h 36 (« ok règle ça »), étape 0 de la v0.7.
+
+- Clavier 4×4 : chaque touche fait au moins 44 × 44 px au toucher, en portrait 412×915 (44 × 46) et en paysage 915×412 (44 × 44). En paysage, le joystick passe à droite du clavier ; en portrait, la colonne trappes + CYD 2 cède environ 16 px.
+- Paysage et bureau : les câbles longent d'abord la rangée des ports jusqu'à la charnière, puis descendent dans le couvercle. Ils ne passent plus sur ARM ni TRANSMIT (vérifié sur 6 dispositions des câbles).
+- Le service worker garde aussi le cache de l'archive v0.6.2 (`entite-mallette-v062-`).
+- Limites : en dessous de 400 px de large en portrait (ex. 360×800), les touches restent à 34 px de large, faute de place. En paysage, les câbles passent maintenant sur le haut du couvercle (haut-parleur droit, CYD 1).
+
 ## Version 0.6.2 (1er déc. 2026) — mots simples, aide pour une 2e lettre
 
-État : en ligne (cache `entite-mallette-v0.6.2`, imports `?v=0.6.2`). Archive figée : https://passcool17.github.io/entite-mallette-v062/ (cache `entite-mallette-v062-0.6.2`), avant la v0.7.
+État : remplacée par la 0.6.3 (cache `entite-mallette-v0.6.2`, imports `?v=0.6.2`). Archive figée : https://passcool17.github.io/entite-mallette-v062/ (cache `entite-mallette-v062-0.6.2`), avant la v0.7.
 Demande de Pascal : « les mots avec les encodeurs, pas de mots difficiles », « pas de mots pluriels et de l'aide pour une 2e lettre ».
 
 - **Mots** (étapes 1 et 8) : 20 mots simples, au singulier, toutes leurs lettres sur l'anneau de 20 : PORTE TABLE LAMPE VERRE CABLE PIANO PLUME ROUGE FLEUR ARBRE TIGRE NUAGE ORAGE GLACE SABLE TRAIN ROBOT RADIO BOMBE FUSIL. Retirés : SIGNE CODES SONDE PANNE OMBRE TEMPS VAGUE ACIER AGENT LIGNE FORGE PISTE CORDE PHARE. Thèmes de l'étape 1 : objet (CABLE VERRE FUSIL PIANO TABLE PLUME), nature (TIGRE ORAGE NUAGE GLACE FLEUR ARBRE), machine (RADIO BOMBE ROBOT TRAIN) ; toujours sans anagramme courante.

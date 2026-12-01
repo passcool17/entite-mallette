@@ -17,7 +17,7 @@ ok('thèmes : seulement des mots de WORDS', Object.values(THEMES).flat().every((
 ok('thèmes : OMBRE, VAGUE, SONDE retirés', !['OMBRE', 'VAGUE', 'SONDE'].some((w) => Object.values(THEMES).flat().includes(w)));
 const man = JSON.parse(readFileSync(new URL('../voix/manifest.json', import.meta.url), 'utf8'));
 const byId = new Map(man.cues.map((c) => [c.id, c]));
-ok('manifeste 0.6.2 : hint3_deuxieme_lettre et hint3_molette2 en MP3 (Voix), textes = micrologiciel', man.version === '0.6.2' && ['hint3_deuxieme_lettre', 'hint3_molette2'].every((id) => byId.get(id)?.mp3Ready === true && byId.get(id).category === 'hint' && existsSync(new URL(`../voix/${id}.mp3`, import.meta.url)))
+ok('manifeste 0.6.2 : hint3_deuxieme_lettre et hint3_molette2 en MP3 (Voix), textes = micrologiciel', man.version >= '0.6.2' && ['hint3_deuxieme_lettre', 'hint3_molette2'].every((id) => byId.get(id)?.mp3Ready === true && byId.get(id).category === 'hint' && existsSync(new URL(`../voix/${id}.mp3`, import.meta.url)))
   && byId.get('hint3_deuxieme_lettre').text === 'La deuxième lettre est' && byId.get('hint3_molette2').text === 'Molette deux :');
 ok('manifeste : pistes DFPlayer uniques', new Set(man.cues.map((c) => c.dfplayerTrack)).size === man.cues.length);
 ok('hint3_molette2 n’est plus dit par le jeu (fichier gardé)', !GUIDE_CUES.includes('hint3_molette2'));
