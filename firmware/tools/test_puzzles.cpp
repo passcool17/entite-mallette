@@ -179,7 +179,7 @@ static void testLetters(const Run &R) {
   auto lc = [](char c) { return std::string("lettre_") + (char)(c + 32); };
   auto h1 = hint3Letters(R, 1), h8 = hint3Letters(R, 8);
   CHECK(h1.size() == 4 && h1[0] == "hint3_mot_melange" && h1[1] == lc(R.word1[0]) && h1[2] == "hint3_deuxieme_lettre" && h1[3] == lc(R.word1[1]), "seed %u hint3 step 1", R.seed);
-  CHECK(h8.size() == 4 && h8[0] == "hint3_molette1" && h8[1] == lc(RING[R.enc2[0]]) && h8[2] == "hint3_molette2" && h8[3] == lc(RING[R.enc2[1]]), "seed %u hint3 step 8", R.seed);
+  CHECK(h8.size() == 4 && h8[0] == "hint3_mot_melange" && h8[1] == lc(RING[R.enc2[0]]) && h8[2] == "hint3_deuxieme_lettre" && h8[3] == lc(RING[R.enc2[1]]), "seed %u hint3 step 8", R.seed);
   std::string a = R.scramble, b = R.word1; std::sort(a.begin(), a.end()); std::sort(b.begin(), b.end());
   CHECK(a == b && R.scramble != R.word1, "seed %u scramble %s is a real mix of %s", R.seed, R.scramble.c_str(), R.word1.c_str());
   int tgt1[5]; for (int i = 0; i < 5; i++) tgt1[i] = ringIdx(R.word1[i]);

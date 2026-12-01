@@ -1,4 +1,4 @@
-entite_hub: Sketch uses 1123471 bytes (35%) of program storage space. Maximum is 3145728 bytes.
+entite_hub: Sketch uses 1123431 bytes (35%) of program storage space. Maximum is 3145728 bytes.
 entite_hub: Global variables use 47940 bytes (14%) of dynamic memory, leaving 279740 bytes for local variables. Maximum is 327680 bytes.
 entite_s3b: Sketch uses 900546 bytes (28%) of program storage space. Maximum is 3145728 bytes.
 entite_s3b: Global variables use 46244 bytes (14%) of dynamic memory, leaving 281436 bytes for local variables. Maximum is 327680 bytes.

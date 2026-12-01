@@ -157,7 +157,8 @@ static inline int ringIdx(char ch) { for (int i = 0; i < DETENTS; i++) if (RING[
 static inline std::string lettreCue(char ch) { return std::string("lettre_") + (char)(ch >= 'A' && ch <= 'Z' ? ch + 32 : ch); }
 static inline std::vector<std::string> hint3Letters(const Run &R, int step) {
   if (step == 1) return {"hint3_mot_melange", lettreCue(R.word1[0]), "hint3_deuxieme_lettre", lettreCue(R.word1[1])};
-  if (step == 8) return {"hint3_molette1", lettreCue(RING[R.enc2[0]]), "hint3_molette2", lettreCue(RING[R.enc2[1]])};
+  // Pascal 1 dec. 06:46 : etape 8 = memes repliques qu'a l'etape 1 (« 2e lettre », pas « molette deux ») ; lettres de E1 et E2
+  if (step == 8) return {"hint3_mot_melange", lettreCue(RING[R.enc2[0]]), "hint3_deuxieme_lettre", lettreCue(RING[R.enc2[1]])};
   return {};
 }
 static inline std::string lower1(char c) { std::string s(1, (char)(c - 'A' + 'a')); return s; }
