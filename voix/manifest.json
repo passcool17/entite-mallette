@@ -1,5 +1,5 @@
 {
- "version": "0.7.2",
+ "version": "0.7.3",
  "note": "Voix de l'Entité. Chaque réplique = un id ou une suite d'ids. mp3Ready true : voix/<id>.mp3 est joué (repli synthèse française si échec). mp3Ready false : synthèse française directe, aucun fichier demandé. Pour remplacer une voix : déposer voix/<id>.mp3 puis mettre mp3Ready à true, sans toucher au code. dfplayerTrack = nom du fichier sur la microSD du DFPlayer Mini (dossier mp3/0001.mp3…).",
  "cues": [
   {
@@ -1932,7 +1932,7 @@
    "dfplayerTrack": "0210",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Écoute bien. Je ne le dirai qu'une fois :",
    "textEn": "Listen closely. I will say it only once:"
   },
@@ -1942,7 +1942,7 @@
    "dfplayerTrack": "0211",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Tu devais retenir :",
    "textEn": "You had to remember:"
   },
@@ -1952,7 +1952,7 @@
    "dfplayerTrack": "0212",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Le code : les chiffres que je t'ai fait retenir.",
    "textEn": "The code: the digits I made you remember."
   },
@@ -1962,7 +1962,7 @@
    "dfplayerTrack": "0213",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Les molettes : les lettres que je t'ai fait retenir.",
    "textEn": "The knobs: the letters I made you remember."
   },
@@ -1972,7 +1972,7 @@
    "dfplayerTrack": "0214",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Le code : chaque fragment plus le chiffre du numéro de série au même rang. Garde les unités.",
    "textEn": "The code: each fragment plus the serial digit in the same place. Keep only the units."
   },
@@ -1982,7 +1982,7 @@
    "dfplayerTrack": "0215",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Le code : le jour, puis le mois, de la date sur l'écran du bas.",
    "textEn": "The code: the day, then the month, of the date on the bottom screen."
   },
@@ -1992,7 +1992,7 @@
    "dfplayerTrack": "0216",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Le code : les deux premières lettres du premier mot, en chiffres. A vaut zéro un.",
    "textEn": "The code: the first two letters of the first word, as numbers. A is zero one."
   },
@@ -2002,7 +2002,7 @@
    "dfplayerTrack": "0217",
    "category": "objective",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Trouve le code, puis tape-le.",
    "textEn": "Work out the code, then type it."
   },
@@ -2012,7 +2012,7 @@
    "dfplayerTrack": "0218",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Indice : le code ne se donne pas. Sers-toi de ma consigne et de l'écran du bas.",
    "textEn": "Hint: the code is never given. Use my instruction and the bottom screen."
   },
@@ -2022,7 +2022,7 @@
    "dfplayerTrack": "0219",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Exemple : fragment sept, plus chiffre cinq, ça fait douze. Tape deux.",
    "textEn": "Example: fragment seven plus digit five makes twelve. Type two."
   },
@@ -2032,7 +2032,7 @@
    "dfplayerTrack": "0220",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Le jour d'abord, en deux chiffres, puis le mois, en deux chiffres.",
    "textEn": "Day first, in two digits, then the month in two digits."
   },
@@ -2042,7 +2042,7 @@
    "dfplayerTrack": "0221",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "A vaut zéro un, B zéro deux, et ainsi de suite. T vaut vingt.",
    "textEn": "A is zero one, B zero two, and so on. T is twenty."
   },
@@ -2052,7 +2052,7 @@
    "dfplayerTrack": "0222",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Une devinette. Réponds sur les molettes :",
    "textEn": "A riddle. Answer on the knobs:"
   },
@@ -2062,7 +2062,7 @@
    "dfplayerTrack": "0223",
    "category": "objective",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Devinette : forme la réponse sur les molettes.",
    "textEn": "Riddle: spell the answer on the knobs."
   },
@@ -2072,7 +2072,7 @@
    "dfplayerTrack": "0224",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Indice : la réponse est un mot simple de cinq lettres.",
    "textEn": "Hint: the answer is a simple five-letter word."
   },
@@ -2082,7 +2082,7 @@
    "dfplayerTrack": "0225",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "On l'ouvre pour entrer.",
    "textEn": "You open it to come in."
   },
@@ -2092,7 +2092,7 @@
    "dfplayerTrack": "0226",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "On mange dessus.",
    "textEn": "We eat on it."
   },
@@ -2102,7 +2102,7 @@
    "dfplayerTrack": "0227",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "On l'allume quand il fait noir.",
    "textEn": "You switch it on when it is dark."
   },
@@ -2112,7 +2112,7 @@
    "dfplayerTrack": "0228",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "On boit dedans.",
    "textEn": "You drink from it."
   },
@@ -2122,7 +2122,7 @@
    "dfplayerTrack": "0229",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Il relie deux prises.",
    "textEn": "It links two plugs."
   },
@@ -2132,7 +2132,7 @@
    "dfplayerTrack": "0230",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Des touches noires et blanches.",
    "textEn": "Black keys and white keys."
   },
@@ -2142,7 +2142,7 @@
    "dfplayerTrack": "0231",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Légère comme l'air. L'oiseau en est couvert.",
    "textEn": "Light as air. Birds wear them."
   },
@@ -2152,7 +2152,7 @@
    "dfplayerTrack": "0232",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "La couleur d'une fraise.",
    "textEn": "The colour of a strawberry."
   },
@@ -2162,7 +2162,7 @@
    "dfplayerTrack": "0233",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "L'abeille se pose dessus.",
    "textEn": "The bee lands on it."
   },
@@ -2172,7 +2172,7 @@
    "dfplayerTrack": "0234",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Des racines, un tronc et des feuilles.",
    "textEn": "Roots, a trunk and leaves."
   },
@@ -2182,7 +2182,7 @@
    "dfplayerTrack": "0235",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Un gros chat rayé.",
    "textEn": "A big striped cat."
   },
@@ -2192,7 +2192,7 @@
    "dfplayerTrack": "0236",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Il flotte dans le ciel et donne la pluie.",
    "textEn": "It floats in the sky and brings rain."
   },
@@ -2202,7 +2202,7 @@
    "dfplayerTrack": "0237",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Des éclairs et du tonnerre.",
    "textEn": "Lightning and thunder."
   },
@@ -2212,7 +2212,7 @@
    "dfplayerTrack": "0238",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "De l'eau devenue dure.",
    "textEn": "Water that turned hard."
   },
@@ -2222,7 +2222,7 @@
    "dfplayerTrack": "0239",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "On en trouve à la plage.",
    "textEn": "You find it at the beach."
   },
@@ -2232,7 +2232,7 @@
    "dfplayerTrack": "0240",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Il roule sur des rails.",
    "textEn": "It rolls on rails."
   },
@@ -2242,7 +2242,7 @@
    "dfplayerTrack": "0241",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Une machine qui imite les humains.",
    "textEn": "A machine that acts like a person."
   },
@@ -2252,7 +2252,7 @@
    "dfplayerTrack": "0242",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "On l'écoute dans l'auto.",
    "textEn": "You listen to it in the car."
   },
@@ -2262,7 +2262,7 @@
    "dfplayerTrack": "0243",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Comme moi, elle fait boum.",
    "textEn": "Like me, it goes boom."
   },
@@ -2272,7 +2272,7 @@
    "dfplayerTrack": "0244",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Il tire des balles.",
    "textEn": "It shoots bullets."
   },
@@ -2282,7 +2282,7 @@
    "dfplayerTrack": "0245",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "La baie banane. Branche les cinq câbles. Mes règles :",
    "textEn": "The patch bay. Plug in all five cables. My rules:"
   },
@@ -2292,7 +2292,7 @@
    "dfplayerTrack": "0246",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "côte à côte.",
    "textEn": "side by side."
   },
@@ -2302,7 +2302,7 @@
    "dfplayerTrack": "0247",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "jamais côte à côte.",
    "textEn": "never side by side."
   },
@@ -2312,7 +2312,7 @@
    "dfplayerTrack": "0248",
    "category": "clue",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "dans une prise du bout.",
    "textEn": "in an end jack."
   },
@@ -2322,7 +2322,7 @@
    "dfplayerTrack": "0249",
    "category": "objective",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Branche les cinq câbles selon mes règles.",
    "textEn": "Plug in all five cables, following my rules."
   },
@@ -2332,7 +2332,7 @@
    "dfplayerTrack": "0250",
    "category": "hint",
    "source": "elevenlabs",
-   "mp3Ready": false,
+   "mp3Ready": true,
    "text": "Indice : les cinq câbles doivent être branchés. Les barrettes montrent leurs couleurs.",
    "textEn": "Hint: all five cables must be plugged in. The bars show their colours."
   }

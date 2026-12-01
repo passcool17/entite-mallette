@@ -24,9 +24,17 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.7.3 (1er déc. 2026) — 41 nouvelles répliques en MP3
+
+État : en ligne (cache `entite-mallette-v0.7.3`, imports `?v=0.7.3`). Go de Pascal le 1er déc. à 13 h 25 (« go v0.7.3 avec les 41 voix »). Pas d’archive Prototypes : mêmes règles de jeu que la 0.7.2, seulement les fichiers voix. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
+
+- Les 41 répliques v0.7 (pistes 0210–0250) sont dans `voix/<id>.mp3`, copiées telles quelles depuis la livraison Voix (`firmware/textes/mp3/`), sans réglage de volume ni de tempo. `mp3Ready` est à true pour ces 41 lignes.
+- `patch_cote` (« côte à côte. ») est installée telle quelle, mais elle est faible : volume bas (environ −23 LUFS) et transcription incertaine. À réécouter.
+- `patch_repos` n’utilise pas l’ancien MP3 (il nommait un ordre de couleurs fixe, faux sur le web). Texte actuel, en synthèse tant qu’il n’y a pas de nouvel enregistrement : « D’abord, remets chaque câble dans la prise juste au-dessus de son port sur la base. »
+
 ## Version 0.7.2 (1er déc. 2026) — consigne des câbles au repos selon la partie
 
-État : en ligne (cache `entite-mallette-v0.7.2`, imports `?v=0.7.2`). Go de Pascal le 1er déc. à 13 h 21 (« go v0.7.2 »). Pas d’archive Prototypes : le jeu ne change pas, seulement le texte de la consigne. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
+État : remplacée par la 0.7.3 (pas d’archive Prototypes : texte de consigne seulement). Go de Pascal le 1er déc. à 13 h 21 (« go v0.7.2 »). Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
 
 - Le bandeau « câbles au repos » énumère les couleurs dans l’ordre de la partie (`run.wires`), plus un ordre fixe (noir 1, bleu 2…). Chaque câble va dans la prise juste au-dessus de son port sur la base.
 - La réplique `patch_repos` ne nomme plus d’ordre de couleurs : « D’abord, remets chaque câble dans la prise juste au-dessus de son port sur la base. » L’ancien MP3 n’est plus utilisé (`mp3Ready: false`, synthèse en attendant un nouvel enregistrement).
