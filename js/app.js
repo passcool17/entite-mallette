@@ -8,18 +8,18 @@
 // Paliers cachés ~50/50 (moyen / difficile), ?seed=N reproductible, ?debug=1 expose window.__entiteDebug.
 // v0.2.4 : voix PAR-DESSUS la musique (−8 dB sous la voix), jauge de batterie 3S sur le CYD 2, variantes d'énigmes
 // tirées par étape (deux parties de suite ne se ressemblent pas : signature de la partie précédente dans localStorage).
-import { createEye } from './eye.js?v=0.7.4';
-import { EYE, deepMerge } from './eye-config.js?v=0.7.4';
-import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall, rulesOk } from './game.js?v=0.7.4';
-import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.7.4';
-import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.7.4';
-import { sfx } from './sfx.js?v=0.7.4';
-import { preloadAll } from './preload.js?v=0.7.4';
-import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.7.4';
-import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.7.4';
-import { t } from './i18n.js?v=0.7.4';
+import { createEye } from './eye.js?v=0.7.5';
+import { EYE, deepMerge } from './eye-config.js?v=0.7.5';
+import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall, rulesOk } from './game.js?v=0.7.5';
+import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.7.5';
+import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.7.5';
+import { sfx } from './sfx.js?v=0.7.5';
+import { preloadAll } from './preload.js?v=0.7.5';
+import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.7.5';
+import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.7.5';
+import { t } from './i18n.js?v=0.7.5';
 
-const VERSION = '0.7.4';
+const VERSION = '0.7.5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);
