@@ -861,12 +861,12 @@ async function playOne(b, seed, opts) {
   }
   if (!(await hud(0, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
   if (!(await checkHits(p, rec, 0, { coversClosed: true }))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  // v0.7 : ordre variable — les étapes se jouent dans l’ordre run.flow (ids = anciens numéros)
+  const F1 = runInfo.flow[1], NX = (id) => runInfo.flow[runInfo.pos[id] + 1];
   await p.tap('#coverArm'); await W(p, 120);
   const tArm = await tNow();
   await p.tap('#leverArm');
   if (!(await expectAdvance(0, F1, 'armement', tArm))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs }; }
-  // v0.7 : ordre variable — les étapes se jouent dans l’ordre run.flow (ids = anciens numéros)
-  const F1 = runInfo.flow[1], NX = (id) => runInfo.flow[runInfo.pos[id] + 1];
   if (!(await hud(F1, F1 === 5 || F1 === 9))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
 
   // v0.3 : le CYD 2 montre les 5 lettres COURANTES des molettes (pas la réponse)
@@ -1363,31 +1363,35 @@ async function playOne(b, seed, opts) {
     if (!(await cydLetters(8))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
     {
       // v0.5.1 : moyen = la barrette n s'allume à chaque lettre épelée (à l'envers : 5→1) ; difficile = rien, et Réécouter −5 s
-      await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))), null, { timeout: 30000 }).catch(() => {});
-      const expAcc = runInfo.tier === 'moyen' ? (runInfo.v.word === 'envers' ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4]) : [];
+      await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).some((id) => /^clue_mot_|^clue_devinette/.test(id))), null, { timeout: 30000 }).catch(() => {});
+      const expAcc = runInfo.tier === 'moyen' && ['ordre', 'envers', 'suivante'].includes(runInfo.v.word) ? (runInfo.v.word === 'envers' ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4]) : [];   // v0.7 devinette / écoute : rien n'est épelé, pas de barrettes
       // attente par événement (QA v0.5.1, vraie voix : 1re lettre à 12,3 s) : toutes les lettres comptées et la voix finie
       await W(p, 300);
       await p.waitForFunction((n) => __entiteDebug.accLog().length >= n && !__entiteDebug.audio().speaking, expAcc.length, { timeout: 60000 }).catch(() => {});
       const a0 = await D(p, () => __entiteDebug.accLog());
       const okA = a0.join() === expAcc.join();
-      rec(okA, 8, 8, okA ? (expAcc.length ? `barrettes du cryptex ${expAcc.map((k) => k + 1).join('-')} (${runInfo.v.word})` : 'difficile : pas de barrettes au cryptex') : `barrettes cryptex ${JSON.stringify({ a0, expAcc })}`);
+      rec(okA, 8, 8, okA ? (expAcc.length ? `barrettes du cryptex ${expAcc.map((k) => k + 1).join('-')} (${runInfo.v.word})` : `${runInfo.v.word} : pas de barrettes au cryptex (rien d’épelé)`) : `barrettes cryptex ${JSON.stringify({ a0, expAcc })}`);
       if (!okA) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
       await p.waitForFunction(() => !document.querySelector('#btnReplay')?.disabled, null, { timeout: 8000 }).catch(() => {});
       // v0.6.0 : r0/e0 juste avant le clic (sinon l'attente du bouton compte dans le coût, flake ~11 s en difficile)
       const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
-      const nClue = await D(p, () => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length);
+      const nClue = await D(p, () => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_|^clue_devinette/.test(id))).length);
+      const memoN = () => D(p, () => __entiteDebug.voiceLog.filter((v) => (v.ids || [])[0] === 'ecoute_retiens').length);
+      const memo0 = await memoN();
       await p.locator('#btnReplay').click({ force: true });
       await W(p, 900);
       const e1 = await D(p, () => __entiteDebug.state.errors), r1 = await D(p, () => __entiteDebug.state.remaining);
       // QA v0.5.2 : on attend la consigne rejouée (voiceLog), puis ses 5 lettres comptées et la voix finie
-      await p.waitForFunction((n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length > n, nClue, { timeout: 30000 }).catch(() => {});
+      await p.waitForFunction((n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_|^clue_devinette/.test(id))).length > n, nClue, { timeout: 30000 }).catch(() => {});
       await W(p, 300);
       await p.waitForFunction((n) => __entiteDebug.accLog().length >= n && !__entiteDebug.audio().speaking, a0.length + expAcc.length, { timeout: 60000 }).catch(() => {});
       const a1 = await D(p, () => __entiteDebug.accLog());
-      const replayed = await D(p, (n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length > n, nClue);
+      const memo1 = await memoN();
+      const replayed = await D(p, (n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_|^clue_devinette/.test(id))).length > n, nClue);
       const cost = r0 - r1;
-      const okR = replayed && e1 === e0 && (runInfo.tier === 'difficile' ? cost >= 4.9 && cost < 7 : cost < 2) && (runInfo.tier === 'moyen' ? a1.length === a0.length + 5 && a1.slice(-5).join() === expAcc.join() : a1.length === 0);
-      rec(okR, 8, 8, okR ? `Réécouter cryptex : ${runInfo.tier === 'difficile' ? '−5 s' : 'gratuit, barrettes rejouées'}` : `Réécouter cryptex ${JSON.stringify({ replayed, e0, e1, cost, a0, a1 })}`);
+      const okR = replayed && e1 === e0 && (runInfo.tier === 'difficile' ? cost >= 4.9 && cost < 7 : cost < 2) && a1.length === a0.length + expAcc.length && (!expAcc.length || a1.slice(-5).join() === expAcc.join())
+        && memo1 === memo0;   // v0.7 : RÉÉCOUTER ne redit jamais le mémo « Écoute bien »
+      rec(okR, 8, 8, okR ? `Réécouter cryptex : ${runInfo.tier === 'difficile' ? '−5 s' : 'gratuit, barrettes rejouées'}` : `Réécouter cryptex ${JSON.stringify({ replayed, e0, e1, cost, a0, a1, memo0, memo1 })}`);
       if (!okR) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
     }
     const t8 = await tNow();
