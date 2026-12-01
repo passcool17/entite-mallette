@@ -64,11 +64,12 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const VIEW = { width: 412, height: 915 };
 
 // 20 moyen + 20 difficile (v0.3 : 26 variantes, la séquence clavier n'existe plus). Liste fixe pour CI reproductible.
+// v0.7 : un seul palier (moyen) ; 40 graines fixes (0–38 + 477) couvrent toutes les variantes, le mémo 8 et 11,
+// le Simon piège, les câbles logiques aux deux baies et 7 premières étapes différentes ; + 4 aléatoires = 44 parties
 const QA_FIXED = {
-  moyen:     [0, 7, 8, 9, 12, 14, 15, 18, 19, 21, 23, 24, 27, 28, 29, 32, 35, 39, 45, 46],
-  difficile: [1, 2, 3, 4, 5, 6, 10, 11, 13, 16, 17, 20, 22, 25, 26, 30, 31, 33, 34, 36],
+  moyen: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 477],
 };
-const QA_RANDOM_PER_TIER = 2;
+const QA_RANDOM_PER_TIER = 4;
 
 function parseArgv(argv) {
   const envCi = process.env.CI === 'true' || process.env.CI === '1';
@@ -185,10 +186,8 @@ async function startStaticServer() {
 
 function qaSeeds() {
   const moyen = QA_FIXED.moyen.slice();
-  const difficile = QA_FIXED.difficile.slice();
-  if (moyen.length < 20 || difficile.length < 20) {
-    throw new Error(`QA_FIXED incomplet : moyen ${moyen.length}, difficile ${difficile.length}`);
-  }
+  const difficile = [];
+  if (moyen.length < 40) throw new Error(`QA_FIXED incomplet : moyen ${moyen.length}`);
   const used = new Set([...moyen, ...difficile]);
   const random = [];
   for (const tier of TIERS) {
@@ -203,14 +202,13 @@ function qaSeeds() {
     }
   }
   console.log(`graines fixes         moyen ${moyen.length} [${moyen.join(', ')}]`);
-  console.log(`graines fixes         difficile ${difficile.length} [${difficile.join(', ')}]`);
   console.log(`graines aléatoires    ${random.map((s) => `${s}(${makeRun(s).tier})`).join(', ') || '—'}`);
   return { seeds: [...moyen, ...difficile, ...random], random };
 }
 
 const neededVariants = () => {
   const need = new Set();
-  for (const k of SLOTS) for (const v of new Set([...POOLS[k].moyen, ...POOLS[k].difficile])) need.add(`${k}:${v}`);
+  for (const k of SLOTS) for (const v of new Set(TIERS.flatMap((t) => POOLS[k][t] || []))) need.add(`${k}:${v}`);
   return need;
 };
 
@@ -230,7 +228,7 @@ function plannedCoverage(seedList) {
 
 // Échec immédiat si la liste fixe --qa / CI ne garantit pas toutes les variantes (union).
 function assertFixedListCovers() {
-  const fixed = [...QA_FIXED.moyen, ...QA_FIXED.difficile];
+  const fixed = [...QA_FIXED.moyen];
   const need = neededVariants();
   const by = plannedCoverage(fixed);
   const missing = [...need].filter((k) => !by.has(k));
@@ -250,15 +248,15 @@ function coveringSeeds() {
   const need = neededVariants();
   const seeds = [];
   const cover = new Set();
-  const tiers = { moyen: 0, difficile: 0 };
+  const tiers = Object.fromEntries(TIERS.map((t) => [t, 0]));
   const used = new Set();
-  while (cover.size < need.size || !tiers.moyen || !tiers.difficile) {
+  while (cover.size < need.size || TIERS.some((t) => !tiers[t])) {
     let best = null, bestScore = -1;
     for (let s = 0; s < 20000; s++) {
       if (used.has(s)) continue;
       const r = makeRun(s);
       const add = SLOTS.map((k) => `${k}:${r.v[k]}`).filter((x) => !cover.has(x)).length;
-      const tierBonus = ((tiers.moyen === 0 && r.tier === 'moyen') || (tiers.difficile === 0 && r.tier === 'difficile')) ? 10 : 0;
+      const tierBonus = tiers[r.tier] === 0 ? 10 : 0;
       const score = add + tierBonus;
       if (score > bestScore) { bestScore = score; best = s; }
     }
@@ -299,7 +297,7 @@ async function waitAdvance(p, from, ms = 8000) {
   while (Date.now() - t0 < ms) {
     const s = await snap(p);
     if (s.phase === 'win' || s.endVisible) return s;
-    if (from === 0 && s.phase === 'play' && s.step === 1) return s;
+    if (from === 0 && s.phase === 'play' && s.step) return s;
     if (s.step !== from && s.phase === 'play') return s;
     await W(p, 50);
   }
@@ -379,6 +377,15 @@ function wrongCode(want) {
   return bad;
 }
 
+// v0.7 câbles logiques : tout débrancher, puis brancher chaque câble dans sa prise de la solution
+async function doPatchAll(p, target) {
+  for (let c = 0; c < 5; c++) {
+    const cur = await D(p, (i) => __entiteDebug.state.cables[i].socket, c);
+    if (cur == null) continue;
+    await p.tap(`#ports .port-btn[data-c="${c}"]`); await W(p, 80); await p.tap(`#ports .port-btn[data-c="${c}"]`); await W(p, 160);
+  }
+  for (let c = 0; c < 5; c++) { await p.tap(`#ports .port-btn[data-c="${c}"]`); await W(p, 80); await p.tap(`#jacks .jack[data-s="${target[c]}"]`); await W(p, 160); }
+}
 async function doPatch(p, req) {
   const entries = Object.entries(req).map(([c, s]) => [+c, s]);
   const unplugs = entries.filter(([, s]) => s == null);
@@ -857,8 +864,10 @@ async function playOne(b, seed, opts) {
   await p.tap('#coverArm'); await W(p, 120);
   const tArm = await tNow();
   await p.tap('#leverArm');
-  if (!(await expectAdvance(0, 1, 'armement', tArm))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs }; }
-  if (!(await hud(1, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  if (!(await expectAdvance(0, F1, 'armement', tArm))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs }; }
+  // v0.7 : ordre variable — les étapes se jouent dans l’ordre run.flow (ids = anciens numéros)
+  const F1 = runInfo.flow[1], NX = (id) => runInfo.flow[runInfo.pos[id] + 1];
+  if (!(await hud(F1, F1 === 5 || F1 === 9))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
 
   // v0.3 : le CYD 2 montre les 5 lettres COURANTES des molettes (pas la réponse)
   const cydLetters = async (step) => {
@@ -868,7 +877,7 @@ async function playOne(b, seed, opts) {
     rec(ok, step, step, ok ? `CYD 2 lettres courantes ${r.shown} (5 molettes)` : `CYD 2 lettres ${JSON.stringify(r)}`);
     return ok;
   };
-  if (!(await cydLetters(1))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  if (!((F1 !== 1 && F1 !== 8) || await cydLetters(F1))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
   // levier ARM ouvert (capot relevé) ; TRANSMIT encore fermé : on ouvre son capot le temps de mesurer, puis on referme
   await p.tap('#coverTx'); await W(p, 80);
   if (!(await checkHits(p, rec, 1, { leversOpen: true }))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
@@ -890,8 +899,9 @@ async function playOne(b, seed, opts) {
       bar: r.bar.slice(), counts: r.counts.slice(),
       code1: r.code1,
       code2: r.code2,
-      patch1: r.patch1.req,
-      patch2: r.patch2.req,
+      patch1: r.patch1.req, patch2: r.patch2.req,
+      kind1: r.patch1.kind, kind2: r.patch2.kind,
+      target1: r.patch1.target || null, target2: r.patch2.target || null,
       keyOrder: r.keyOrder,
       v: { ...r.v },
     };
@@ -914,534 +924,573 @@ async function playOne(b, seed, opts) {
     if (!pok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
   }
 
-  // ---- 1 encodeurs (+ indice sur une partie sur deux)
-  if (opts.hintOther) {
-    await p.tap('#btnHint'); await W(p, 200);
-    s = await snap(p);
-    const hok = s.step === 1 && s.hint >= 1;
-    rec(hok, 1, 1, hok ? 'indice 1 (encodeurs)' : `indice 1 n'a pas pris ${JSON.stringify(s)}`);
-    extras.hintOther = { step: 1, ok: hok };
-    if (!hok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  // v0.5.0 « mot mêlé » : le CYD 2 montre les 5 lettres MÉLANGÉES (anagramme du mot, jamais le mot), le mot n'est écrit
-  // nulle part (CYD 2, bandeau, aria), molettes = lettres A–V, mot 1 ≠ mot 8 ; un essai presque juste : moyen = score 4/5
-  // et −5 s ; difficile = pas de score et −8 s.
-  {
-    const srt = (w) => [...w].sort().join('');
-    // HUD lu élément par élément : « MÊLÉ LFUSI » + molettes « LRCHL » collés formeraient FUSIL, pas à l'écran
-    const mel = await D(p, () => ({ sub: (document.querySelector('#cyd2Sub .mel')?.textContent || '').trim(),
-      hud: [...(document.querySelector('#cyd2Hud')?.querySelectorAll('*') || [])].filter((e) => !e.children.length).map((e) => e.textContent.trim()).join(' | '), strip: (document.querySelector('#objText')?.textContent || '') + ' ' + (document.querySelector('.strip')?.textContent || ''),
-      aria: [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' | ') }));
-    const w = answers.word1;
-    const okMel = mel.sub.length === 5 && mel.sub !== w && srt(mel.sub) === srt(w) && mel.sub === answers.scramble
-      && !mel.hud.includes(w) && !mel.strip.includes(w) && !mel.aria.includes(w)
-      && /^[A-V]{5}$/.test(w) && answers.word !== w && answers.enc1.join('') === w;
-    rec(okMel, 1, 1, okMel ? `mot mêlé : ${mel.sub} affiché (thème ${answers.theme}), mot jamais écrit, mot 8 différent` : `mot mêlé ${JSON.stringify({ mel: mel.sub, w, word8: answers.word, thud: mel.hud.slice(0, 80) })}`);
-    if (!okMel) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    const near = answers.enc1.slice(); near[4] = RING[(RING.indexOf(near[4]) + 1) % DETENTS];
-    const e0 = await D(p, () => ({ e: __entiteDebug.state.errors, r: __entiteDebug.state.remaining }));
-    await rotateTo(p, near); await W(p, 250);
-    const e1 = await D(p, () => ({ e: __entiteDebug.state.errors, r: __entiteDebug.state.remaining, step: __entiteDebug.state.step,
-      strip: (document.querySelector('#objText')?.textContent || '').trim(),
-      score: (document.querySelector('#cyd2Sub .score')?.textContent || '').trim() }));
-    const moy = answers.v.enc1 === 'theme', pen = moy ? 5 : 8;
-    const okN = e1.step === 1 && e1.e === e0.e + 1 && e1.strip === `−${pen} s` && e0.r - e1.r >= pen - 0.5 && (moy ? e1.score === '4/5' : e1.score === '');
-    rec(okN, 1, 1, okN ? `mot mêlé presque juste : faux, −${pen} s${moy ? ', score 4/5' : ', sans score'}` : `mot mêlé essai raté ${JSON.stringify({ e0, e1, moy })}`);
-    if (!okN) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    // v0.5.4 : une moquerie (taunt_cetait) ne doit jamais couper une consigne en cours — elle s'ajoute après
-    const cg = await D(p, () => __entiteDebug.cutGuard());
-    rec(!!cg?.ok, 1, 1, cg?.ok ? 'moquerie en file derrière la consigne, consigne intacte' : `moquerie a coupé la consigne ${JSON.stringify(cg)}`);
-    if (!cg?.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  const t1 = await tNow();
-  await rotateTo(p, answers.enc1);
-  if (!(await expectAdvance(1, 2, `lettres ${answers.enc1.join('')}`, t1))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(2, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 2 trappe
-  // Journal rAF dans la page : on ne lit la 1re séquence qu'après l'assertion de voix,
-  // pour ne pas concurrencer les evaluate (sinon la 1re DEL peut être lue à 0).
-  {
-    // l'œil rouge (mensonge) fait grésiller les LED : on lit les barrettes hors mensonge (plusieurs essais)
-    let hv = [];
-    // v0.5.2 difficile : les barrettes s'éteignent 5 s après la consigne ; on les garde allumées le temps de la lecture
-    // (le noir et Réécouter −5 s sont vérifiés juste après)
-    if (runInfo.tier === 'difficile') { await p.waitForFunction(() => __entiteDebug.barsStarted(), null, { timeout: 30000 }).catch(() => {}); await D(p, () => __entiteDebug.ageBars(-600000)); }
-    for (let k = 0; k < 24; k++) {
-      await p.waitForFunction(() => performance.now() > (__entiteDebug.state.lieUntil || 0) + 150, null, { timeout: 8000 }).catch(() => {});
-      const snap = await D(p, () => { const g = __entiteDebug.state; const clean = performance.now() > (g.lieUntil || 0) + 150; const v = [...document.querySelectorAll('#jacks .stick')].flatMap((st) => { const L = [...st.querySelectorAll('i')]; return [L.slice(0, 4), L.slice(4)].map((h) => { const c = h.map((e) => (e.classList.contains('on') ? e.style.getPropertyValue('--c').trim() : '')); return c.every((x) => x && x === c[0]) ? c[0] : '?'; }); }); return { clean, v }; });
-      hv = snap.v;
-      if (snap.clean && !hv.includes('?')) break;
-      await p.waitForTimeout(250);
+  const STEPRUN = {};
+  STEPRUN[1] = async () => {
+    // ---- 1 encodeurs (+ indice sur une partie sur deux)
+    if (opts.hintOther) {
+      await p.tap('#btnHint'); await W(p, 200);
+      s = await snap(p);
+      const hok = s.step === 1 && s.hint >= 1;
+      rec(hok, 1, 1, hok ? 'indice 1 (encodeurs)' : `indice 1 n'a pas pris ${JSON.stringify(s)}`);
+      extras.hintOther = { step: 1, ok: hok };
+      if (!hok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
     }
-    const want = await D(p, () => { const LEDc = { rouge: '#ff3b30', vert: '#36f08a', bleu: '#3d8bff' }; return __entiteDebug.run.bar.map((c) => LEDc[c]); });
-    const counts = Object.values(hv.reduce((m, c) => ((m[c] = (m[c] || 0) + 1), m), {})).sort((a, b) => b - a);
-    const ok = hv.length === 10 && hv.join() === want.join() && counts.length === 3 && new Set(counts).size === 3 && counts.join() === answers.counts.join();
-    rec(ok, 2, 2, ok ? `5 barrettes, 10 moitiés, comptes ${counts.join('/')}` : `barrettes étape 2 ${JSON.stringify({ hv, want, counts })}`);
-    if (!ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  {
-    // v0.5.2 : difficile = noir après 5 s, Réécouter rallume (−5 s) ; moyen = toujours allumées
-    await D(p, () => __entiteDebug.ageBars(600000 + 6000));
-    await W(p, 200);
-    const lit = () => D(p, () => (__entiteDebug.stickColors() || []).filter(Boolean).length);
-    const n0 = await lit();
-    let okB = runInfo.tier === 'difficile' ? n0 === 0 : n0 === 5, why = { n0 };
-    if (okB && runInfo.tier === 'difficile') {
-      const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
-      await p.locator('#btnReplay').click({ force: true });
-      await W(p, 250);
-      const n1 = await lit(), e1 = await D(p, () => __entiteDebug.state.errors), r1 = await D(p, () => __entiteDebug.state.remaining);
-      const ob = await D(p, () => document.querySelector('#objText')?.textContent || '');
-      Object.assign(why, { n1, e0, e1, cost: r0 - r1, ob });
-      okB = n1 === 5 && e1 === e0 && r0 - r1 >= 4.9 && r0 - r1 < 7 && /−5 s/.test(ob);
+    // v0.5.0 « mot mêlé » : le CYD 2 montre les 5 lettres MÉLANGÉES (anagramme du mot, jamais le mot), le mot n'est écrit
+    // nulle part (CYD 2, bandeau, aria), molettes = lettres A–V, mot 1 ≠ mot 8 ; un essai presque juste : moyen = score 4/5
+    // et −5 s ; difficile = pas de score et −8 s.
+    {
+      const srt = (w) => [...w].sort().join('');
+      // HUD lu élément par élément : « MÊLÉ LFUSI » + molettes « LRCHL » collés formeraient FUSIL, pas à l'écran
+      const mel = await D(p, () => ({ sub: (document.querySelector('#cyd2Sub .mel')?.textContent || '').trim(),
+        hud: [...(document.querySelector('#cyd2Hud')?.querySelectorAll('*') || [])].filter((e) => !e.children.length).map((e) => e.textContent.trim()).join(' | '), strip: (document.querySelector('#objText')?.textContent || '') + ' ' + (document.querySelector('.strip')?.textContent || ''),
+        aria: [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' | ') }));
+      const w = answers.word1;
+      const okMel = mel.sub.length === 5 && mel.sub !== w && srt(mel.sub) === srt(w) && mel.sub === answers.scramble
+        && !mel.hud.includes(w) && !mel.strip.includes(w) && !mel.aria.includes(w)
+        && /^[A-V]{5}$/.test(w) && answers.word !== w && answers.enc1.join('') === w;
+      rec(okMel, 1, 1, okMel ? `mot mêlé : ${mel.sub} affiché (thème ${answers.theme}), mot jamais écrit, mot 8 différent` : `mot mêlé ${JSON.stringify({ mel: mel.sub, w, word8: answers.word, thud: mel.hud.slice(0, 80) })}`);
+      if (!okMel) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      const near = answers.enc1.slice(); near[4] = RING[(RING.indexOf(near[4]) + 1) % DETENTS];
+      const e0 = await D(p, () => ({ e: __entiteDebug.state.errors, r: __entiteDebug.state.remaining }));
+      await rotateTo(p, near); await W(p, 250);
+      const e1 = await D(p, () => ({ e: __entiteDebug.state.errors, r: __entiteDebug.state.remaining, step: __entiteDebug.state.step,
+        strip: (document.querySelector('#objText')?.textContent || '').trim(),
+        score: (document.querySelector('#cyd2Sub .score')?.textContent || '').trim() }));
+      const moy = answers.v.enc1 === 'theme', pen = moy ? 5 : 8;
+      const okN = e1.step === 1 && e1.e === e0.e + 1 && e1.strip === `−${pen} s` && e0.r - e1.r >= pen - 0.5 && (moy ? e1.score === '4/5' : e1.score === '');
+      rec(okN, 1, 1, okN ? `mot mêlé presque juste : faux, −${pen} s${moy ? ', score 4/5' : ', sans score'}` : `mot mêlé essai raté ${JSON.stringify({ e0, e1, moy })}`);
+      if (!okN) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      // v0.5.4 : une moquerie (taunt_cetait) ne doit jamais couper une consigne en cours — elle s'ajoute après
+      const cg = await D(p, () => __entiteDebug.cutGuard());
+      rec(!!cg?.ok, 1, 1, cg?.ok ? 'moquerie en file derrière la consigne, consigne intacte' : `moquerie a coupé la consigne ${JSON.stringify(cg)}`);
+      if (!cg?.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
     }
-    rec(okB, 2, 2, okB ? (runInfo.tier === 'difficile' ? 'barrettes noires après 5 s, Réécouter les rallume (−5 s, sans erreur)' : 'moyen : barrettes allumées en continu') : `barrettes trappe noir/Réécouter ${JSON.stringify(why)}`);
-    if (!okB) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    // mauvaise trappe au joystick : SG90 secoue la porte dans les limites d'Électronique, puis l'erreur
-    const wrong = 1 - answers.trap;
-    await p.tap(`#joy .joy-dir.${wrong === 0 ? 'left' : 'right'}`);
-    await W(p, 120);
-    const sel = await D(p, () => [...document.querySelectorAll('#traps .trap')].map((t) => t.classList.contains('sel')));
-    // v0.5.2.1 (QA) : zone d'appui ≥ 44×44 (carré central entièrement touchable), flèches gauche/droite ≥ 44×44 aussi
-    const hit = await D(p, () => {
-      const grid = (cx, cy, test) => { let ok = 0, n = 0; for (let x = -21; x <= 21; x += 3) for (let y = -21; y <= 21; y += 3) { n++; if (test(document.elementFromPoint(cx + x, cy + y))) ok++; } return { ok, n }; };
-      const ctr = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-      const press = document.querySelector('#joy .joy-press');
-      return { press: grid(...ctr(document.querySelector('#joy')), (e) => e === press),   // centre du joystick (le chapeau peut être encore décalé par la flèche)
-        left: grid(...ctr(document.querySelector('#joy .joy-dir.left')), (e) => !!e?.classList?.contains('left')),
-        right: grid(...ctr(document.querySelector('#joy .joy-dir.right')), (e) => !!e?.classList?.contains('right')) };
-    });
-    const okH = hit.press.ok === hit.press.n && hit.left.ok === hit.left.n && hit.right.ok === hit.right.n;
-    rec(okH, 2, 2, okH ? `appui joystick : carré 44×44 autour du chapeau entièrement actif ; flèches ◀ ▶ 44×44 (${VIEW.width}×${VIEW.height})` : `zones joystick ${JSON.stringify(hit)}`);
-    if (!okH) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    const e0 = await D(p, () => __entiteDebug.state.errors);
-    // angle réel de la porte pendant le tremblement (transform calculé, pas seulement shakeLog)
-    await D(p, (i) => { const d = document.querySelector(`.trap[data-i="${i}"] .trap-door`); window.__doorAng = []; const t0 = performance.now();
-      const f = () => { const m = getComputedStyle(d).transform; let a = 0; if (m && m.startsWith('matrix3d(')) { const v = m.slice(9, -1).split(',').map(Number); a = Math.round(Math.asin(Math.max(-1, Math.min(1, v[6]))) * 1800 / Math.PI) / 10; } window.__doorAng.push(a); if (performance.now() - t0 < 1400) requestAnimationFrame(f); };
-      requestAnimationFrame(f); }, wrong);
-    await p.tap('#joy .joy-press');
-    await W(p, 60);
-    const mid = await D(p, () => ({ shaking: __entiteDebug.shaking, e: __entiteDebug.state.errors }));
-    await p.waitForFunction(() => __entiteDebug.shakeLog().length >= 1, null, { timeout: 5000 }).catch(() => {});
-    await W(p, 150);
-    const sh = await D(p, () => __entiteDebug.shakeLog()), e1 = await D(p, () => __entiteDebug.state.errors);
-    const open = await D(p, () => [...document.querySelectorAll('#traps .trap')].map((t) => t.classList.contains('open')));
-    await W(p, 500);
-    const ang = await D(p, () => window.__doorAng.slice());
-    const aMax = Math.max(...ang), aMin = Math.min(...ang);
-    const S = sh[0] || {};
-    const okS = sel[wrong] && !sel[1 - wrong] && mid.shaking && mid.e === e0 && sh.length === 1 && S.i === wrong && S.deg >= 5 && S.deg <= 8 && S.cycles <= 3 && S.stepMs >= 80 && S.stepMs <= 120
-      && S.ledMax <= 0.3 && !S.speaking && !S.open && S.ms >= 650 && e1 === e0 + 1 && !open[0] && !open[1]
-      && Math.abs(aMax) >= 5 && Math.abs(aMax) <= 8 && Math.abs(aMin) >= 5 && Math.abs(aMin) <= 8 && Math.sign(aMax) !== Math.sign(aMin) && ang.at(-1) === 0;
-    rec(okS, 2, 2, okS ? `joystick ${'AB'[wrong]} + appui : mauvaise trappe tremble (±${S.deg}°, ${S.cycles} cycles, ${S.stepMs} ms, DEL ≤ ${S.ledMax}, sans voix), porte vue de ${aMin}° à ${aMax}°), puis −5 s` : `tremblement trappe ${JSON.stringify({ sel, mid, sh, e0, e1, open, aMin, aMax, ang: ang.filter((a, k) => k % 3 === 0) })}`);
-    if (!okS) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    await W(p, 700);
-    await p.tap(`#joy .joy-dir.${answers.trap === 0 ? 'left' : 'right'}`);
-    await W(p, 80);
-  }
-  const t2 = await tNow();
-  await p.tap('#joy .joy-press');   // v0.5.2 : bonne trappe choisie au joystick (gauche = A, droite = B), appui = ouvrir
-  if (!(await expectAdvance(2, 3, `trappe ${"AB"[answers.trap]} au joystick`, t2))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(3, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 3 Simon : chaque tour, vérifier la série jouée (K2000), puis la reproduire aux prises
-  const SM = answers.simon, rounds = SM.target - SM.start + 1;
-  const sOk = SM.start === (runInfo.tier === 'moyen' ? 2 : 3) && SM.target === (runInfo.tier === 'moyen' ? 5 : 6) && SM.seq.length === SM.target && SM.seq.every((k) => k >= 0 && k < 5);
-  rec(sOk, 3, 3, sOk ? `Simon ${runInfo.tier} : tours ${SM.start}→${SM.target}, série ${SM.seq.map((k) => k + 1).join('-')}` : `Simon mal tiré ${JSON.stringify(SM)}`);
-  if (!sOk) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  const kbd = await D(p, () => { const before = __entiteDebug.state.errors; return { before }; });
-  const simonFail = async (why) => { const lg = await D(p, () => window.__timerLag).catch(() => null); await fail(3, 3, `${why}  minuteries=${JSON.stringify(lg)}`); await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; };
-  const sx = { rounds: 0, replay: false, hint: false, wrong: false, ignored: false, timeout: false, drag: false, repeat: false, timing: [] };
-  // attendre une lecture complète du tour r (n-ième lecture) et vérifier les impulsions
-  const checkPlay = async (r, minPlays, label) => {
-    const w = await waitSimon(p, (s) => s.round === r && s.phase === 'input' && s.plays >= minPlays, 40000);
-    if (w.s && w.s.wd) return { ok: false, why: `${label} : filet de lecture déclenché (${w.s.wd}×) trace=` + JSON.stringify(await D(p, () => (window.__simonTrace || []).slice(-30))) };
-    if (!w.s || w.timeout || w.gone) return { ok: false, why: `${label} : pas de saisie au tour ${r + 1} ${JSON.stringify(w)}` };
-    const want = SM.seq.slice(0, SM.start + r);
-    const pulses = await pulsesSince(p, w.s.t0);
-    const got = pulses.map((e) => e.s);
-    const k2000 = pulses.every((e) => e.s >= 0 && e.maxOn >= 1 && e.maxOn <= SIMON.TAIL + 1);
-    // série jouée par l'app (journal des temps) = exacte ; ce qu'on voit sur les barrettes (journal rAF) = la même série,
-    // une impulsion peut manquer si le navigateur saute des images (machine chargée), jamais une barrette en trop
-    const played = w.s.played || [];
-    const subseq = got.length > 0 && (() => { let q = 0; for (const k of got) { while (q < want.length && want[q] !== k) q++; if (q === want.length) return false; q++; } return true; })();
-    const seen = got.length >= Math.max(1, want.length - 1);
-    if (got.join() !== want.join()) sx.missedPulses = (sx.missedPulses || 0) + (want.length - got.length);
-    const ok = played.join() === want.join() && subseq && seen && k2000;
-    return { ok, s: w.s, why: ok ? '' : `${label} : app ${played.map((k) => k + 1).join('-') || '∅'}, vu ${got.map((k) => k + 1).join('-') || '∅'} ≠ ${want.map((k) => k + 1).join('-')}  ${JSON.stringify(pulses)}` };
+    const t1 = await tNow();
+    await rotateTo(p, answers.enc1);
+    if (!(await expectAdvance(1, NX(1), `lettres ${answers.enc1.join('')}`, t1))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
   };
-  const errorsNow = () => D(p, () => __entiteDebug.state.errors);
-  const remainingNow = () => D(p, () => __entiteDebug.state.remaining);
-  // v0.5.3 (seed 18, run 053) : le filet de lecture ne doit JAMAIS se déclencher sur un à-coup normal (150–300 ms), seulement sur un minuteur perdu ;
-  // et la fin de lecture est idempotente (une 2e fin ne rouvre rien, la moquerie n'est programmée qu'une fois)
-  {
-    const w0 = await waitSimon(p, (s) => s.phase === 'input', 40000);
-    const dog = await D(p, () => __entiteDebug.simonDog());
-    const dogOk = !!dog && dog.margin >= 400 && !dog.at150 && !dog.at300 && dog.atMargin && dog.endAgain === false && dog.taunted === true && dog.phase === 'input';
-    rec(dogOk, 3, 3, dogOk ? `filet Simon : marge ${dog.margin} ms, muet à +150/+300 ms de retard, fin de lecture idempotente` : `filet Simon fragile ${JSON.stringify(dog)} ${JSON.stringify(w0.s ? { phase: w0.s.phase } : w0)}`);
-    if (!dogOk) return simonFail('filet Simon fragile');
-  }
-  for (let r = 0; r < rounds; r++) {
-    let cp = await checkPlay(r, 1, `tour ${r + 1}`);
-    if (!cp.ok) { const tr = await D(p, () => (window.__simonTrace || []).slice(-25)); return simonFail(cp.why + ' trace=' + JSON.stringify(tr)); }
-    const len = SM.start + r;
-    // texte du CYD 2
-    const cyd = await D(p, () => (document.querySelector('#cyd2Big')?.textContent || '').trim());
-    const revR = runInfo.tier === 'difficile' && r === rounds - 1;   // v0.5.1 : dernier tour à l'envers en difficile
-    const cydWant = `TON TOUR`;
-    const tourWant = `TOUR ${r + 1}/${rounds}`;
-    if (!cyd.includes(cydWant) || !cyd.includes(tourWant)) return simonFail(`CYD 2 « ${cyd} » ≠ ${cydWant} / ${tourWant}`);
-    sx.timing.push(cp.s.rounds[r]);
-    if (r === 0) {
-      // Réécouter pendant la saisie : même série, sans pénalité
-      const e0 = await errorsNow(), plays0 = cp.s.plays;
-      await p.locator('#btnReplay').click({ force: true });
-      const cr = await checkPlay(0, plays0 + 1, 'Réécouter');
-      const e1 = await errorsNow();
-      sx.replay = cr.ok && e1 === e0;
-      rec(sx.replay, 3, 3, sx.replay ? `Réécouter : même série ${SM.seq.slice(0, len).map((k) => k + 1).join('-')}, sans pénalité` : `${cr.why} erreurs ${e0}→${e1}`);
-      extras.replay = { ok: sx.replay };
-      if (!sx.replay) return simonFail('Réécouter Simon');
-      cp = cr;
-      if (opts.hintSeq) {
-        const e2 = await errorsNow(), pl = cr.s.plays;
-        await p.tap('#btnHint');
-        const ch = await checkPlay(0, pl + 1, 'indice 1');
-        const hs = await snap(p);
-        sx.hint = ch.ok && hs.hint >= 1 && hs.errors === e2;
-        rec(sx.hint, 3, 3, sx.hint ? 'indice 1 : le tour se rejoue, sans pénalité' : `${ch.why} ${JSON.stringify(hs)}`);
-        extras.hintSeq = { ok: sx.hint };
-        if (!sx.hint) return simonFail('indice Simon');
-        cp = ch;
+  STEPRUN[2] = async () => {
+    if (!(await hud(2, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 2 trappe
+    // Journal rAF dans la page : on ne lit la 1re séquence qu'après l'assertion de voix,
+    // pour ne pas concurrencer les evaluate (sinon la 1re DEL peut être lue à 0).
+    {
+      // l'œil rouge (mensonge) fait grésiller les LED : on lit les barrettes hors mensonge (plusieurs essais)
+      let hv = [];
+      // v0.5.2 difficile : les barrettes s'éteignent 5 s après la consigne ; on les garde allumées le temps de la lecture
+      // (le noir et Réécouter −5 s sont vérifiés juste après)
+      if (runInfo.tier === 'difficile') { await p.waitForFunction(() => __entiteDebug.barsStarted(), null, { timeout: 30000 }).catch(() => {}); await D(p, () => __entiteDebug.ageBars(-600000)); }
+      for (let k = 0; k < 24; k++) {
+        await p.waitForFunction(() => performance.now() > (__entiteDebug.state.lieUntil || 0) + 150, null, { timeout: 8000 }).catch(() => {});
+        const snap = await D(p, () => { const g = __entiteDebug.state; const clean = performance.now() > (g.lieUntil || 0) + 150; const v = [...document.querySelectorAll('#jacks .stick')].flatMap((st) => { const L = [...st.querySelectorAll('i')]; return [L.slice(0, 4), L.slice(4)].map((h) => { const c = h.map((e) => (e.classList.contains('on') ? e.style.getPropertyValue('--c').trim() : '')); return c.every((x) => x && x === c[0]) ? c[0] : '?'; }); }); return { clean, v }; });
+        hv = snap.v;
+        if (snap.clean && !hv.includes('?')) break;
+        await p.waitForTimeout(250);
       }
-      if (opts.simonTimeout) {
-        // trop lent pour le 1er toucher : faux, −8 s, le tour se rejoue
-        const e3 = await errorsNow(), pl = cp.s.plays;
-        const wt = await waitSimon(p, (s) => s.timeouts >= 1, SM.first + 4000);
-        const ct = await checkPlay(0, pl + 1, 'après délai');
-        const e4 = await errorsNow();
-        sx.timeout = !!wt.s && !wt.timeout && ct.ok && e4 === e3 + 1;
-        rec(sx.timeout, 3, 3, sx.timeout ? `trop lent (${SM.first / 1000} s) : faux, le tour 1 se rejoue` : `délai Simon ${JSON.stringify({ wt, why: ct.why, e3, e4 })}`);
-        if (!sx.timeout) return simonFail('délai Simon');
-        cp = ct;
-      }
+      const want = await D(p, () => { const LEDc = { rouge: '#ff3b30', vert: '#36f08a', bleu: '#3d8bff' }; return __entiteDebug.run.bar.map((c) => LEDc[c]); });
+      const counts = Object.values(hv.reduce((m, c) => ((m[c] = (m[c] || 0) + 1), m), {})).sort((a, b) => b - a);
+      const ok = hv.length === 10 && hv.join() === want.join() && counts.length === 3 && new Set(counts).size === 3 && counts.join() === answers.counts.join();
+      rec(ok, 2, 2, ok ? `5 barrettes, 10 moitiés, comptes ${counts.join('/')}` : `barrettes étape 2 ${JSON.stringify({ hv, want, counts })}`);
+      if (!ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
     }
-    if (r === 1) {
-      // mauvaise prise : −8 s, on rejoue le tour (pas de retour à 2), puis toucher pendant la lecture = ignoré
-      const e0 = await errorsNow(), rem0 = await remainingNow(), pl = cp.s.plays;
-      await touchJack(p, (SM.seq[0] + 1) % 5);
-      await W(p, 80);
-      const st = await snap(p), si = await simonInfo(p), rem1 = await remainingNow();
-      const okW = st.step === 3 && st.errors === e0 + 1 && si.round === 1 && si.len === len && rem0 - rem1 >= SIMON.PENALTY_S - 0.5;
-      // pendant la relecture, toucher la bonne prise ne compte pas
-      const wp = await waitSimon(p, (s) => s.phase === 'play' && s.plays > pl, 6000);
-      const ig0 = wp.s?.ignored ?? 0;
-      if (wp.s) await touchJack(p, SM.seq[0]);
-      const si2 = await simonInfo(p);
-      const okI = !!wp.s && si2.ignored === ig0 + 1 && si2.input === 0 && (await errorsNow()) === e0 + 1;
-      const cw = await checkPlay(1, pl + 1, 'après erreur');
-      sx.wrong = okW && cw.ok; sx.ignored = okI;
-      if (!(okW && cw.ok)) cw.why = (cw.why || '') + ' trace=' + JSON.stringify(await D(p, () => (window.__simonTrace || []).slice(-30)).catch(() => null));
-      rec(okW && cw.ok, 3, 3, okW && cw.ok ? `mauvaise prise ${(SM.seq[0] + 1) % 5 + 1} : −${SIMON.PENALTY_S} s, le tour ${len} se rejoue` : `mauvaise prise ${JSON.stringify({ st, si, rem0, rem1, why: cw.why })}`);
-      rec(okI, 3, 3, okI ? 'toucher pendant la lecture : ignoré' : `toucher pendant la lecture compté ${JSON.stringify({ wp, si2 })}`);
-      extras.wrong.push({ step: 3, ok: okW && cw.ok && okI });
-      if (!(okW && cw.ok && okI)) return simonFail('erreur Simon');
-      cp = cw;
-    }
-    // reproduire la série : vraies touches (et un glisser au dernier tour, une partie sur trois)
-    const want = revR ? SM.seq.slice(0, len).reverse() : SM.seq.slice(0, len);
-    if (revR) {
-      const vr = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('simon_envers')));
-      rec(vr, 3, 3, vr ? `dernier tour à l’envers annoncé (simon_envers), réponse ${want.map((k) => k + 1).join('-')}` : 'simon_envers jamais dit');
-      if (!vr) return simonFail('envers non annoncé');
-      sx.reversed = true;
-    }
-    const tRight = await tNow();
-    const touchT = [];   // horodatage page de chaque toucher (diagnostic machine lente)
-    for (let i = 0; i < want.length; i++) {
-      touchT.push(Math.round(await tNow()));
-      if (r === rounds - 1 && i === 0 && opts.simonDrag) {
-        const d = await dragToJack(p, want[i]);
-        sx.drag = d.same;
-        if (!d.same) return simonFail(`glisser : la fiche n'est pas revenue ${JSON.stringify(d)}`);
-      } else await touchJack(p, want[i]);
-      if (i > 0 && want[i] === want[i - 1]) sx.repeat = true;
-      await W(p, 60);
-    }
-    if (r < rounds - 1) {
-      const nx = await waitSimon(p, (s) => s.round === r + 1, 6000);
-      if (!nx.s || nx.timeout) return simonFail(`tour ${r + 1} réussi mais pas de tour ${r + 2} ${JSON.stringify(nx)} touches=${JSON.stringify(touchT)} trace=${JSON.stringify(await D(p, () => (window.__simonTrace || []).slice(-12)))}`);
-      sx.rounds++;
-    } else {
-      sx.rounds++;
-      extras.simon = sx;
-      if (!(await expectAdvance(3, 4, `Simon ${rounds} tours (${SM.seq.map((k) => k + 1).join('-')})`, tRight))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    }
-  }
-  {
-    // durées : moyen constantes (36 / 200 ms), difficile ×0,88 par tour, planchers 20 / 120 ms
-    const tm = sx.timing.map((x) => `${x.step}/${x.gap}`);
-    const okT = sx.timing.every((x, i) => {
-      if (runInfo.tier === 'moyen') return x.step === SIMON.STEP_MS && x.gap === SIMON.GAP_MS;
-      const f = Math.pow(SIMON.SPEEDUP, i);
-      return x.step === Math.max(SIMON.STEP_MIN, Math.round(SIMON.STEP_MS * f)) && x.gap === Math.max(SIMON.GAP_MIN, Math.round(SIMON.GAP_MS * f)) && (i === 0 || x.step <= sx.timing[i - 1].step);
-    });
-    rec(okT, 3, 3, okT ? `durées K2000 par tour ${tm.join(' ')} ms${opts.realSimon ? ' (vitesse réelle)' : ''}${sx.repeat ? ', barrette répétée acceptée' : ''}${sx.drag ? ', glisser compté (fiche revenue)' : ''}` : `durées ${tm.join(' ')}`);
-    if (!okT) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  if (!(await hud(4, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  {
-    const vn = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('simon_notes')));
-    const rv = runInfo.tier !== 'difficile' || !!extras.simon?.reversed;
-    rec(vn && rv, 3, 4, vn && rv ? `Simon : « Écoute les notes » dit${runInfo.tier === 'difficile' ? ', dernier tour joué à l’envers' : ''}` : `Simon v0.5.1 ${JSON.stringify({ vn, rv })}`);
-    if (!(vn && rv)) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  // ---- 4 baie : v0.5.1 chaque barrette au-dessus d'une prise branchée a la couleur du câble (noir → violet)
-  {
-    await W(p, 200);
-    const st = await D(p, () => ({ cols: __entiteDebug.stickColors(), cables: __entiteDebug.state.cables.map((k) => ({ color: k.color, socket: k.socket })), SC: __entiteDebug.STICK_COLORS }));
-    const map = { noir: st.SC[0], bleu: st.SC[1], vert: st.SC[2], rouge: st.SC[3], jaune: st.SC[4] };
-    const okC = !!st.cols && [0, 1, 2, 3, 4].every((s) => { const c = st.cables.find((k) => k.socket === s); const x = st.cols[s]; return c ? (x && x.n === 8 && x.col === map[c.color]) : !x; });
-    rec(okC, 4, 4, okC ? `barrettes = couleur du câble branché (${st.cables.map((k) => k.color).join(',')})` : `barrettes câbles ${JSON.stringify(st)}`);
-    if (!okC) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    // fiche fautive (le leurre de l'Entité) : éclair rouge sur la barrette de la prise, une erreur, les câbles reviennent
-    const w = answers.decoys?.wire1 || await D(p, () => __entiteDebug.run.decoys.wire1);
-    const before = await D(p, () => __entiteDebug.state.cables.map((k) => k.socket)), e0 = await D(p, () => __entiteDebug.state.errors);
-    const already = before[w.cable] === w.socket;   // le câble y est déjà : toucher = débrancher, pas une faute
-    let fl = null, after = before;
-    if (!already) {
-      await p.tap(`#ports .port-btn[data-c="${w.cable}"]`); await W(p, 60);
-      await p.tap(`#jacks .jack[data-s="${w.socket}"] .plug`); await W(p, 30);
-      for (let k = 0; k < 24; k++) {   // les barrettes se redessinent ~12 fois/s : attendre l'éclair (≤ 600 ms)
-        fl = await D(p, (s) => ({ col: __entiteDebug.stickColors()?.[s], err: __entiteDebug.state.errors }), w.socket);
-        if (fl.col?.col === '#ff3b30') break;
-        await W(p, 25);
-      }
-      await W(p, 1200);
-      after = await D(p, () => __entiteDebug.state.cables.map((k) => k.socket));
-    }
-    const okF = already || (fl.col?.col === '#ff3b30' && fl.err === e0 + 1 && after.join() === before.join());
-    rec(okF, 4, 4, okF ? (already ? 'fiche fautive : leurre déjà en place, non testé' : `fiche fautive ${w.cable + 1}→prise ${w.socket + 1} : éclair rouge, −8 s, câbles remis`) : `fiche fautive ${JSON.stringify({ w, fl, e0, before, after })}`);
-    if (!okF) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  const t4 = await tNow();
-  await doPatch(p, answers.patch1);
-  if (!(await expectAdvance(4, 5, `patch ${JSON.stringify(answers.patch1)}`, t4))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 5 labyrinthe : n° + RÉÉCOUTER restent dans le coin, bouton utilisable
-  if (!(await hud(5, true))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  await p.waitForFunction(() => !document.querySelector('#btnReplay')?.disabled, null, { timeout: 8000 }).catch(() => {});
-  const nVoix5 = await D(p, () => (__entiteDebug.voiceLog || []).length);
-  await p.locator('#btnReplay').click({ force: true });
-  await p.waitForFunction((n) => (__entiteDebug.voiceLog || []).slice(n).some((v) => (v.ids || []).some((id) => /verrou|clue_|obj_/.test(id))), nVoix5, { timeout: 8000 }).catch(() => {});
-  const mazeReplay5 = await D(p, (n) => {
-    const log = (__entiteDebug.voiceLog || []).slice(n);
-    return log.some((v) => (v.ids || []).some((id) => /verrou|clue_|obj_/.test(id)));
-  }, nVoix5);
-  rec(!!mazeReplay5, 5, 5, mazeReplay5 ? 'Réécouter pendant le labyrinthe' : `Réécouter labyrinthe muet  log=${JSON.stringify(await D(p, (n) => (__entiteDebug.voiceLog || []).slice(n).map((v) => v.ids), nVoix5))}`);
-  if (!mazeReplay5) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(5, true))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  {
-    // v0.5.3 : difficile = un mur apparaît et un autre disparaît 8 s après la consigne (résoluble de toute case) ; moyen = labyrinthe fixe
-    const w0 = await D(p, () => JSON.stringify(__entiteDebug.run.maze1.walls));
-    if (runInfo.tier === 'difficile') {
-      await p.waitForFunction(() => __entiteDebug.swapDone(), null, { timeout: 120000 }).catch(() => {});
-      const r = await D(p, () => {
-        const m = __entiteDebug.run.maze1, D4 = { up: [0, -1, 1], right: [1, 0, 2], down: [0, 1, 4], left: [-1, 0, 8] }, seen = new Set(['0,4']), q = [[0, 4]];
-        while (q.length) { const c = q.shift(); for (const [dx, dy, b] of Object.values(D4)) { const x = c[0] + dx, y = c[1] + dy; if (x < 0 || y < 0 || x > 4 || y > 4 || (m.walls[c[1]][c[0]] & b) || seen.has(x + ',' + y)) continue; seen.add(x + ',' + y); q.push([x, y]); } }
-        return { done: __entiteDebug.swapDone(), walls: JSON.stringify(m.walls), reach: seen.size, glitch: __entiteDebug.state.glitchUntil > 0, step: __entiteDebug.state.step };
-      });
-      const a = JSON.parse(w0), b2 = JSON.parse(r.walls); let diff = 0, openA = 0, openB = 0;
-      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { for (let v = a[y][x] ^ b2[y][x]; v; v &= v - 1) diff++; for (const bit of [2, 4]) { if (!(a[y][x] & bit)) openA++; if (!(b2[y][x] & bit)) openB++; } }
-      const okM = r.done && r.step === 5 && r.glitch && diff === 4 && openA === openB && r.reach === 25;
-      rec(okM, 5, 5, okM ? 'difficile : un mur apparaît, un autre disparaît (glitch), 25 cases encore reliées' : `mur mobile ${JSON.stringify({ r, diff, openA, openB })}`);
-      if (!okM) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    } else {
-      const r = await D(p, () => ({ swap: __entiteDebug.run.swap5, done: __entiteDebug.swapDone(), walls: JSON.stringify(__entiteDebug.run.maze1.walls) }));
-      const okM = !r.swap && !r.done && r.walls === w0;
-      rec(okM, 5, 5, okM ? 'moyen : labyrinthe fixe, aucun mur ne bouge' : `moyen mur mobile ${JSON.stringify(r)}`);
-      if (!okM) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    }
-  }
-  const t5 = await tNow();
-  if (!(await doMaze(p))) { await fail(5, 6, 'labyrinthe bloqué'); await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await expectAdvance(5, 6, 'labyrinthe', t5))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(6, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 6 code 1
-  const w6 = await wrongThenRight(p, answers.code1, 6);
-  extras.wrong.push({ step: 6, ...w6 });
-  rec(w6.ok, 6, 6, w6.ok ? `faux ${w6.bad}, clavier bloqué 3 s (BLOQUÉ, touches ignorées, voix), puis bon ${w6.want}` : w6.why);
-  if (!w6.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  const t6 = w6.tRight ?? await tNow();
-  if (!(await expectAdvance(6, 7, `code ${answers.code1}`, t6))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(7, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 7 clés (v0.5.2 « deux clés, deux mains ») : clé I derrière la trappe A, clé II derrière la B, debout à gauche
-  {
-    const bail = async (ok, msg, okMsg) => { rec(ok, 7, 7, ok ? okMsg : msg); return ok; };
-    const geo = await D(p, () => [0, 1].map((k) => { const b = document.querySelector(`.cle-chant[data-k="${k}"]`); if (!b) return null; const t = b.closest('.trap'), r = b.querySelector('.cle-fente').getBoundingClientRect(), R = t.getBoundingClientRect(), B = b.getBoundingClientRect();
-      return { trap: +t.dataset.i, aria: b.getAttribute('aria-label'), left: r.left + r.width / 2 < R.left + R.width / 3, tall: r.height > r.width * 2, w: Math.round(B.width), h: Math.round(B.height) }; }));
-    const okG = geo.every((x, k) => x && x.trap === k && x.aria === `Prendre la clé ${['I', 'II'][k]}` && x.left && x.tall && x.w >= 44 && x.h >= 40);
-    if (!(await bail(okG, `clés dans les trappes ${JSON.stringify(geo)}`, 'clé I dans A, clé II dans B, debout sur la tranche à gauche'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    // serrure sans clé : rien (pas d'erreur), le bandeau dit où est la clé
-    const e0 = await D(p, () => __entiteDebug.state.errors);
-    await p.tap('.lock.key[data-key="0"] .lock-btn'); await W(p, 120);
-    const nk = { e: await D(p, () => __entiteDebug.state.errors), ob: await D(p, () => document.querySelector('#objText')?.textContent || '') };
-    if (!(await bail(nk.e === e0 && /trappe A/.test(nk.ob), `serrure sans clé ${JSON.stringify(nk)}`, 'serrure sans clé : « Prends la clé I dans la trappe A », sans erreur'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    for (const k of [0, 1]) { await p.tap(`.cle-chant[data-k="${k}"]`); await W(p, 80); }
-    const ins = await D(p, () => ({ keyIn: __entiteDebug.keyIn(), ins: [...document.querySelectorAll('.lock.key')].map((l) => l.classList.contains('inserted')), left: document.querySelectorAll('.cle-chant').length }));
-    if (!(await bail(ins.keyIn.join() === 'true,true' && ins.ins.join() === 'true,true' && ins.left === 0, `clés prises ${JSON.stringify(ins)}`, 'clés prises, dans les serrures I et II'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    // trop tôt : tourner avant le vert = −5 s, les clés reviennent
-    // v0.5.3 (graine 24, essai 2) : lire la phase et tourner la clé en UN seul aller-retour navigateur (le signal vert peut tomber entre une
-    // lecture de phase et un tap Playwright : un tour 18 ms après le vert est un bon tour, pas un « trop tôt »). Le clic passe par le vrai gestionnaire.
-    const early = await D(p, (key) => { const K = __entiteDebug.k7(); if (K?.phase !== 'wait') return { phase: K?.phase, e1: 0 }; const e1 = __entiteDebug.state.errors; document.querySelector(`.lock.key[data-key="${key}"] .lock-btn`).click(); return { phase: 'wait', e1 }; }, answers.keyOrder[0]);
-    const k0 = { phase: early.phase };
-    if (k0.phase === 'wait') {
-      const e1 = early.e1; await W(p, 400);
-      const tt = { k: await D(p, () => __entiteDebug.k7()), e: await D(p, () => __entiteDebug.state.errors), on: await D(p, () => document.querySelectorAll('.lock.key.on').length), ob: await D(p, () => document.querySelector('#objText')?.textContent || '') };
-      if (!(await bail(tt.e === e1 + 1 && tt.k.fails.join() === 'tot' && tt.on === 0 && /Trop tôt|−5 s/.test(tt.ob), `trop tôt ${JSON.stringify(tt)}`, 'tourner avant le vert : « Trop tôt », −5 s, clés revenues'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    } else rec(true, 7, 7, `trop tôt non testé (signal déjà donné : ${k0?.phase})`);
-    const waitGo = () => p.waitForFunction(() => __entiteDebug.k7()?.phase === 'go', null, { timeout: 40000 }).catch(() => {});
-    await waitGo();
-    await p.waitForFunction(() => (__entiteDebug.stickColors() || []).every((c) => c && c.col === '#36f08a'), null, { timeout: 1500 }).catch(() => {});   // barrettes redessinées ~ toutes les 80 ms
-    const g1 = await D(p, () => ({ k: __entiteDebug.k7(), cols: __entiteDebug.stickColors(), maint: __entiteDebug.voiceLog.filter((v) => v.ids?.[0] === 'cles_maintenant').map((v) => !!v.lie) }));
-    const allGreen = (g1.cols || []).length === 5 && g1.cols.every((c) => c && c.col === '#36f08a' && c.n === 8);
-    const wantAlerts = runInfo.tier === 'difficile' ? 2 : 0;
-    const okGo = g1.k?.phase === 'go' && allGreen && g1.k.alerts === wantAlerts && g1.maint.length === wantAlerts && g1.maint.every(Boolean);
-    if (!(await bail(okGo, `signal vert ${JSON.stringify(g1)}`, `signal : 5 barrettes vertes + bip${wantAlerts ? ', après 2 faux « Maintenant ! » (œil rouge)' : ''}`))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    if (runInfo.tier === 'moyen') {
-      // une seule clé, puis plus d'1 s : « Pas ensemble », −5 s, on attend un nouveau vert
-      const e2 = await D(p, () => __entiteDebug.state.errors);
-      await p.tap('.lock.key[data-key="1"] .lock-btn'); await W(p, 1500);
-      const pe = { k: await D(p, () => __entiteDebug.k7()), e: await D(p, () => __entiteDebug.state.errors) };
-      if (!(await bail(pe.e === e2 + 1 && pe.k.fails.at(-1) === 'ensemble' && pe.k.phase !== 'go', `pas ensemble ${JSON.stringify(pe)}`, 'une clé seule plus d’1 s : « Pas ensemble », −5 s'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-      await W(p, 300); await waitGo();
-    }
-  }
-  const t7 = await tNow();
-  for (const k of answers.keyOrder) {
-    await p.tap(`.lock.key[data-key="${k}"] .lock-btn`);
-    await W(p, 70);
-  }
-  if (!(await expectAdvance(7, 8, `${runInfo.tier === 'moyen' ? 'ensemble' : 'ordre'} ${answers.keyOrder.join(',')} (écart ${await D(p, () => __entiteDebug.k7()?.dt)} ms)`, t7))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(8, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 8 encodeurs (mot)
-  if (!(await cydLetters(8))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  {
-    // v0.5.1 : moyen = la barrette n s'allume à chaque lettre épelée (à l'envers : 5→1) ; difficile = rien, et Réécouter −5 s
-    await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))), null, { timeout: 30000 }).catch(() => {});
-    const expAcc = runInfo.tier === 'moyen' ? (runInfo.v.word === 'envers' ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4]) : [];
-    // attente par événement (QA v0.5.1, vraie voix : 1re lettre à 12,3 s) : toutes les lettres comptées et la voix finie
-    await W(p, 300);
-    await p.waitForFunction((n) => __entiteDebug.accLog().length >= n && !__entiteDebug.audio().speaking, expAcc.length, { timeout: 60000 }).catch(() => {});
-    const a0 = await D(p, () => __entiteDebug.accLog());
-    const okA = a0.join() === expAcc.join();
-    rec(okA, 8, 8, okA ? (expAcc.length ? `barrettes du cryptex ${expAcc.map((k) => k + 1).join('-')} (${runInfo.v.word})` : 'difficile : pas de barrettes au cryptex') : `barrettes cryptex ${JSON.stringify({ a0, expAcc })}`);
-    if (!okA) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-    await p.waitForFunction(() => !document.querySelector('#btnReplay')?.disabled, null, { timeout: 8000 }).catch(() => {});
-    // v0.6.0 : r0/e0 juste avant le clic (sinon l'attente du bouton compte dans le coût, flake ~11 s en difficile)
-    const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
-    const nClue = await D(p, () => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length);
-    await p.locator('#btnReplay').click({ force: true });
-    await W(p, 900);
-    const e1 = await D(p, () => __entiteDebug.state.errors), r1 = await D(p, () => __entiteDebug.state.remaining);
-    // QA v0.5.2 : on attend la consigne rejouée (voiceLog), puis ses 5 lettres comptées et la voix finie
-    await p.waitForFunction((n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length > n, nClue, { timeout: 30000 }).catch(() => {});
-    await W(p, 300);
-    await p.waitForFunction((n) => __entiteDebug.accLog().length >= n && !__entiteDebug.audio().speaking, a0.length + expAcc.length, { timeout: 60000 }).catch(() => {});
-    const a1 = await D(p, () => __entiteDebug.accLog());
-    const replayed = await D(p, (n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length > n, nClue);
-    const cost = r0 - r1;
-    const okR = replayed && e1 === e0 && (runInfo.tier === 'difficile' ? cost >= 4.9 && cost < 7 : cost < 2) && (runInfo.tier === 'moyen' ? a1.length === a0.length + 5 && a1.slice(-5).join() === expAcc.join() : a1.length === 0);
-    rec(okR, 8, 8, okR ? `Réécouter cryptex : ${runInfo.tier === 'difficile' ? '−5 s' : 'gratuit, barrettes rejouées'}` : `Réécouter cryptex ${JSON.stringify({ replayed, e0, e1, cost, a0, a1 })}`);
-    if (!okR) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  const t8 = await tNow();
-  await rotateTo(p, answers.enc2);
-  if (!(await expectAdvance(8, 9, `lettres ${answers.enc2.join('')}`, t8))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 9 labyrinthe (éventuellement attendre le sabotage)
-  if (!(await hud(9, true))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  const t9 = await tNow();
-  {
-    // v0.5.3 : dans le noir. « Je coupe la lumière. » après la consigne ; seules les cases autour du point se voient ; appui = éclair (−5 s)
-    await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_coupe')), null, { timeout: 120000 }).catch(() => {});
-    await W(p, 400);
-    const hard9 = runInfo.tier === 'difficile', nFl = hard9 ? 1 : 2;
-    const pr0 = await darkProbe(p);
-    const okD0 = pr0.hiddenN >= 3 && pr0.hiddenInk === 0 && pr0.visInk === pr0.visN;
-    const zp = await joyZones(p);
-    await p.setViewportSize({ width: 915, height: 412 }); await W(p, 400);
-    const zl = await joyZones(p);
-    await p.setViewportSize(VIEW); await W(p, 400);
-    const zok = (z) => ['press', 'up', 'down', 'left', 'right'].every((k) => z[k].ok === z[k].n && z[k].w >= 44 && z[k].h >= 44);
-    const okZ = zok(zp) && zok(zl);
-    const r0 = await D(p, () => __entiteDebug.state.remaining);
-    await p.tap('#joy .joy-press');
-    await W(p, 200);
-    const pr1 = await darkProbe(p), r1 = await D(p, () => __entiteDebug.state.remaining), di1 = await D(p, () => __entiteDebug.darkInfo());
-    const okF1 = pr1.hiddenInk === pr1.hiddenN && r0 - r1 >= 4.8 && r0 - r1 < 7 && di1.flashLog.length === 1 && di1.flashes === nFl - 1;
-    await W(p, 1000);
-    const pr2 = await darkProbe(p);
-    const okD2 = pr2.hiddenInk === 0;
-    if (!hard9) { await p.tap('#joy .joy-press'); await W(p, 150); }
-    await W(p, 1100);
-    const r2 = await D(p, () => __entiteDebug.state.remaining);
-    await p.tap('#joy .joy-press'); await W(p, 200);   // plus d'éclair : aucun coût, rien ne s'allume
-    const pr3 = await darkProbe(p), r3 = await D(p, () => __entiteDebug.state.remaining), di3 = await D(p, () => __entiteDebug.darkInfo());
-    if (hard9) await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_eclair')), null, { timeout: 20000 }).catch(() => {});
-    const eclairVoix = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_eclair')));
-    const okF3 = r2 - r3 < 1.5 && pr3.hiddenInk === 0 && di3.flashes === 0 && di3.flashLog.length === nFl && (!hard9 || eclairVoix);
-    const okS = di3.sabMs === (hard9 ? 8000 : 5500);
-    const okN = okD0 && okZ && okF1 && okD2 && okF3 && okS;
-    rec(okN, 9, 9, okN ? `dans le noir (${hard9 ? 'croix de 4 voisines, 1 éclair' : 'carré 3×3, 2 éclairs'}) : murs cachés, éclair −5 s, plus d'éclair ensuite, sabotage ${hard9 ? '8' : '5,5'} s ; joystick appui + 4 flèches 44×44 (portrait et paysage)` : `noir ${JSON.stringify({ pr0, zp, zl, pr1, r0, r1, di1, pr2, r2, r3, pr3, di3, eclairVoix })}`);
-    if (!okN) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  if (!(await doMaze(p, { waitSab: opts.waitSab }))) { await fail(9, 10, 'labyrinthe 2 bloqué'); await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await expectAdvance(9, 10, 'labyrinthe 2', t9))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(10, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-
-  // ---- 10 baie 2 : v0.5.1 la barrette 1 est un chrono (moyen 30 s, difficile 20 s) ; vide → −8 s, une erreur, recharge
-  {
-    // v0.6.0 : plus de straightCables automatique — si les câbles ne sont pas au repos, la consigne et le chrono attendent
-    const rest = await D(p, () => ({ home: __entiteDebug.cablesHome(), ready: __entiteDebug.patchReady, ob: document.querySelector('#objText')?.textContent || '' }));
-    if (!rest.ready) {
-      const need = !rest.home;
-      rec(true, 10, 10, need ? 'câbles pas au repos : consigne patch_repos, chrono en attente' : 'câbles déjà au repos, consigne baie 2');
-      await D(p, () => { if (!__entiteDebug.patchReady) __entiteDebug.straightCables(); });
+    {
+      // v0.5.2 : difficile = noir après 5 s, Réécouter rallume (−5 s) ; moyen = toujours allumées
+      await D(p, () => __entiteDebug.ageBars(600000 + 6000));
       await W(p, 200);
+      const lit = () => D(p, () => (__entiteDebug.stickColors() || []).filter(Boolean).length);
+      const n0 = await lit();
+      let okB = runInfo.tier === 'difficile' ? n0 === 0 : n0 === 5, why = { n0 };
+      if (okB && runInfo.tier === 'difficile') {
+        const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
+        await p.locator('#btnReplay').click({ force: true });
+        await W(p, 250);
+        const n1 = await lit(), e1 = await D(p, () => __entiteDebug.state.errors), r1 = await D(p, () => __entiteDebug.state.remaining);
+        const ob = await D(p, () => document.querySelector('#objText')?.textContent || '');
+        Object.assign(why, { n1, e0, e1, cost: r0 - r1, ob });
+        okB = n1 === 5 && e1 === e0 && r0 - r1 >= 4.9 && r0 - r1 < 7 && /−5 s/.test(ob);
+      }
+      rec(okB, 2, 2, okB ? (runInfo.tier === 'difficile' ? 'barrettes noires après 5 s, Réécouter les rallume (−5 s, sans erreur)' : 'moyen : barrettes allumées en continu') : `barrettes trappe noir/Réécouter ${JSON.stringify(why)}`);
+      if (!okB) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      // mauvaise trappe au joystick : SG90 secoue la porte dans les limites d'Électronique, puis l'erreur
+      const wrong = 1 - answers.trap;
+      await p.tap(`#joy .joy-dir.${wrong === 0 ? 'left' : 'right'}`);
+      await W(p, 120);
+      const sel = await D(p, () => [...document.querySelectorAll('#traps .trap')].map((t) => t.classList.contains('sel')));
+      // v0.5.2.1 (QA) : zone d'appui ≥ 44×44 (carré central entièrement touchable), flèches gauche/droite ≥ 44×44 aussi
+      const hit = await D(p, () => {
+        const grid = (cx, cy, test) => { let ok = 0, n = 0; for (let x = -21; x <= 21; x += 3) for (let y = -21; y <= 21; y += 3) { n++; if (test(document.elementFromPoint(cx + x, cy + y))) ok++; } return { ok, n }; };
+        const ctr = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+        const press = document.querySelector('#joy .joy-press');
+        return { press: grid(...ctr(document.querySelector('#joy')), (e) => e === press),   // centre du joystick (le chapeau peut être encore décalé par la flèche)
+          left: grid(...ctr(document.querySelector('#joy .joy-dir.left')), (e) => !!e?.classList?.contains('left')),
+          right: grid(...ctr(document.querySelector('#joy .joy-dir.right')), (e) => !!e?.classList?.contains('right')) };
+      });
+      const okH = hit.press.ok === hit.press.n && hit.left.ok === hit.left.n && hit.right.ok === hit.right.n;
+      rec(okH, 2, 2, okH ? `appui joystick : carré 44×44 autour du chapeau entièrement actif ; flèches ◀ ▶ 44×44 (${VIEW.width}×${VIEW.height})` : `zones joystick ${JSON.stringify(hit)}`);
+      if (!okH) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      const e0 = await D(p, () => __entiteDebug.state.errors);
+      // angle réel de la porte pendant le tremblement (transform calculé, pas seulement shakeLog)
+      await D(p, (i) => { const d = document.querySelector(`.trap[data-i="${i}"] .trap-door`); window.__doorAng = []; const t0 = performance.now();
+        const f = () => { const m = getComputedStyle(d).transform; let a = 0; if (m && m.startsWith('matrix3d(')) { const v = m.slice(9, -1).split(',').map(Number); a = Math.round(Math.asin(Math.max(-1, Math.min(1, v[6]))) * 1800 / Math.PI) / 10; } window.__doorAng.push(a); if (performance.now() - t0 < 1400) requestAnimationFrame(f); };
+        requestAnimationFrame(f); }, wrong);
+      await p.tap('#joy .joy-press');
+      await W(p, 60);
+      const mid = await D(p, () => ({ shaking: __entiteDebug.shaking, e: __entiteDebug.state.errors }));
+      await p.waitForFunction(() => __entiteDebug.shakeLog().length >= 1, null, { timeout: 5000 }).catch(() => {});
+      await W(p, 150);
+      const sh = await D(p, () => __entiteDebug.shakeLog()), e1 = await D(p, () => __entiteDebug.state.errors);
+      const open = await D(p, () => [...document.querySelectorAll('#traps .trap')].map((t) => t.classList.contains('open')));
+      await W(p, 500);
+      const ang = await D(p, () => window.__doorAng.slice());
+      const aMax = Math.max(...ang), aMin = Math.min(...ang);
+      const S = sh[0] || {};
+      const okS = sel[wrong] && !sel[1 - wrong] && mid.shaking && mid.e === e0 && sh.length === 1 && S.i === wrong && S.deg >= 5 && S.deg <= 8 && S.cycles <= 3 && S.stepMs >= 80 && S.stepMs <= 120
+        && S.ledMax <= 0.3 && !S.speaking && !S.open && S.ms >= 650 && e1 === e0 + 1 && !open[0] && !open[1]
+        && Math.abs(aMax) >= 5 && Math.abs(aMax) <= 8 && Math.abs(aMin) >= 5 && Math.abs(aMin) <= 8 && Math.sign(aMax) !== Math.sign(aMin) && ang.at(-1) === 0;
+      rec(okS, 2, 2, okS ? `joystick ${'AB'[wrong]} + appui : mauvaise trappe tremble (±${S.deg}°, ${S.cycles} cycles, ${S.stepMs} ms, DEL ≤ ${S.ledMax}, sans voix), porte vue de ${aMin}° à ${aMax}°), puis −5 s` : `tremblement trappe ${JSON.stringify({ sel, mid, sh, e0, e1, open, aMin, aMax, ang: ang.filter((a, k) => k % 3 === 0) })}`);
+      if (!okS) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      await W(p, 700);
+      await p.tap(`#joy .joy-dir.${answers.trap === 0 ? 'left' : 'right'}`);
+      await W(p, 80);
     }
-    // départ à la fin de l'indice (vraie voix seed 3 : 16,8 s) ; QA v0.5.2 : options en 3e argument, .catch hors commentaire
-    await p.waitForFunction(() => __entiteDebug.patchClock()?.started, null, { timeout: 90000 }).catch(() => {});
-    const c0 = await D(p, () => __entiteDebug.patchClock());
-    const tot = runInfo.tier === 'moyen' ? 30000 : 20000;
-    const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
-    await D(p, () => { const c = __entiteDebug.patchClock(); __entiteDebug.agePatchClock(c.left - 450); });   // il reste 0,45 s
-    await W(p, 120);
-    const mid = await D(p, () => ({ c: __entiteDebug.patchClock(), cols: __entiteDebug.stickColors() }));
-    await W(p, 700);
-    const c1 = await D(p, () => __entiteDebug.patchClock()), e1 = await D(p, () => __entiteDebug.state.errors), r1 = await D(p, () => __entiteDebug.state.remaining);
-    const ob = await D(p, () => document.querySelector('#objText')?.textContent || '');
-    const okK = !!c0 && c0.started && c0.total === tot && mid.cols?.[0]?.n === 1 && c1.expired === 1 && e1 === e0 + 1 && r0 - r1 >= 7.5 && c1.left > tot - 3000 && /−8 s/.test(ob);
-    rec(okK, 10, 10, okK ? `chrono barrette 1 : ${tot / 1000} s, vide → −8 s, recharge (${Math.round(c1.left / 1000)} s)` : `chrono ét. 10 ${JSON.stringify({ c0, mid, c1, e0, e1, r0, r1, ob })}`);
-    if (!okK) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  }
-  const t10 = await tNow();
-  await doPatch(p, answers.patch2);
-  if (!(await expectAdvance(10, 11, `patch ${JSON.stringify(answers.patch2)}`, t10))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  if (!(await hud(11, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    const t2 = await tNow();
+    await p.tap('#joy .joy-press');   // v0.5.2 : bonne trappe choisie au joystick (gauche = A, droite = B), appui = ouvrir
+    if (!(await expectAdvance(2, NX(2), `trappe ${"AB"[answers.trap]} au joystick`, t2))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  };
+  STEPRUN[3] = async () => {
+    if (!(await hud(3, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
 
-  // ---- 11 code 2
-  const w11 = await wrongThenRight(p, answers.code2, 11);
-  extras.wrong.push({ step: 11, ...w11 });
-  rec(w11.ok, 11, 11, w11.ok ? `faux ${w11.bad}, clavier bloqué 3 s, puis bon ${w11.want}` : w11.why);
-  if (!w11.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
-  const t11 = w11.tRight ?? await tNow();
-  if (!(await expectAdvance(11, 12, `code ${answers.code2}`, t11))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    // ---- 3 Simon : chaque tour, vérifier la série jouée (K2000), puis la reproduire aux prises
+    const SM = answers.simon, rounds = SM.target - SM.start + 1;
+    const sOk = SM.start === (runInfo.tier === 'moyen' ? 2 : 3) && SM.target === (runInfo.tier === 'moyen' ? 5 : 6) && SM.seq.length === SM.target && SM.seq.every((k) => k >= 0 && k < 5);
+    rec(sOk, 3, 3, sOk ? `Simon ${runInfo.tier} : tours ${SM.start}→${SM.target}, série ${SM.seq.map((k) => k + 1).join('-')}` : `Simon mal tiré ${JSON.stringify(SM)}`);
+    if (!sOk) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    const kbd = await D(p, () => { const before = __entiteDebug.state.errors; return { before }; });
+    const simonFail = async (why) => { const lg = await D(p, () => window.__timerLag).catch(() => null); await fail(3, 3, `${why}  minuteries=${JSON.stringify(lg)}`); await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; };
+    const sx = { rounds: 0, replay: false, hint: false, wrong: false, ignored: false, timeout: false, drag: false, repeat: false, timing: [] };
+    // attendre une lecture complète du tour r (n-ième lecture) et vérifier les impulsions
+    const checkPlay = async (r, minPlays, label) => {
+      const w = await waitSimon(p, (s) => s.round === r && s.phase === 'input' && s.plays >= minPlays, 40000);
+      if (w.s && w.s.wd) return { ok: false, why: `${label} : filet de lecture déclenché (${w.s.wd}×) trace=` + JSON.stringify(await D(p, () => (window.__simonTrace || []).slice(-30))) };
+      if (!w.s || w.timeout || w.gone) return { ok: false, why: `${label} : pas de saisie au tour ${r + 1} ${JSON.stringify(w)}` };
+      const want = SM.seq.slice(0, SM.start + r);
+      const pulses = await pulsesSince(p, w.s.t0);
+      const got = pulses.map((e) => e.s);
+      const k2000 = pulses.every((e) => e.s >= 0 && e.maxOn >= 1 && e.maxOn <= SIMON.TAIL + 1);
+      // série jouée par l'app (journal des temps) = exacte ; ce qu'on voit sur les barrettes (journal rAF) = la même série,
+      // une impulsion peut manquer si le navigateur saute des images (machine chargée), jamais une barrette en trop
+      const played = w.s.played || [];
+      const subseq = got.length > 0 && (() => { let q = 0; for (const k of got) { while (q < want.length && want[q] !== k) q++; if (q === want.length) return false; q++; } return true; })();
+      const seen = got.length >= Math.max(1, want.length - 1);
+      if (got.join() !== want.join()) sx.missedPulses = (sx.missedPulses || 0) + (want.length - got.length);
+      const ok = played.join() === want.join() && subseq && seen && k2000;
+      return { ok, s: w.s, why: ok ? '' : `${label} : app ${played.map((k) => k + 1).join('-') || '∅'}, vu ${got.map((k) => k + 1).join('-') || '∅'} ≠ ${want.map((k) => k + 1).join('-')}  ${JSON.stringify(pulses)}` };
+    };
+    const errorsNow = () => D(p, () => __entiteDebug.state.errors);
+    const remainingNow = () => D(p, () => __entiteDebug.state.remaining);
+    // v0.5.3 (seed 18, run 053) : le filet de lecture ne doit JAMAIS se déclencher sur un à-coup normal (150–300 ms), seulement sur un minuteur perdu ;
+    // et la fin de lecture est idempotente (une 2e fin ne rouvre rien, la moquerie n'est programmée qu'une fois)
+    {
+      const w0 = await waitSimon(p, (s) => s.phase === 'input', 40000);
+      const dog = await D(p, () => __entiteDebug.simonDog());
+      const dogOk = !!dog && dog.margin >= 400 && !dog.at150 && !dog.at300 && dog.atMargin && dog.endAgain === false && dog.taunted === true && dog.phase === 'input';
+      rec(dogOk, 3, 3, dogOk ? `filet Simon : marge ${dog.margin} ms, muet à +150/+300 ms de retard, fin de lecture idempotente` : `filet Simon fragile ${JSON.stringify(dog)} ${JSON.stringify(w0.s ? { phase: w0.s.phase } : w0)}`);
+      if (!dogOk) return simonFail('filet Simon fragile');
+    }
+    for (let r = 0; r < rounds; r++) {
+      let cp = await checkPlay(r, 1, `tour ${r + 1}`);
+      if (!cp.ok) { const tr = await D(p, () => (window.__simonTrace || []).slice(-25)); return simonFail(cp.why + ' trace=' + JSON.stringify(tr)); }
+      const len = SM.start + r;
+      // texte du CYD 2
+      const cyd = await D(p, () => (document.querySelector('#cyd2Big')?.textContent || '').trim());
+      const revR = !!runInfo.simon.reversedLen && len === runInfo.simon.reversedLen;   // v0.7 Simon piège : le tour de longueur reversedLen se joue à l'envers
+      const cydWant = `TON TOUR`;
+      const tourWant = `TOUR ${r + 1}/${rounds}`;
+      if (!cyd.includes(cydWant) || !cyd.includes(tourWant)) return simonFail(`CYD 2 « ${cyd} » ≠ ${cydWant} / ${tourWant}`);
+      sx.timing.push(cp.s.rounds[r]);
+      if (r === 0) {
+        // Réécouter pendant la saisie : même série, sans pénalité
+        const e0 = await errorsNow(), plays0 = cp.s.plays;
+        await p.locator('#btnReplay').click({ force: true });
+        const cr = await checkPlay(0, plays0 + 1, 'Réécouter');
+        const e1 = await errorsNow();
+        sx.replay = cr.ok && e1 === e0;
+        rec(sx.replay, 3, 3, sx.replay ? `Réécouter : même série ${SM.seq.slice(0, len).map((k) => k + 1).join('-')}, sans pénalité` : `${cr.why} erreurs ${e0}→${e1}`);
+        extras.replay = { ok: sx.replay };
+        if (!sx.replay) return simonFail('Réécouter Simon');
+        cp = cr;
+        if (opts.hintSeq) {
+          const e2 = await errorsNow(), pl = cr.s.plays;
+          await p.tap('#btnHint');
+          const ch = await checkPlay(0, pl + 1, 'indice 1');
+          const hs = await snap(p);
+          sx.hint = ch.ok && hs.hint >= 1 && hs.errors === e2;
+          rec(sx.hint, 3, 3, sx.hint ? 'indice 1 : le tour se rejoue, sans pénalité' : `${ch.why} ${JSON.stringify(hs)}`);
+          extras.hintSeq = { ok: sx.hint };
+          if (!sx.hint) return simonFail('indice Simon');
+          cp = ch;
+        }
+        if (opts.simonTimeout) {
+          // trop lent pour le 1er toucher : faux, −8 s, le tour se rejoue
+          const e3 = await errorsNow(), pl = cp.s.plays;
+          const wt = await waitSimon(p, (s) => s.timeouts >= 1, SM.first + 4000);
+          const ct = await checkPlay(0, pl + 1, 'après délai');
+          const e4 = await errorsNow();
+          sx.timeout = !!wt.s && !wt.timeout && ct.ok && e4 === e3 + 1;
+          rec(sx.timeout, 3, 3, sx.timeout ? `trop lent (${SM.first / 1000} s) : faux, le tour 1 se rejoue` : `délai Simon ${JSON.stringify({ wt, why: ct.why, e3, e4 })}`);
+          if (!sx.timeout) return simonFail('délai Simon');
+          cp = ct;
+        }
+      }
+      if (r === 1) {
+        // mauvaise prise : −8 s, on rejoue le tour (pas de retour à 2), puis toucher pendant la lecture = ignoré
+        const e0 = await errorsNow(), rem0 = await remainingNow(), pl = cp.s.plays;
+        await touchJack(p, (SM.seq[0] + 1) % 5);
+        await W(p, 80);
+        const st = await snap(p), si = await simonInfo(p), rem1 = await remainingNow();
+        const okW = st.step === 3 && st.errors === e0 + 1 && si.round === 1 && si.len === len && rem0 - rem1 >= SIMON.PENALTY_S - 0.5;
+        // pendant la relecture, toucher la bonne prise ne compte pas
+        const wp = await waitSimon(p, (s) => s.phase === 'play' && s.plays > pl, 6000);
+        const ig0 = wp.s?.ignored ?? 0;
+        if (wp.s) await touchJack(p, SM.seq[0]);
+        const si2 = await simonInfo(p);
+        const okI = !!wp.s && si2.ignored === ig0 + 1 && si2.input === 0 && (await errorsNow()) === e0 + 1;
+        const cw = await checkPlay(1, pl + 1, 'après erreur');
+        sx.wrong = okW && cw.ok; sx.ignored = okI;
+        if (!(okW && cw.ok)) cw.why = (cw.why || '') + ' trace=' + JSON.stringify(await D(p, () => (window.__simonTrace || []).slice(-30)).catch(() => null));
+        rec(okW && cw.ok, 3, 3, okW && cw.ok ? `mauvaise prise ${(SM.seq[0] + 1) % 5 + 1} : −${SIMON.PENALTY_S} s, le tour ${len} se rejoue` : `mauvaise prise ${JSON.stringify({ st, si, rem0, rem1, why: cw.why })}`);
+        rec(okI, 3, 3, okI ? 'toucher pendant la lecture : ignoré' : `toucher pendant la lecture compté ${JSON.stringify({ wp, si2 })}`);
+        extras.wrong.push({ step: 3, ok: okW && cw.ok && okI });
+        if (!(okW && cw.ok && okI)) return simonFail('erreur Simon');
+        cp = cw;
+      }
+      // reproduire la série : vraies touches (et un glisser au dernier tour, une partie sur trois)
+      const want = revR ? SM.seq.slice(0, len).reverse() : SM.seq.slice(0, len);
+      if (revR) {
+        const vr = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('simon_envers')));
+        rec(vr, 3, 3, vr ? `dernier tour à l’envers annoncé (simon_envers), réponse ${want.map((k) => k + 1).join('-')}` : 'simon_envers jamais dit');
+        if (!vr) return simonFail('envers non annoncé');
+        sx.reversed = true;
+      }
+      const tRight = await tNow();
+      const touchT = [];   // horodatage page de chaque toucher (diagnostic machine lente)
+      for (let i = 0; i < want.length; i++) {
+        touchT.push(Math.round(await tNow()));
+        if (r === rounds - 1 && i === 0 && opts.simonDrag) {
+          const d = await dragToJack(p, want[i]);
+          sx.drag = d.same;
+          if (!d.same) return simonFail(`glisser : la fiche n'est pas revenue ${JSON.stringify(d)}`);
+        } else await touchJack(p, want[i]);
+        if (i > 0 && want[i] === want[i - 1]) sx.repeat = true;
+        await W(p, 60);
+      }
+      if (r < rounds - 1) {
+        const nx = await waitSimon(p, (s) => s.round === r + 1, 6000);
+        if (!nx.s || nx.timeout) return simonFail(`tour ${r + 1} réussi mais pas de tour ${r + 2} ${JSON.stringify(nx)} touches=${JSON.stringify(touchT)} trace=${JSON.stringify(await D(p, () => (window.__simonTrace || []).slice(-12)))}`);
+        sx.rounds++;
+      } else {
+        sx.rounds++;
+        extras.simon = sx;
+        if (!(await expectAdvance(3, NX(3), `Simon ${rounds} tours (${SM.seq.map((k) => k + 1).join('-')})`, tRight))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      }
+    }
+    {
+      // durées : moyen constantes (36 / 200 ms), difficile ×0,88 par tour, planchers 20 / 120 ms
+      const tm = sx.timing.map((x) => `${x.step}/${x.gap}`);
+      const okT = sx.timing.every((x, i) => {
+        if (runInfo.tier === 'moyen') return x.step === SIMON.STEP_MS && x.gap === SIMON.GAP_MS;
+        const f = Math.pow(SIMON.SPEEDUP, i);
+        return x.step === Math.max(SIMON.STEP_MIN, Math.round(SIMON.STEP_MS * f)) && x.gap === Math.max(SIMON.GAP_MIN, Math.round(SIMON.GAP_MS * f)) && (i === 0 || x.step <= sx.timing[i - 1].step);
+      });
+      rec(okT, 3, 3, okT ? `durées K2000 par tour ${tm.join(' ')} ms${opts.realSimon ? ' (vitesse réelle)' : ''}${sx.repeat ? ', barrette répétée acceptée' : ''}${sx.drag ? ', glisser compté (fiche revenue)' : ''}` : `durées ${tm.join(' ')}`);
+      if (!okT) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    }
+
+    {
+      const vn = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('simon_notes')));
+      const rv = !runInfo.simon.reversedLen || !!sx.reversed;
+      rec(vn && rv, 3, 4, vn && rv ? `Simon : « Écoute les notes » dit${runInfo.simon.reversedLen ? `, tour de ${runInfo.simon.reversedLen} joué à l’envers` : ''}` : `Simon v0.5.1 ${JSON.stringify({ vn, rv })}`);
+      if (!(vn && rv)) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    }
+  };
+  STEPRUN[4] = async () => {
+    if (!(await hud(4, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    // ---- 4 baie : v0.5.1 chaque barrette au-dessus d'une prise branchée a la couleur du câble (noir → violet)
+    {   // v0.7 : la baie 2 a pu passer avant — câbles au repos d'abord (consigne patch_repos)
+      const rest = await D(p, () => ({ home: __entiteDebug.cablesHome(), ready: __entiteDebug.patchReady }));
+      if (!rest.ready) { rec(true, 4, 4, rest.home ? 'câbles au repos' : 'câbles pas au repos : patch_repos, remis au repos'); await D(p, () => { if (!__entiteDebug.patchReady) __entiteDebug.straightCables(); }); await W(p, 300); }
+    }
+    {
+      await W(p, 200);
+      const st = await D(p, () => ({ cols: __entiteDebug.stickColors(), cables: __entiteDebug.state.cables.map((k) => ({ color: k.color, socket: k.socket })), SC: __entiteDebug.STICK_COLORS }));
+      const map = { noir: st.SC[0], bleu: st.SC[1], vert: st.SC[2], rouge: st.SC[3], jaune: st.SC[4] };
+      const okC = !!st.cols && [0, 1, 2, 3, 4].every((s) => { const c = st.cables.find((k) => k.socket === s); const x = st.cols[s]; return c ? (x && x.n === 8 && x.col === map[c.color]) : !x; });
+      rec(okC, 4, 4, okC ? `barrettes = couleur du câble branché (${st.cables.map((k) => k.color).join(',')})` : `barrettes câbles ${JSON.stringify(st)}`);
+      if (!okC) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      // fiche fautive (le leurre de l'Entité) : éclair rouge sur la barrette de la prise, une erreur, les câbles reviennent
+      const w = answers.kind1 === 'logique' ? null : (answers.decoys?.wire1 || await D(p, () => __entiteDebug.run.decoys.wire1));
+      const before = await D(p, () => __entiteDebug.state.cables.map((k) => k.socket)), e0 = await D(p, () => __entiteDebug.state.errors);
+      const already = !w || before[w.cable] === w.socket;   // v0.7 logique : pas de fiche fautive (toute disposition valide compte)   // le câble y est déjà : toucher = débrancher, pas une faute
+      let fl = null, after = before;
+      if (!already) {
+        await p.tap(`#ports .port-btn[data-c="${w.cable}"]`); await W(p, 60);
+        await p.tap(`#jacks .jack[data-s="${w.socket}"] .plug`); await W(p, 30);
+        for (let k = 0; k < 24; k++) {   // les barrettes se redessinent ~12 fois/s : attendre l'éclair (≤ 600 ms)
+          fl = await D(p, (s) => ({ col: __entiteDebug.stickColors()?.[s], err: __entiteDebug.state.errors }), w.socket);
+          if (fl.col?.col === '#ff3b30') break;
+          await W(p, 25);
+        }
+        await W(p, 1200);
+        after = await D(p, () => __entiteDebug.state.cables.map((k) => k.socket));
+      }
+      const okF = already || (fl.col?.col === '#ff3b30' && fl.err === e0 + 1 && after.join() === before.join());
+      rec(okF, 4, 4, okF ? (already ? 'fiche fautive : leurre déjà en place, non testé' : `fiche fautive ${w.cable + 1}→prise ${w.socket + 1} : éclair rouge, −8 s, câbles remis`) : `fiche fautive ${JSON.stringify({ w, fl, e0, before, after })}`);
+      if (!okF) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    }
+    const t4 = await tNow();
+    if (answers.kind1 === 'logique') await doPatchAll(p, answers.target1); else await doPatch(p, answers.patch1);
+    if (!(await expectAdvance(4, NX(4), `patch ${JSON.stringify(answers.patch1)}`, t4))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 5 labyrinthe : n° + RÉÉCOUTER restent dans le coin, bouton utilisable
+  };
+  STEPRUN[5] = async () => {
+    if (!(await hud(5, true))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    await p.waitForFunction(() => !document.querySelector('#btnReplay')?.disabled, null, { timeout: 8000 }).catch(() => {});
+    const nVoix5 = await D(p, () => (__entiteDebug.voiceLog || []).length);
+    await p.locator('#btnReplay').click({ force: true });
+    await p.waitForFunction((n) => (__entiteDebug.voiceLog || []).slice(n).some((v) => (v.ids || []).some((id) => /verrou|clue_|obj_/.test(id))), nVoix5, { timeout: 8000 }).catch(() => {});
+    const mazeReplay5 = await D(p, (n) => {
+      const log = (__entiteDebug.voiceLog || []).slice(n);
+      return log.some((v) => (v.ids || []).some((id) => /verrou|clue_|obj_/.test(id)));
+    }, nVoix5);
+    rec(!!mazeReplay5, 5, 5, mazeReplay5 ? 'Réécouter pendant le labyrinthe' : `Réécouter labyrinthe muet  log=${JSON.stringify(await D(p, (n) => (__entiteDebug.voiceLog || []).slice(n).map((v) => v.ids), nVoix5))}`);
+    if (!mazeReplay5) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    if (!(await hud(5, true))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    {
+      // v0.5.3 : difficile = un mur apparaît et un autre disparaît 8 s après la consigne (résoluble de toute case) ; moyen = labyrinthe fixe
+      const w0 = await D(p, () => JSON.stringify(__entiteDebug.run.maze1.walls));
+      if (runInfo.tier === 'difficile') {
+        await p.waitForFunction(() => __entiteDebug.swapDone(), null, { timeout: 120000 }).catch(() => {});
+        const r = await D(p, () => {
+          const m = __entiteDebug.run.maze1, D4 = { up: [0, -1, 1], right: [1, 0, 2], down: [0, 1, 4], left: [-1, 0, 8] }, seen = new Set(['0,4']), q = [[0, 4]];
+          while (q.length) { const c = q.shift(); for (const [dx, dy, b] of Object.values(D4)) { const x = c[0] + dx, y = c[1] + dy; if (x < 0 || y < 0 || x > 4 || y > 4 || (m.walls[c[1]][c[0]] & b) || seen.has(x + ',' + y)) continue; seen.add(x + ',' + y); q.push([x, y]); } }
+          return { done: __entiteDebug.swapDone(), walls: JSON.stringify(m.walls), reach: seen.size, glitch: __entiteDebug.state.glitchUntil > 0, step: __entiteDebug.state.step };
+        });
+        const a = JSON.parse(w0), b2 = JSON.parse(r.walls); let diff = 0, openA = 0, openB = 0;
+        for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { for (let v = a[y][x] ^ b2[y][x]; v; v &= v - 1) diff++; for (const bit of [2, 4]) { if (!(a[y][x] & bit)) openA++; if (!(b2[y][x] & bit)) openB++; } }
+        const okM = r.done && r.step === 5 && r.glitch && diff === 4 && openA === openB && r.reach === 25;
+        rec(okM, 5, 5, okM ? 'difficile : un mur apparaît, un autre disparaît (glitch), 25 cases encore reliées' : `mur mobile ${JSON.stringify({ r, diff, openA, openB })}`);
+        if (!okM) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      } else {
+        const r = await D(p, () => ({ swap: __entiteDebug.run.swap5, done: __entiteDebug.swapDone(), walls: JSON.stringify(__entiteDebug.run.maze1.walls) }));
+        const okM = !r.swap && !r.done && r.walls === w0;
+        rec(okM, 5, 5, okM ? 'moyen : labyrinthe fixe, aucun mur ne bouge' : `moyen mur mobile ${JSON.stringify(r)}`);
+        if (!okM) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      }
+    }
+    const t5 = await tNow();
+    if (!(await doMaze(p))) { await fail(5, 6, 'labyrinthe bloqué'); await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    if (!(await expectAdvance(5, NX(5), 'labyrinthe', t5))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  };
+  STEPRUN[6] = async () => {
+    if (!(await hud(6, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 6 code 1
+    const w6 = await wrongThenRight(p, answers.code1, 6);
+    extras.wrong.push({ step: 6, ...w6 });
+    rec(w6.ok, 6, 6, w6.ok ? `faux ${w6.bad}, clavier bloqué 3 s (BLOQUÉ, touches ignorées, voix), puis bon ${w6.want}` : w6.why);
+    if (!w6.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    const t6 = w6.tRight ?? await tNow();
+    if (!(await expectAdvance(6, NX(6), `code ${answers.code1}`, t6))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  };
+  STEPRUN[7] = async () => {
+    if (!(await hud(7, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 7 clés (v0.5.2 « deux clés, deux mains ») : clé I derrière la trappe A, clé II derrière la B, debout à gauche
+    {
+      const bail = async (ok, msg, okMsg) => { rec(ok, 7, 7, ok ? okMsg : msg); return ok; };
+      const geo = await D(p, () => [0, 1].map((k) => { const b = document.querySelector(`.cle-chant[data-k="${k}"]`); if (!b) return null; const t = b.closest('.trap'), r = b.querySelector('.cle-fente').getBoundingClientRect(), R = t.getBoundingClientRect(), B = b.getBoundingClientRect();
+        return { trap: +t.dataset.i, aria: b.getAttribute('aria-label'), left: r.left + r.width / 2 < R.left + R.width / 3, tall: r.height > r.width * 2, w: Math.round(B.width), h: Math.round(B.height) }; }));
+      const okG = geo.every((x, k) => x && x.trap === k && x.aria === `Prendre la clé ${['I', 'II'][k]}` && x.left && x.tall && x.w >= 44 && x.h >= 40);
+      if (!(await bail(okG, `clés dans les trappes ${JSON.stringify(geo)}`, 'clé I dans A, clé II dans B, debout sur la tranche à gauche'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      // serrure sans clé : rien (pas d'erreur), le bandeau dit où est la clé
+      const e0 = await D(p, () => __entiteDebug.state.errors);
+      await p.tap('.lock.key[data-key="0"] .lock-btn'); await W(p, 120);
+      const nk = { e: await D(p, () => __entiteDebug.state.errors), ob: await D(p, () => document.querySelector('#objText')?.textContent || '') };
+      if (!(await bail(nk.e === e0 && /trappe A/.test(nk.ob), `serrure sans clé ${JSON.stringify(nk)}`, 'serrure sans clé : « Prends la clé I dans la trappe A », sans erreur'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      for (const k of [0, 1]) { await p.tap(`.cle-chant[data-k="${k}"]`); await W(p, 80); }
+      const ins = await D(p, () => ({ keyIn: __entiteDebug.keyIn(), ins: [...document.querySelectorAll('.lock.key')].map((l) => l.classList.contains('inserted')), left: document.querySelectorAll('.cle-chant').length }));
+      if (!(await bail(ins.keyIn.join() === 'true,true' && ins.ins.join() === 'true,true' && ins.left === 0, `clés prises ${JSON.stringify(ins)}`, 'clés prises, dans les serrures I et II'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      // trop tôt : tourner avant le vert = −5 s, les clés reviennent
+      // v0.5.3 (graine 24, essai 2) : lire la phase et tourner la clé en UN seul aller-retour navigateur (le signal vert peut tomber entre une
+      // lecture de phase et un tap Playwright : un tour 18 ms après le vert est un bon tour, pas un « trop tôt »). Le clic passe par le vrai gestionnaire.
+      const early = await D(p, (key) => { const K = __entiteDebug.k7(); if (K?.phase !== 'wait') return { phase: K?.phase, e1: 0 }; const e1 = __entiteDebug.state.errors; document.querySelector(`.lock.key[data-key="${key}"] .lock-btn`).click(); return { phase: 'wait', e1 }; }, answers.keyOrder[0]);
+      const k0 = { phase: early.phase };
+      if (k0.phase === 'wait') {
+        const e1 = early.e1; await W(p, 400);
+        const tt = { k: await D(p, () => __entiteDebug.k7()), e: await D(p, () => __entiteDebug.state.errors), on: await D(p, () => document.querySelectorAll('.lock.key.on').length), ob: await D(p, () => document.querySelector('#objText')?.textContent || '') };
+        if (!(await bail(tt.e === e1 + 1 && tt.k.fails.join() === 'tot' && tt.on === 0 && /Trop tôt|−5 s/.test(tt.ob), `trop tôt ${JSON.stringify(tt)}`, 'tourner avant le vert : « Trop tôt », −5 s, clés revenues'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      } else rec(true, 7, 7, `trop tôt non testé (signal déjà donné : ${k0?.phase})`);
+      const waitGo = () => p.waitForFunction(() => __entiteDebug.k7()?.phase === 'go', null, { timeout: 40000 }).catch(() => {});
+      await waitGo();
+      await p.waitForFunction(() => (__entiteDebug.stickColors() || []).every((c) => c && c.col === '#36f08a'), null, { timeout: 1500 }).catch(() => {});   // barrettes redessinées ~ toutes les 80 ms
+      const g1 = await D(p, () => ({ k: __entiteDebug.k7(), cols: __entiteDebug.stickColors(), maint: __entiteDebug.voiceLog.filter((v) => v.ids?.[0] === 'cles_maintenant').map((v) => !!v.lie) }));
+      const allGreen = (g1.cols || []).length === 5 && g1.cols.every((c) => c && c.col === '#36f08a' && c.n === 8);
+      const wantAlerts = runInfo.tier === 'difficile' ? 2 : 0;
+      const okGo = g1.k?.phase === 'go' && allGreen && g1.k.alerts === wantAlerts && g1.maint.length === wantAlerts && g1.maint.every(Boolean);
+      if (!(await bail(okGo, `signal vert ${JSON.stringify(g1)}`, `signal : 5 barrettes vertes + bip${wantAlerts ? ', après 2 faux « Maintenant ! » (œil rouge)' : ''}`))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      if (runInfo.tier === 'moyen') {
+        // une seule clé, puis plus d'1 s : « Pas ensemble », −5 s, on attend un nouveau vert
+        const e2 = await D(p, () => __entiteDebug.state.errors);
+        await p.tap('.lock.key[data-key="1"] .lock-btn'); await W(p, 1500);
+        const pe = { k: await D(p, () => __entiteDebug.k7()), e: await D(p, () => __entiteDebug.state.errors) };
+        if (!(await bail(pe.e === e2 + 1 && pe.k.fails.at(-1) === 'ensemble' && pe.k.phase !== 'go', `pas ensemble ${JSON.stringify(pe)}`, 'une clé seule plus d’1 s : « Pas ensemble », −5 s'))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+        await W(p, 300); await waitGo();
+      }
+    }
+    const t7 = await tNow();
+    for (const k of answers.keyOrder) {
+      await p.tap(`.lock.key[data-key="${k}"] .lock-btn`);
+      await W(p, 70);
+    }
+    if (!(await expectAdvance(7, NX(7), `${runInfo.tier === 'moyen' ? 'ensemble' : 'ordre'} ${answers.keyOrder.join(',')} (écart ${await D(p, () => __entiteDebug.k7()?.dt)} ms)`, t7))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  };
+  STEPRUN[8] = async () => {
+    if (!(await hud(8, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 8 encodeurs (mot)
+    if (!(await cydLetters(8))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    {
+      // v0.5.1 : moyen = la barrette n s'allume à chaque lettre épelée (à l'envers : 5→1) ; difficile = rien, et Réécouter −5 s
+      await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))), null, { timeout: 30000 }).catch(() => {});
+      const expAcc = runInfo.tier === 'moyen' ? (runInfo.v.word === 'envers' ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4]) : [];
+      // attente par événement (QA v0.5.1, vraie voix : 1re lettre à 12,3 s) : toutes les lettres comptées et la voix finie
+      await W(p, 300);
+      await p.waitForFunction((n) => __entiteDebug.accLog().length >= n && !__entiteDebug.audio().speaking, expAcc.length, { timeout: 60000 }).catch(() => {});
+      const a0 = await D(p, () => __entiteDebug.accLog());
+      const okA = a0.join() === expAcc.join();
+      rec(okA, 8, 8, okA ? (expAcc.length ? `barrettes du cryptex ${expAcc.map((k) => k + 1).join('-')} (${runInfo.v.word})` : 'difficile : pas de barrettes au cryptex') : `barrettes cryptex ${JSON.stringify({ a0, expAcc })}`);
+      if (!okA) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      await p.waitForFunction(() => !document.querySelector('#btnReplay')?.disabled, null, { timeout: 8000 }).catch(() => {});
+      // v0.6.0 : r0/e0 juste avant le clic (sinon l'attente du bouton compte dans le coût, flake ~11 s en difficile)
+      const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
+      const nClue = await D(p, () => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length);
+      await p.locator('#btnReplay').click({ force: true });
+      await W(p, 900);
+      const e1 = await D(p, () => __entiteDebug.state.errors), r1 = await D(p, () => __entiteDebug.state.remaining);
+      // QA v0.5.2 : on attend la consigne rejouée (voiceLog), puis ses 5 lettres comptées et la voix finie
+      await p.waitForFunction((n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length > n, nClue, { timeout: 30000 }).catch(() => {});
+      await W(p, 300);
+      await p.waitForFunction((n) => __entiteDebug.accLog().length >= n && !__entiteDebug.audio().speaking, a0.length + expAcc.length, { timeout: 60000 }).catch(() => {});
+      const a1 = await D(p, () => __entiteDebug.accLog());
+      const replayed = await D(p, (n) => __entiteDebug.voiceLog.filter((v) => (v.ids || []).some((id) => /^clue_mot_/.test(id))).length > n, nClue);
+      const cost = r0 - r1;
+      const okR = replayed && e1 === e0 && (runInfo.tier === 'difficile' ? cost >= 4.9 && cost < 7 : cost < 2) && (runInfo.tier === 'moyen' ? a1.length === a0.length + 5 && a1.slice(-5).join() === expAcc.join() : a1.length === 0);
+      rec(okR, 8, 8, okR ? `Réécouter cryptex : ${runInfo.tier === 'difficile' ? '−5 s' : 'gratuit, barrettes rejouées'}` : `Réécouter cryptex ${JSON.stringify({ replayed, e0, e1, cost, a0, a1 })}`);
+      if (!okR) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    }
+    const t8 = await tNow();
+    await rotateTo(p, answers.enc2);
+    if (!(await expectAdvance(8, NX(8), `lettres ${answers.enc2.join('')}`, t8))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 9 labyrinthe (éventuellement attendre le sabotage)
+  };
+  STEPRUN[9] = async () => {
+    if (!(await hud(9, true))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    const t9 = await tNow();
+    {
+      // v0.5.3 : dans le noir. « Je coupe la lumière. » après la consigne ; seules les cases autour du point se voient ; appui = éclair (−5 s)
+      await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_coupe')), null, { timeout: 120000 }).catch(() => {});
+      await W(p, 400);
+      const hard9 = runInfo.tier === 'difficile', nFl = hard9 ? 1 : 2;
+      const pr0 = await darkProbe(p);
+      const okD0 = pr0.hiddenN >= 3 && pr0.hiddenInk === 0 && pr0.visInk === pr0.visN;
+      const zp = await joyZones(p);
+      await p.setViewportSize({ width: 915, height: 412 }); await W(p, 400);
+      const zl = await joyZones(p);
+      await p.setViewportSize(VIEW); await W(p, 400);
+      const zok = (z) => ['press', 'up', 'down', 'left', 'right'].every((k) => z[k].ok === z[k].n && z[k].w >= 44 && z[k].h >= 44);
+      const okZ = zok(zp) && zok(zl);
+      const r0 = await D(p, () => __entiteDebug.state.remaining);
+      await p.tap('#joy .joy-press');
+      await W(p, 200);
+      const pr1 = await darkProbe(p), r1 = await D(p, () => __entiteDebug.state.remaining), di1 = await D(p, () => __entiteDebug.darkInfo());
+      const okF1 = pr1.hiddenInk === pr1.hiddenN && r0 - r1 >= 4.8 && r0 - r1 < 7 && di1.flashLog.length === 1 && di1.flashes === nFl - 1;
+      await W(p, 1000);
+      const pr2 = await darkProbe(p);
+      const okD2 = pr2.hiddenInk === 0;
+      if (!hard9) { await p.tap('#joy .joy-press'); await W(p, 150); }
+      await W(p, 1100);
+      const r2 = await D(p, () => __entiteDebug.state.remaining);
+      await p.tap('#joy .joy-press'); await W(p, 200);   // plus d'éclair : aucun coût, rien ne s'allume
+      const pr3 = await darkProbe(p), r3 = await D(p, () => __entiteDebug.state.remaining), di3 = await D(p, () => __entiteDebug.darkInfo());
+      if (hard9) await p.waitForFunction(() => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_eclair')), null, { timeout: 20000 }).catch(() => {});
+      const eclairVoix = await D(p, () => (__entiteDebug.voiceLog || []).some((v) => (v.ids || []).includes('noir_eclair')));
+      const okF3 = r2 - r3 < 1.5 && pr3.hiddenInk === 0 && di3.flashes === 0 && di3.flashLog.length === nFl && (!hard9 || eclairVoix);
+      const okS = di3.sabMs === (hard9 ? 8000 : 5500);
+      const okN = okD0 && okZ && okF1 && okD2 && okF3 && okS;
+      rec(okN, 9, 9, okN ? `dans le noir (${hard9 ? 'croix de 4 voisines, 1 éclair' : 'carré 3×3, 2 éclairs'}) : murs cachés, éclair −5 s, plus d'éclair ensuite, sabotage ${hard9 ? '8' : '5,5'} s ; joystick appui + 4 flèches 44×44 (portrait et paysage)` : `noir ${JSON.stringify({ pr0, zp, zl, pr1, r0, r1, di1, pr2, r2, r3, pr3, di3, eclairVoix })}`);
+      if (!okN) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    }
+    if (!(await doMaze(p, { waitSab: opts.waitSab }))) { await fail(9, 10, 'labyrinthe 2 bloqué'); await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    if (!(await expectAdvance(9, NX(9), 'labyrinthe 2', t9))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  };
+  STEPRUN[10] = async () => {
+    if (!(await hud(10, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 10 baie 2 : v0.5.1 la barrette 1 est un chrono (moyen 30 s, difficile 20 s) ; vide → −8 s, une erreur, recharge
+    {
+      // v0.6.0 : plus de straightCables automatique — si les câbles ne sont pas au repos, la consigne et le chrono attendent
+      const rest = await D(p, () => ({ home: __entiteDebug.cablesHome(), ready: __entiteDebug.patchReady, ob: document.querySelector('#objText')?.textContent || '' }));
+      if (!rest.ready) {
+        const need = !rest.home;
+        rec(true, 10, 10, need ? 'câbles pas au repos : consigne patch_repos, chrono en attente' : 'câbles déjà au repos, consigne baie 2');
+        await D(p, () => { if (!__entiteDebug.patchReady) __entiteDebug.straightCables(); });
+        await W(p, 200);
+      }
+      // départ à la fin de l'indice (vraie voix seed 3 : 16,8 s) ; QA v0.5.2 : options en 3e argument, .catch hors commentaire
+      if (answers.kind2 === 'logique') {
+        const pc = await D(p, () => __entiteDebug.patchClock());
+        rec(pc === null, 10, 10, pc === null ? 'baie logique : pas de chrono barrette 1' : `baie logique avec chrono ${JSON.stringify(pc)}`);
+        if (pc !== null) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      } else {
+      await p.waitForFunction(() => __entiteDebug.patchClock()?.started, null, { timeout: 90000 }).catch(() => {});
+      const c0 = await D(p, () => __entiteDebug.patchClock());
+      const tot = runInfo.tier === 'moyen' ? 30000 : 20000;
+      const e0 = await D(p, () => __entiteDebug.state.errors), r0 = await D(p, () => __entiteDebug.state.remaining);
+      await D(p, () => { const c = __entiteDebug.patchClock(); __entiteDebug.agePatchClock(c.left - 450); });   // il reste 0,45 s
+      await W(p, 120);
+      const mid = await D(p, () => ({ c: __entiteDebug.patchClock(), cols: __entiteDebug.stickColors() }));
+      await W(p, 700);
+      const c1 = await D(p, () => __entiteDebug.patchClock()), e1 = await D(p, () => __entiteDebug.state.errors), r1 = await D(p, () => __entiteDebug.state.remaining);
+      const ob = await D(p, () => document.querySelector('#objText')?.textContent || '');
+      const okK = !!c0 && c0.started && c0.total === tot && mid.cols?.[0]?.n === 1 && c1.expired === 1 && e1 === e0 + 1 && r0 - r1 >= 7.5 && c1.left > tot - 3000 && /−8 s/.test(ob);
+      rec(okK, 10, 10, okK ? `chrono barrette 1 : ${tot / 1000} s, vide → −8 s, recharge (${Math.round(c1.left / 1000)} s)` : `chrono ét. 10 ${JSON.stringify({ c0, mid, c1, e0, e1, r0, r1, ob })}`);
+      if (!okK) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+      }
+    }
+    const t10 = await tNow();
+    if (answers.kind2 === 'logique') await doPatchAll(p, answers.target2); else await doPatch(p, answers.patch2);
+    if (!(await expectAdvance(10, NX(10), `patch ${JSON.stringify(answers.patch2)}`, t10))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  };
+  STEPRUN[11] = async () => {
+    if (!(await hud(11, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+
+    // ---- 11 code 2
+    const w11 = await wrongThenRight(p, answers.code2, 11);
+    extras.wrong.push({ step: 11, ...w11 });
+    rec(w11.ok, 11, 11, w11.ok ? `faux ${w11.bad}, clavier bloqué 3 s, puis bon ${w11.want}` : w11.why);
+    if (!w11.ok) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+    const t11 = w11.tRight ?? await tNow();
+    if (!(await expectAdvance(11, NX(11), `code ${answers.code2}`, t11))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
+  };
+  for (let i = 1; i <= 11; i++) {
+    const id = runInfo.flow[i];
+    console.log(`  rang ${i} = étape ${id}`);
+    const res = await STEPRUN[id]();
+    if (res) return res;
+  }
   if (!(await hud(12, false))) { await ctx.close(); return { seed, tier: runInfo.tier, v: runInfo.v, ver, ok: false, log, errs, extras }; }
   {
     // v0.5.3 (QA) : une moquerie ne coupe jamais une consigne (elle repartait du début) ; seules les erreurs du joueur peuvent la couper
@@ -1537,7 +1586,7 @@ console.log(`graines (${seeds.length}) : ${seeds.map((s) => `${s}(${makeRun(s).t
 const seedTiers = { moyen: seeds.filter((s) => makeRun(s).tier === 'moyen').length, difficile: seeds.filter((s) => makeRun(s).tier === 'difficile').length };
 console.log(`par palier           moyen ${seedTiers.moyen}  difficile ${seedTiers.difficile}`);
 if (ARGS.qa && !ARGS.explicitSeeds) assertFixedListCovers();
-if (ARGS.qa && !ARGS.explicitSeeds && (seedTiers.moyen < 20 || seedTiers.difficile < 20)) {
+if (ARGS.qa && !ARGS.explicitSeeds && (seedTiers.moyen < 40)) {
   console.error(`FULLRUN FAIL  --qa exige ≥ 20 graines par palier (moyen ${seedTiers.moyen}, difficile ${seedTiers.difficile})`);
   await stopServer();
   process.exit(1);
@@ -1584,7 +1633,7 @@ try {
 }
 
 const missing = [...need].filter((k) => !cover.has(k));
-const tiersOk = tierHits.moyen > 0 && tierHits.difficile > 0;
+const tiersOk = TIERS.every((t) => tierHits[t] > 0);
 const coverOk = missing.length === 0 && tiersOk;
 
 console.log('\n=== couverture des variantes ===');

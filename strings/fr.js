@@ -28,7 +28,7 @@ export const STRINGS = {
   OBJ_LABEL: 'Objectif',
   STEP_LABEL: 'Étape %d/%d',
   SIMON_REVERSE_TITLE: 'A L\'ENVERS',
-  SIMON_REVERSE_BODY: 'Dernier tour : touche la serie a l\'envers.',
+  SIMON_REVERSE_BODY: 'Ce tour-ci : touche la serie a l\'envers.',
   CODE_LOCK_SR: 'Clavier bloqué pendant trois secondes',
   CODE_SR: 'Code : %d sur 4',
   SIMON_SR: 'Simon, tour %d sur %d',

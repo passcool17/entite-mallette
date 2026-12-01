@@ -28,7 +28,7 @@ export const STRINGS = {
   OBJ_LABEL: 'Objective',
   STEP_LABEL: 'Step %d/%d',
   SIMON_REVERSE_TITLE: 'REVERSE',
-  SIMON_REVERSE_BODY: 'Last round: tap the series in reverse.',
+  SIMON_REVERSE_BODY: 'This round: tap the series in reverse.',
   CODE_LOCK_SR: 'Keypad locked for three seconds',
   CODE_SR: 'Code: %d of 4',
   SIMON_SR: 'Simon, round %d of %d',
