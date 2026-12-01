@@ -24,9 +24,15 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.7.4 (1er déc. 2026) — voix `patch_repos` mise à jour
+
+État : prête à publier, pas encore en ligne (cache `entite-mallette-v0.7.4`, imports `?v=0.7.4`). En attente du go de Pascal. Pas d’archive Prototypes : même jeu que la 0.7.3, seulement le nouveau MP3 de `patch_repos`. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
+
+- `voix/patch_repos.mp3` est le nouvel enregistrement de Voix, copié tel quel (texte : « D’abord, remets chaque câble dans la prise juste au-dessus de son port sur la base. »). `mp3Ready` est à true. Plus de synthèse pour cette ligne.
+
 ## Version 0.7.3 (1er déc. 2026) — 41 nouvelles répliques en MP3
 
-État : en ligne (cache `entite-mallette-v0.7.3`, imports `?v=0.7.3`). Go de Pascal le 1er déc. à 13 h 25 (« go v0.7.3 avec les 41 voix »). Pas d’archive Prototypes : mêmes règles de jeu que la 0.7.2, seulement les fichiers voix. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
+État : en ligne (cache `entite-mallette-v0.7.3`, imports `?v=0.7.3`) jusqu’à la publication de la 0.7.4. Go de Pascal le 1er déc. à 13 h 25 (« go v0.7.3 avec les 41 voix »). Pas d’archive Prototypes : mêmes règles de jeu que la 0.7.2, seulement les fichiers voix. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
 
 - Les 41 répliques v0.7 (pistes 0210–0250) sont dans `voix/<id>.mp3`, copiées telles quelles depuis la livraison Voix (`firmware/textes/mp3/`), sans réglage de volume ni de tempo. `mp3Ready` est à true pour ces 41 lignes.
 - `patch_cote` (« côte à côte. ») est installée telle quelle, mais elle est faible : volume bas (environ −23 LUFS) et transcription incertaine. À réécouter.
