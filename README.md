@@ -21,9 +21,12 @@ Archive figée de la v0.3.2 (commit 5e9d940, avant la refonte : trois trappes, t
 Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : https://passcool17.github.io/entite-mallette-v054/
 (dépôt passcool17/entite-mallette-v054, cache séparé `entite-mallette-v054-0.5.4`).
 
+Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
+(dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
+
 ## Version 0.6.2 (1er déc. 2026) — mots simples, aide pour une 2e lettre
 
-État : en ligne (cache `entite-mallette-v0.6.2`, imports `?v=0.6.2`). Même design que la 0.6.1 (pas de nouveau prototype).
+État : en ligne (cache `entite-mallette-v0.6.2`, imports `?v=0.6.2`). Archive figée : https://passcool17.github.io/entite-mallette-v062/ (cache `entite-mallette-v062-0.6.2`), avant la v0.7.
 Demande de Pascal : « les mots avec les encodeurs, pas de mots difficiles », « pas de mots pluriels et de l'aide pour une 2e lettre ».
 
 - **Mots** (étapes 1 et 8) : 20 mots simples, au singulier, toutes leurs lettres sur l'anneau de 20 : PORTE TABLE LAMPE VERRE CABLE PIANO PLUME ROUGE FLEUR ARBRE TIGRE NUAGE ORAGE GLACE SABLE TRAIN ROBOT RADIO BOMBE FUSIL. Retirés : SIGNE CODES SONDE PANNE OMBRE TEMPS VAGUE ACIER AGENT LIGNE FORGE PISTE CORDE PHARE. Thèmes de l'étape 1 : objet (CABLE VERRE FUSIL PIANO TABLE PLUME), nature (TIGRE ORAGE NUAGE GLACE FLEUR ARBRE), machine (RADIO BOMBE ROBOT TRAIN) ; toujours sans anagramme courante.
