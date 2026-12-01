@@ -1925,6 +1925,416 @@
    "source": "elevenlabs",
    "mp3Ready": true,
    "text": "D'abord, remets chaque câble dans sa prise : noir dans la un, bleu dans la deux, vert dans la trois, rouge dans la quatre, jaune dans la cinq."
+  },
+  {
+   "id": "ecoute_retiens",
+   "file": "voix/ecoute_retiens.mp3",
+   "dfplayerTrack": "0210",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Écoute bien. Je ne le dirai qu'une fois :",
+   "textEn": "Listen closely. I will say it only once:"
+  },
+  {
+   "id": "ecoute_rappel",
+   "file": "voix/ecoute_rappel.mp3",
+   "dfplayerTrack": "0211",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Tu devais retenir :",
+   "textEn": "You had to remember:"
+  },
+  {
+   "id": "clue_code_ecoute",
+   "file": "voix/clue_code_ecoute.mp3",
+   "dfplayerTrack": "0212",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Le code : les chiffres que je t'ai fait retenir.",
+   "textEn": "The code: the digits I made you remember."
+  },
+  {
+   "id": "clue_mot_ecoute",
+   "file": "voix/clue_mot_ecoute.mp3",
+   "dfplayerTrack": "0213",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Les molettes : les lettres que je t'ai fait retenir.",
+   "textEn": "The knobs: the letters I made you remember."
+  },
+  {
+   "id": "clue_code_somme",
+   "file": "voix/clue_code_somme.mp3",
+   "dfplayerTrack": "0214",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Le code : chaque fragment plus le chiffre du numéro de série au même rang. Garde les unités.",
+   "textEn": "The code: each fragment plus the serial digit in the same place. Keep only the units."
+  },
+  {
+   "id": "clue_code_date",
+   "file": "voix/clue_code_date.mp3",
+   "dfplayerTrack": "0215",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Le code : le jour, puis le mois, de la date sur l'écran du bas.",
+   "textEn": "The code: the day, then the month, of the date on the bottom screen."
+  },
+  {
+   "id": "clue_code_lettres",
+   "file": "voix/clue_code_lettres.mp3",
+   "dfplayerTrack": "0216",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Le code : les deux premières lettres du premier mot, en chiffres. A vaut zéro un.",
+   "textEn": "The code: the first two letters of the first word, as numbers. A is zero one."
+  },
+  {
+   "id": "obj_code_trouver",
+   "file": "voix/obj_code_trouver.mp3",
+   "dfplayerTrack": "0217",
+   "category": "objective",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Trouve le code, puis tape-le.",
+   "textEn": "Work out the code, then type it."
+  },
+  {
+   "id": "hint1_code_trouver",
+   "file": "voix/hint1_code_trouver.mp3",
+   "dfplayerTrack": "0218",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Indice : le code ne se donne pas. Sers-toi de ma consigne et de l'écran du bas.",
+   "textEn": "Hint: the code is never given. Use my instruction and the bottom screen."
+  },
+  {
+   "id": "hint2_code_somme",
+   "file": "voix/hint2_code_somme.mp3",
+   "dfplayerTrack": "0219",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Exemple : fragment sept, plus chiffre cinq, ça fait douze. Tape deux.",
+   "textEn": "Example: fragment seven plus digit five makes twelve. Type two."
+  },
+  {
+   "id": "hint2_code_date",
+   "file": "voix/hint2_code_date.mp3",
+   "dfplayerTrack": "0220",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Le jour d'abord, en deux chiffres, puis le mois, en deux chiffres.",
+   "textEn": "Day first, in two digits, then the month in two digits."
+  },
+  {
+   "id": "hint2_code_lettres",
+   "file": "voix/hint2_code_lettres.mp3",
+   "dfplayerTrack": "0221",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "A vaut zéro un, B zéro deux, et ainsi de suite. T vaut vingt.",
+   "textEn": "A is zero one, B zero two, and so on. T is twenty."
+  },
+  {
+   "id": "clue_devinette",
+   "file": "voix/clue_devinette.mp3",
+   "dfplayerTrack": "0222",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Une devinette. Réponds sur les molettes :",
+   "textEn": "A riddle. Answer on the knobs:"
+  },
+  {
+   "id": "obj_devinette",
+   "file": "voix/obj_devinette.mp3",
+   "dfplayerTrack": "0223",
+   "category": "objective",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Devinette : forme la réponse sur les molettes.",
+   "textEn": "Riddle: spell the answer on the knobs."
+  },
+  {
+   "id": "hint1_devinette",
+   "file": "voix/hint1_devinette.mp3",
+   "dfplayerTrack": "0224",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Indice : la réponse est un mot simple de cinq lettres.",
+   "textEn": "Hint: the answer is a simple five-letter word."
+  },
+  {
+   "id": "dev_porte",
+   "file": "voix/dev_porte.mp3",
+   "dfplayerTrack": "0225",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "On l'ouvre pour entrer.",
+   "textEn": "You open it to come in."
+  },
+  {
+   "id": "dev_table",
+   "file": "voix/dev_table.mp3",
+   "dfplayerTrack": "0226",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "On mange dessus.",
+   "textEn": "We eat on it."
+  },
+  {
+   "id": "dev_lampe",
+   "file": "voix/dev_lampe.mp3",
+   "dfplayerTrack": "0227",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "On l'allume quand il fait noir.",
+   "textEn": "You switch it on when it is dark."
+  },
+  {
+   "id": "dev_verre",
+   "file": "voix/dev_verre.mp3",
+   "dfplayerTrack": "0228",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "On boit dedans.",
+   "textEn": "You drink from it."
+  },
+  {
+   "id": "dev_cable",
+   "file": "voix/dev_cable.mp3",
+   "dfplayerTrack": "0229",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Il relie deux prises.",
+   "textEn": "It links two plugs."
+  },
+  {
+   "id": "dev_piano",
+   "file": "voix/dev_piano.mp3",
+   "dfplayerTrack": "0230",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Des touches noires et blanches.",
+   "textEn": "Black keys and white keys."
+  },
+  {
+   "id": "dev_plume",
+   "file": "voix/dev_plume.mp3",
+   "dfplayerTrack": "0231",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Légère comme l'air. L'oiseau en est couvert.",
+   "textEn": "Light as air. Birds wear them."
+  },
+  {
+   "id": "dev_rouge",
+   "file": "voix/dev_rouge.mp3",
+   "dfplayerTrack": "0232",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "La couleur d'une fraise.",
+   "textEn": "The colour of a strawberry."
+  },
+  {
+   "id": "dev_fleur",
+   "file": "voix/dev_fleur.mp3",
+   "dfplayerTrack": "0233",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "L'abeille se pose dessus.",
+   "textEn": "The bee lands on it."
+  },
+  {
+   "id": "dev_arbre",
+   "file": "voix/dev_arbre.mp3",
+   "dfplayerTrack": "0234",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Des racines, un tronc et des feuilles.",
+   "textEn": "Roots, a trunk and leaves."
+  },
+  {
+   "id": "dev_tigre",
+   "file": "voix/dev_tigre.mp3",
+   "dfplayerTrack": "0235",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Un gros chat rayé.",
+   "textEn": "A big striped cat."
+  },
+  {
+   "id": "dev_nuage",
+   "file": "voix/dev_nuage.mp3",
+   "dfplayerTrack": "0236",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Il flotte dans le ciel et donne la pluie.",
+   "textEn": "It floats in the sky and brings rain."
+  },
+  {
+   "id": "dev_orage",
+   "file": "voix/dev_orage.mp3",
+   "dfplayerTrack": "0237",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Des éclairs et du tonnerre.",
+   "textEn": "Lightning and thunder."
+  },
+  {
+   "id": "dev_glace",
+   "file": "voix/dev_glace.mp3",
+   "dfplayerTrack": "0238",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "De l'eau devenue dure.",
+   "textEn": "Water that turned hard."
+  },
+  {
+   "id": "dev_sable",
+   "file": "voix/dev_sable.mp3",
+   "dfplayerTrack": "0239",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "On en trouve à la plage.",
+   "textEn": "You find it at the beach."
+  },
+  {
+   "id": "dev_train",
+   "file": "voix/dev_train.mp3",
+   "dfplayerTrack": "0240",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Il roule sur des rails.",
+   "textEn": "It rolls on rails."
+  },
+  {
+   "id": "dev_robot",
+   "file": "voix/dev_robot.mp3",
+   "dfplayerTrack": "0241",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Une machine qui imite les humains.",
+   "textEn": "A machine that acts like a person."
+  },
+  {
+   "id": "dev_radio",
+   "file": "voix/dev_radio.mp3",
+   "dfplayerTrack": "0242",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "On l'écoute dans l'auto.",
+   "textEn": "You listen to it in the car."
+  },
+  {
+   "id": "dev_bombe",
+   "file": "voix/dev_bombe.mp3",
+   "dfplayerTrack": "0243",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Comme moi, elle fait boum.",
+   "textEn": "Like me, it goes boom."
+  },
+  {
+   "id": "dev_fusil",
+   "file": "voix/dev_fusil.mp3",
+   "dfplayerTrack": "0244",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Il tire des balles.",
+   "textEn": "It shoots bullets."
+  },
+  {
+   "id": "clue_patch_logique",
+   "file": "voix/clue_patch_logique.mp3",
+   "dfplayerTrack": "0245",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "La baie banane. Branche les cinq câbles. Mes règles :",
+   "textEn": "The patch bay. Plug in all five cables. My rules:"
+  },
+  {
+   "id": "patch_cote",
+   "file": "voix/patch_cote.mp3",
+   "dfplayerTrack": "0246",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "côte à côte.",
+   "textEn": "side by side."
+  },
+  {
+   "id": "patch_pas_cote",
+   "file": "voix/patch_pas_cote.mp3",
+   "dfplayerTrack": "0247",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "jamais côte à côte.",
+   "textEn": "never side by side."
+  },
+  {
+   "id": "patch_bout",
+   "file": "voix/patch_bout.mp3",
+   "dfplayerTrack": "0248",
+   "category": "clue",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "dans une prise du bout.",
+   "textEn": "in an end jack."
+  },
+  {
+   "id": "obj_patch_logique",
+   "file": "voix/obj_patch_logique.mp3",
+   "dfplayerTrack": "0249",
+   "category": "objective",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Branche les cinq câbles selon mes règles.",
+   "textEn": "Plug in all five cables, following my rules."
+  },
+  {
+   "id": "hint1_patch_logique",
+   "file": "voix/hint1_patch_logique.mp3",
+   "dfplayerTrack": "0250",
+   "category": "hint",
+   "source": "elevenlabs",
+   "mp3Ready": false,
+   "text": "Indice : les cinq câbles doivent être branchés. Les barrettes montrent leurs couleurs.",
+   "textEn": "Hint: all five cables must be plugged in. The bars show their colours."
   }
  ]
 }

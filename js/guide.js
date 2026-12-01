@@ -3,7 +3,7 @@
 // (contour qui pulse), et 3 niveaux d'INDICES. Règle de Pascal : le bandeau dit QUOI faire et OÙ, jamais une réponse
 // calculée (aucun code, sauf ?debug=1). À l'étape 10 le bandeau reprend la consigne dictée (couleur / prise). Seul l'indice 3 DIT (à voix haute) un morceau de la réponse.
 // Logique pure (sans DOM) : testable avec node.
-import { RING, DIRS, canMove } from './game.js?v=0.6.3';
+import { RING, DIRS, canMove, PERMS5, rulesOk } from './game.js?v=0.6.3';
 
 // objectif : id de réplique (voix/manifest.json) ; le texte du bandeau = le texte de la réplique (même phrase)
 export const OBJECTIVE = {
@@ -14,11 +14,15 @@ export const OBJECTIVE = {
 // « Rebranche les câbles : nouvelle consigne. ». Ce n'est pas une réponse calculée : c'est le même indice que la voix.
 // v0.5.2 : l'objectif de l'étape 7 dépend de la règle (moyen : ensemble ; difficile : dans l'ordre, après le vert)
 export function objectiveId(run, step) {
+  // v0.7 : objectifs des nouvelles variantes
+  if (step === 6 && run?.v?.code1) return 'obj_code_trouver';
+  if (step === 8 && run?.v?.word === 'devinette') return 'obj_devinette';
+  if ((step === 4 || step === 10) && (step === 4 ? run?.patch1 : run?.patch2)?.kind === 'logique') return 'obj_patch_logique';
   if (step === 7 && run?.v?.keys) return run.v.keys === 'ensemble' ? 'obj_cles_ensemble' : 'obj_cles_signal';
   return OBJECTIVE[step];
 }
 export function objectiveIds(run, step) {
-  if (step === 10 && run?.cues?.[10]) return run.cues[10];
+  if ((step === 10 || (step === 4 && run?.patch1?.kind === 'logique')) && run?.cues?.[step]) return run.cues[step];   // les règles logiques sont écrites (consigne, pas réponse)
   const o = objectiveId(run, step);
   return o ? [o] : [];
 }
@@ -47,7 +51,31 @@ const STRIP = {
   12: ['Indice : capot rouge, puis levier', 'Indice : deux gestes, capot puis levier', 'Indice : deux gestes, capot puis levier'],
 };
 STRIP[9] = STRIP[5]; STRIP[10] = STRIP[4]; STRIP[11] = STRIP[6];
-export const hintStrip = (step, level, run) => (step === 7 && run?.v?.keys === 'ensemble' ? STRIP['7e'] : STRIP[step])?.[level - 1] ?? 'Indice';
+// v0.7 : bandeaux des nouvelles variantes (méthode, jamais la valeur)
+const STRIP7 = {
+  logique: ['Indice : les cinq câbles branchés, toutes les règles vraies', 'Indice : écoute les règles, une à la fois', 'Indice : un câble et sa prise sont dits'],
+  somme: ['Indice : le code se trouve, il ne se donne pas', 'Indice : fragment + chiffre du n° de série, garde les unités', 'Indice : le premier chiffre est dit'],
+  date: ['Indice : la date de fabrication est sur l’écran du bas', 'Indice : le jour en deux chiffres, puis le mois', 'Indice : le premier chiffre est dit'],
+  lettres: ['Indice : le code se trouve, il ne se donne pas', 'Indice : A = 01, B = 02… pour les deux premières lettres du 1er mot', 'Indice : le premier chiffre est dit'],
+  ecoute: ['Indice : ce que je t’ai fait retenir', 'Indice : je te le redis (−15 s)', 'Indice : le premier élément est dit'],
+  devinette: ['Indice : un mot simple de cinq lettres', 'Indice : je redis la devinette', 'Indice : la 1re et la 2e lettre'],
+};
+function stripKey(step, run) {
+  const v = run?.v || {};
+  if ((step === 4 || step === 10) && (step === 4 ? run.patch1 : run.patch2)?.kind === 'logique') return 'logique';
+  if (step === 6 && STRIP7[v.code1]) return v.code1;
+  if (step === 11 && v.code2 === 'ecoute') return 'ecoute';
+  if (step === 8 && STRIP7[v.word]) return v.word;
+  return null;
+}
+export const hintStrip = (step, level, run) => { const k = stripKey(step, run); return (k ? STRIP7[k] : step === 7 && run?.v?.keys === 'ensemble' ? STRIP['7e'] : STRIP[step])?.[level - 1] ?? 'Indice'; };
+// v0.7 indice 3 des câbles logiques : un câble dont la prise est la même dans toutes les solutions
+function logicHint(p) {
+  const sols = PERMS5.filter((q) => rulesOk(p.rules, q));
+  const c = [0, 1, 2, 3, 4].find((k) => sols.every((q) => q[k] === sols[0][k])) ?? 0;
+  return [c, sols[0]?.[c] ?? p.target[c]];
+}
+const memoItems = (run) => run.memo.cues.slice(1);
 
 const cab = (run, c) => `cable_${run.wires[c]}`;
 const pr = (s) => `prise_${s + 1}`;
@@ -69,7 +97,17 @@ export function firstMove(maze, pos) {
 // 3 = un morceau de la réponse, dit à voix haute (jamais écrit). ctx = { pos, sabotage, frags (fragments vrais déjà dits) }
 export function hintCues(run, step, level, ctx = {}) {
   if (step === 0) return [level === 1 ? 'hint1_armer' : 'hint2_armer'];
-  const v = run.v;
+  const v = run.v, k7 = stripKey(step, run);
+  if (k7 === 'logique') { const p = step === 4 ? run.patch1 : run.patch2;
+    if (level === 1) return ['hint1_patch_logique'];
+    if (level === 2) return p.cues;
+    const [c, s] = logicHint(p); return ['hint3_geste', cab(run, c), pr(s)]; }
+  if (k7 === 'ecoute') {   // mémo : indice 2 = le mémo redit (payé 15 s), indice 3 = son 1er élément
+    if (level === 1) return [step === 8 ? 'clue_mot_ecoute' : 'clue_code_ecoute'];
+    if (level === 2) return ['ecoute_rappel', ...memoItems(run)];
+    return step === 8 ? ['hint3_mot_melange', let_(run.word[0]), 'hint3_deuxieme_lettre', let_(run.word[1])] : ['hint3_premier_chiffre', dig(run.code2[0])]; }
+  if (k7 === 'devinette' && level < 3) return level === 1 ? ['hint1_devinette'] : ['clue_devinette', `dev_${run.word.toLowerCase()}`];
+  if (step === 6 && k7 && level < 3) return level === 1 ? ['hint1_code_trouver'] : v.code1 === 'somme' ? ['hint2_code_somme', 'hint_rappel_fragments', ...run.frags.map(dig)] : [`hint2_code_${v.code1}`];
   if (level === 1) return [step === 7 && v.keys === 'ensemble' ? 'hint1_cles_ensemble' : H1[step]];
   if (level === 2) {
     switch (step) {
@@ -121,5 +159,7 @@ export const GUIDE_CUES = [
   ...['ordre', 'envers', 'plus1'].map((k) => `hint2_code1_${k}`), ...['envers', 'rotation', 'decale'].map((k) => `hint2_code2_${k}`),
   'hint2_cles_legere', 'hint2_cles_lourde', 'obj_cles_ensemble', 'obj_cles_signal', 'hint1_cles_ensemble', 'hint2_cles_ensemble', 'hint3_cles_ensemble',
   'cles_intro', 'cles_maintenant', 'cles_trop_tot', 'cles_pas_ensemble', 'cles_ensemble', ...['ordre', 'envers', 'suivante'].map((k) => `hint2_mot_${k}`),
+  'obj_code_trouver', 'obj_devinette', 'obj_patch_logique', 'hint1_patch_logique', 'hint1_devinette', 'hint1_code_trouver', 'ecoute_rappel', 'clue_mot_ecoute', 'clue_code_ecoute', 'clue_devinette',
+  ...['somme', 'date', 'lettres'].map((k) => `hint2_code_${k}`),
   'hint3_molette1', 'hint3_deuxieme_lettre', 'hint3_trappe', 'hint3_premier_chiffre', 'hint3_geste', 'hint3_debranche', 'hint3_direction', 'hint3_serrure', ...Object.values(DIR_CUE),
 ];

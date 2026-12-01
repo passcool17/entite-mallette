@@ -877,3 +877,24 @@ body.lying .spk-cone { box-shadow: inset 0 0 0 3px #2a2d31, inset 0 4px 10px #00
   .b4-c3 .mod-joy { margin-right: 26px; }   /* zone « droite » du joystick entièrement dans l'écran */
   .b4-c2 .traps { grid-template-columns: repeat(2, minmax(0, 96px)); gap: 8px; }
 }
+
+/* v0.7 écran de fin : temps, indices, erreurs, étape, graine (apparition douce, rien si mouvement réduit) */
+.end-stats { width: 100%; margin: 0 0 var(--s-3); display: grid; gap: 6px; }
+.end-row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--s-3); padding: 6px 2px; border-bottom: 1px solid rgb(255 255 255 / .08); text-align: left; }
+.end-row dt { font: 600 12px/1.2 var(--f-tech); letter-spacing: .06em; text-transform: uppercase; color: var(--silk); }
+.end-row dd { margin: 0; font: 700 16px/1.2 var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.end-row dd small { display: block; font: 500 11px/1.3 var(--f-mono); color: var(--silk); }
+.end-row[data-k="time"] dd { font-size: 22px; color: var(--cyan); }
+body.boom .end-row[data-k="time"] dd { color: var(--red); }
+.end:not([hidden]) .end-card { animation: end-in .38s cubic-bezier(.2, .8, .2, 1) both; }
+.end:not([hidden]) .end-row { animation: end-row .32s ease-out both; }
+.end-row:nth-child(2) { animation-delay: .08s !important; } .end-row:nth-child(3) { animation-delay: .14s !important; }
+.end-row:nth-child(4) { animation-delay: .2s !important; } .end-row:nth-child(5) { animation-delay: .26s !important; }
+@keyframes end-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes end-row { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .end:not([hidden]) .end-card, .end:not([hidden]) .end-row { animation: none; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .end-card { width: min(100%, 560px); padding: var(--s-4); gap: var(--s-2); }
+  .end-stats { grid-template-columns: 1fr 1fr; column-gap: var(--s-4); }
+  .end-row[data-k="time"] { grid-column: 1 / -1; }
+}

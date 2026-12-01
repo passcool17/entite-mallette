@@ -10,7 +10,7 @@
 // tirées par étape (deux parties de suite ne se ressemblent pas : signature de la partie précédente dans localStorage).
 import { createEye } from './eye.js?v=0.6.3';
 import { EYE, deepMerge } from './eye-config.js?v=0.6.3';
-import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall } from './game.js?v=0.6.3';
+import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall, rulesOk } from './game.js?v=0.6.3';
 import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.6.3';
 import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.6.3';
 import { sfx } from './sfx.js?v=0.6.3';
@@ -62,7 +62,7 @@ function resetState(remember = false) {
     pos: null, code: '', keysTurned: [], hesitating: false, lastInput: 0,
     sabotage: false, sabT: 0, said30: false, said10: false,
     lastClue: null, lastGoodAt: 0, pressure: [], decoy: null, startT: 0,
-    hint: 0, progressT: 0, hintsUsed: 0,
+    hint: 0, progressT: 0, hintsUsed: 0, idx: 0, memoSaid: false, hintLv: { 1: 0, 2: 0, 3: 0 }, hintPen: 0, errPen: 0, playT0: 0,
   });
 }
 
@@ -349,6 +349,8 @@ function tapSocket(s) {
 // visée) est fautive. Hors de ces étapes, toucher aux câbles coûte du temps et l'Entité les remet en place.
 // v0.2.4 : consigne générique run.patchN.req = { câble: prise | null } (route, échange, débranche, rang de lettre, double).
 const patchDone = (req) => Object.entries(req).every(([c, s]) => g.cables[+c].socket === s);
+// v0.7 câbles logiques : les 5 câbles branchés et toutes les règles vraies (n'importe quelle disposition valide)
+const patchSolved = (p) => (p.kind === 'logique' ? rulesOk(p.rules, g.cables.map((k) => k.socket)) : patchDone(p.req));
 function patchWrong(req, ev) {
   if (ev.type !== 'plug') return false;
   if (ev.c in req && req[ev.c] !== ev.s) return true;
@@ -365,8 +367,8 @@ function afterPatch(ev, before) {
   }
   if (g.step === 4 || g.step === 10) {
     const p = g.step === 4 ? run.patch1 : run.patch2;
-    if (patchDone(p.req)) { g.step === 4 ? good(5, 2) : good(11); return; }
-    if (patchWrong(p.req, ev)) { g.pflash = { s: ev.s, t0: performance.now() }; sfx.zap(); bad(8); revert(900); }
+    if (patchSolved(p)) { good(); return; }
+    if (p.kind !== 'logique' && patchWrong(p.req, ev)) { g.pflash = { s: ev.s, t0: performance.now() }; sfx.zap(); bad(8); revert(900); }
     return;
   }
   bad(5); revert(900);
@@ -468,7 +470,7 @@ function showTime(s) {
   $('.tm[role="timer"]').setAttribute('aria-label', `Temps restant ${m} min ${sec} s`);
 }
 function showProb() { $('#prob').textContent = fmtPct(g.prob); }
-function showStep() { trapSelUi(); $('#stepNo').textContent = g.phase === 'play' ? `${String(g.step).padStart(2, '0')}/${NSTEPS}` : g.phase.startsWith('arm') ? 'ARM' : '—'; }
+function showStep() { trapSelUi(); $('#stepNo').textContent = g.phase === 'play' ? `${String(g.idx).padStart(2, '0')}/${NSTEPS}` : g.phase.startsWith('arm') ? 'ARM' : '—'; }
 
 // v0.3 : plus d'OLED. Le CYD 2 montre en grand, sous le n° de série : les 5 lettres COURANTES des molettes (étapes 1 et 8,
 // jamais la réponse), la saisie masquée du code (étapes 6 et 11), ou le tour Simon (étape 3, « SIMON 2/4 »).
@@ -485,7 +487,10 @@ function cydBigState() {
     return { mode: 'letters', text: L.join(''), sub: mel, score, sr, lie: !!lie };
   }
   if ((g.step === 6 || g.step === 11) && performance.now() < (g.codeLockUntil || 0)) return { mode: 'code', text: t('CODE_LOCKED'), lock: true, sr: t('CODE_LOCK_SR') };
-  if (g.step === 6 || g.step === 11) { const n = g.code.length; return { mode: 'code', text: '●'.repeat(n) + '–'.repeat(4 - n), sr: t('CODE_SR', n) }; }
+  if (g.step === 6 || g.step === 11) {
+    const n = g.code.length, fab = g.step === 6 && run.v.code1 === 'date' ? `${run.fab.d} ${t('MONTHS').split(',')[run.fab.m - 1]}` : '';   // v0.7 « FAB. 14 MARS » (capitales sans accent, comme le CYD)
+    return { mode: 'code', text: '●'.repeat(n) + '–'.repeat(4 - n), sub: fab, sr: t('CODE_SR', n) + (fab ? `. ${t('FAB_LABEL')} ${fab}` : '') };
+  }
   if (g.step === 3 && g.simon) {
     const S = g.simon, rounds = run.simon.target - run.simon.start + 1, r = Math.min(rounds, S.round + 1);
     const rev = simonReversed(S);
@@ -509,6 +514,7 @@ function drawCydBig() {
     const sk = `${st.mode || ''}|${st.sub || ''}|${st.score || ''}`;
     if (sub.dataset.key !== sk) {
       sub.dataset.key = sk; sub.textContent = '';
+      if (st.mode === 'code' && st.sub) { const lab = document.createElement('b'); lab.textContent = t('FAB_LABEL'); sub.append(lab); const w = document.createElement('span'); w.className = 'fab'; w.textContent = st.sub; sub.append(w); }
       if (st.mode === 'letters' && st.sub) {
         const lab = document.createElement('b'); lab.textContent = t('MEL_LABEL'); sub.append(lab);
         const w = document.createElement('span'); w.className = 'mel'; w.textContent = st.sub; sub.append(w);
@@ -700,7 +706,8 @@ function nextStep(n, { holdStrip = 0 } = {}) {
       pressure(9000, () => voice('taunt_lent', { now: true })); break;
     case 6: g.code = ''; voice(C[6], { clue: true });
       pressure(6000, () => { const i = Math.floor(Math.random() * 4); voice(['taunt_cetait', digit(run.decoys.frags[i]), 'taunt_depeche'], { lie: true, now: true }); }); break;
-    case 7: $$('.lock.key .lock-btn').forEach((b) => { b.disabled = false; b.closest('.lock').classList.add('ready'); });
+    case 7: { const o = (run.trap + 1) % 2; if (!g.trapOpen[o]) openTrap(o, 'keys'); }   // v0.7 (= micrologiciel game.h l.157) : l'autre trappe s'ouvre au début des clés
+      $$('.lock.key .lock-btn').forEach((b) => { b.disabled = false; b.closest('.lock').classList.add('ready'); });
       g.k7 = { phase: 'wait', alerts: 0, signalAt: 0, first: 0, tok: 0, fails: [] };
       voice(C[7], { clue: true }).then(() => keysArm()); break;
     case 8: setEncMode('alpha');
@@ -708,7 +715,7 @@ function nextStep(n, { holdStrip = 0 } = {}) {
     case 9: g.pos = run.maze2.start.slice(); g.flashes = DARK9[run.tier].flashes; g.flashUntil = 0; g.flashLog = []; g.sabT = performance.now() + 5000; g.noirPending = true;
       voice([O], { clue: true }); break;   // v0.5.3 : dans le noir ; « Je coupe la lumière. » (voix de l'appareil) vient à la fin de la consigne (voir la boucle)
     case 10:
-      g.pclock = { total: PATCH_CLOCK[run.tier] || PATCH_CLOCK.moyen, t0: 0, expired: 0 };   // pleine pendant la consigne (démarre à patchGo)
+      g.pclock = run.patch2.kind === 'logique' ? null : { total: PATCH_CLOCK[run.tier] || PATCH_CLOCK.moyen, t0: 0, expired: 0 };   // v0.7 : pas de chrono sur la baie logique   // pleine pendant la consigne (démarre à patchGo)
       patchStart(); break;
     case 11: g.code = ''; voice(C[11], { clue: true });
       pressure(7000, () => { decoy('tx'); voice('taunt_rouge', { lie: true, now: true }); }); break;
@@ -758,18 +765,25 @@ function good(nextN, fragIdx, okLine = 'outcome_ok') {
   clearVoice();
   g.lastGoodAt = performance.now();
   sfx.confirm(); buzz(30); progress();
-  flashModules('ok'); setStrip(`Étape ${g.step}/${NSTEPS} franchie`, 'Bien.', 'ok', 900);
+  flashModules('ok'); setStrip(`Étape ${g.idx}/${NSTEPS} franchie`, 'Bien.', 'ok', 900);
   g.prob = Math.max(0.3, g.prob - 7.9); showProb();
+  fragIdx = g.idx >= 1 && g.idx <= 4 ? g.idx - 1 : null;   // v0.7 : fragment k dit après le k-ième rang réussi (rangs 1–4)
   if (fragIdx != null) {
     if (run.lies.fragLies.includes(fragIdx)) voice(['clue_fragment', digit(run.decoys.frags[fragIdx])], { lie: true, now: true });
     voice(['clue_fragment', digit(run.frags[fragIdx])], { clue: true, now: !run.lies.fragLies.includes(fragIdx) });
   } else voice(okLine, { now: true });
-  if (nextN) nextStep(nextN, { holdStrip: 900 });
+  advance();
+}
+// v0.7 ordre variable : rang suivant de run.flow ; le mémo « Écoute » est dit une fois, jamais rejoué par RÉÉCOUTER
+function advance() {
+  if (run.memo && run.memo.at === g.idx && !g.memoSaid) { g.memoSaid = true; voice(run.memo.cues, {}); simonTrace('memo', { at: g.idx }); }
+  if (g.idx >= 12) return;
+  g.idx++; nextStep(run.flow[g.idx], { holdStrip: 900 });
 }
 function bad(sec = 5, line = 'outcome_faux') {
   sfx.strike(); buzz(70);
   flashModules('ko'); setStrip('Faux', `−${sec} s`, 'ko', 2000);
-  g.errors++; g.remaining -= sec; g.prob = Math.min(99.9, g.prob + 3.2); showProb();
+  g.errors++; g.errPen += sec; g.remaining -= sec; g.prob = Math.min(99.9, g.prob + 3.2); showProb();
   document.body.classList.remove('hit'); void document.body.offsetWidth; document.body.classList.add('hit');
   eye?.setMood('angry'); setTimeout(() => !g.lieUntil && g.running && eye?.setMood('watching'), 900);
   if (line) voice(line, { now: true });
@@ -790,14 +804,16 @@ function objectiveText() {
   if (g.phase === 'boom') return t('OBJ_BOOM');
   const step = g.phase === 'play' ? g.step : 0;
   if (step === 1) return `${t('H_MOT')} ${t('RING_LINE')}`;
-  if (step === 8) return `${t('H_CRYPTEX')} ${t('RING_LINE')}`;
+  if (step === 8) return `${t(run.v.word === 'ecoute' ? 'H_MEMO_WORD' : run.v.word === 'devinette' ? 'H_RIDDLE' : 'H_CRYPTEX')} ${t('RING_LINE')}`;
   if (step === 2) return t('H_TRAP');
   if (step === 3) return t('H_SIMON');
   if (step === 5) return t('H_MAZE');
   if (step === 9) return t('H_DARK');
-  if (step === 6 || step === 11) return t('H_CODE');
+  if (step === 6) return t('H_CODE_FIND');
+  if (step === 11) return t(run.v.code2 === 'ecoute' ? 'H_CODE_MEMO' : 'H_CODE');
   if (step === 4 || step === 10) {
     if (!g.patchReady) return t('H_PATCH_REST');
+    if ((step === 4 ? run.patch1 : run.patch2).kind === 'logique') return `${t('H_PATCH_LOGIC')} ${sentence(run.cues[step].slice(1))}`;
     if (step === 10) return sentence(objectiveIds(run, 10)) || t('H_PATCH2');
     return t('H_PATCH');
   }
@@ -857,7 +873,7 @@ function showObjective() {
   o.classList.toggle('mid', mid);
   document.body.classList.toggle('obj-long', long);
   document.body.classList.toggle('obj-mid', mid);
-  $('#objLabel').textContent = g.phase === 'play' ? t('STEP_LABEL', g.step, NSTEPS) : t('OBJ_LABEL');
+  $('#objLabel').textContent = g.phase === 'play' ? t('STEP_LABEL', g.idx, NSTEPS) : t('OBJ_LABEL');
   $('#objText').textContent = text;
   fitPlayfield();
 }
@@ -867,7 +883,7 @@ function setStrip(label, text, kind, ms = 2200) {
   const o = $('#objective'); o.classList.remove('ok', 'ko', 'hint', 'long', 'mid');
   document.body.classList.remove('obj-long', 'obj-mid');
   if (kind) o.classList.add(kind);
-  $('#objLabel').textContent = g.phase === 'play' && !/^Étape|^Step /.test(label) ? `${t('STEP_LABEL', g.step, NSTEPS)} · ${label}` : label; $('#objText').textContent = text;
+  $('#objLabel').textContent = g.phase === 'play' && !/^Étape|^Step /.test(label) ? `${t('STEP_LABEL', g.idx, NSTEPS)} · ${label}` : label; $('#objText').textContent = text;
   fitPlayfield();
   stripTimer = setTimeout(showObjective, ms);
 }
@@ -896,8 +912,8 @@ function hintUi() {
 }
 function giveHint(level, auto = false) {
   const k = hintStep(); if (k == null || level > 3 || level <= g.hint) return;
-  g.hint = level; g.hintsUsed++;
-  const cost = k === 0 ? 0 : HINT_COST[level];
+  g.hint = level; g.hintsUsed++; g.hintLv[level]++;
+  const cost = k === 0 ? 0 : HINT_COST[level]; g.hintPen += cost;
   if (cost) { g.remaining -= cost; showTime(g.remaining); }
   const ids = hintCues(run, k, level, { pos: g.pos, sabotage: g.sabotage, simonRev: !!(g.simon && simonReversed(g.simon)) });
   sfx.push();
@@ -976,7 +992,7 @@ function armToggle() {
   startMusic();
   // jingle de victoire : chargé en arrière-plan, bien après le démarrage (jamais dans le chargement critique)
   setTimeout(() => { if (g.running) preloadJingle(); }, 20000);
-  nextStep(1);
+  g.idx = 1; g.memoSaid = false; g.playT0 = performance.now(); nextStep(run.flow[1]);
 }
 // levier rouge TRANSMIT : avant l'étape 12, c'est le raccourci que pousse l'Entité (−8 s, une erreur) ; le levier retombe
 function txFlip() {
@@ -1008,10 +1024,27 @@ function endGame(win) {
 function showEnd() {
   if (!g.ended || g.endShown) return;
   g.endShown = true;
-  const win = g.result === 'win', used = TIME_S - Math.max(0, g.remaining), mm = Math.floor(used / 60), ss = Math.floor(used % 60);
-  $('#endKicker').textContent = win ? 'Entité confinée' : 'Détonation';
-  $('#endTitle').textContent = win ? 'Mallette désamorcée' : 'Prévisible.';
-  $('#endSub').textContent = `${mm} min ${String(ss).padStart(2, '0')} s · ${g.errors} erreur${g.errors > 1 ? 's' : ''} · graine ${run.seed}`;
+  // v0.7 écran de fin (Pascal 8:59) : vrai temps depuis ARM, indices et leur pénalité, erreurs, étape atteinte, graine
+  const win = g.result === 'win', used = Math.max(0, ((g.endT || performance.now()) - (g.playT0 || g.startT || g.endT)) / 1000), mm = Math.floor(used / 60), ss = Math.floor(used % 60);
+  $('#endKicker').textContent = t(win ? 'END_WIN_KICKER' : 'END_BOOM_KICKER');
+  $('#endTitle').textContent = t(win ? 'END_WIN_TITLE' : 'END_BOOM_TITLE');
+  $('#endSub').textContent = '';
+  const rows = [
+    ['time', t('END_TIME'), t('END_TIME_VAL', mm, String(ss).padStart(2, '0'))],
+    ['hints', t('END_HINTS'), t('END_HINTS_VAL', g.hintsUsed, g.hintPen), g.hintsUsed ? t('END_HINTS_LV', g.hintLv[1], g.hintLv[2], g.hintLv[3]) : ''],
+    ['errors', t('END_ERRORS'), t('END_ERRORS_VAL', g.errors, g.errPen)],
+    ['step', t('END_STEP'), `${win ? NSTEPS : Math.max(0, g.idx)}/${NSTEPS}`],
+    ['seed', t('END_SEED'), String(run.seed)],
+  ];
+  const dl = $('#endStats'); dl.textContent = '';
+  for (const [k, dt, dd, note] of rows) {
+    const row = document.createElement('div'); row.className = 'end-row'; row.dataset.k = k;
+    const a = document.createElement('dt'); a.textContent = dt; const b = document.createElement('dd'); b.textContent = dd;
+    if (note) { const n = document.createElement('small'); n.textContent = note; b.append(n); }
+    row.append(a, b); dl.append(row);
+  }
+  $('#btnAgain').textContent = t('END_AGAIN');
+  g.endStats = { win, timeS: Math.round(used), hints: g.hintsUsed, hintPen: g.hintPen, hintLv: { ...g.hintLv }, errors: g.errors, errPen: g.errPen, step: win ? NSTEPS : g.idx, seed: run.seed };
   $('#end').hidden = false; $('#btnAgain').focus(); simonTrace('end-shown', { late: performance.now() - g.endT > g.endDelay + 400 });
 }
 
@@ -1325,7 +1358,7 @@ function simonTouch(s) {
   setTimeout(() => { const ok = S.gen === gen && simonActive(); simonTrace('advance-timer', { gen, now: S.gen, ok, act: simonActive(), ph: g.phase, st: g.step, run: g.running }); if (ok) simonPlay(); }, 700);
 }
 // v0.5.1 : série attendue au toucher (à l'envers au dernier tour en difficile)
-const simonReversed = (S) => !!run.simon.lastReversed && S.len === run.simon.target;
+const simonReversed = (S) => !!run.simon.reversedLen && S.len === run.simon.reversedLen;   // v0.7 Simon piège (moyen)
 function simonWant(S) { const q = run.simon.seq.slice(0, S.len); return simonReversed(S) ? q.reverse() : q; }
 function simonFail(s) {
   simonTrace('fail', { s, gen: g.simon?.gen, ph: g.simon?.phase });
@@ -1407,11 +1440,10 @@ function press(k) {
     if (step === 6) {
       clearVoice();
       g.lastGoodAt = performance.now();
-      sfx.confirm(); g.prob = Math.max(0.3, g.prob - 7.9); showProb(); flashModules('ok'); setStrip(`Étape 6/${NSTEPS} franchie`, 'Bien.', 'ok', 900);
+      sfx.confirm(); g.prob = Math.max(0.3, g.prob - 7.9); showProb(); flashModules('ok'); setStrip(`Étape ${g.idx}/${NSTEPS} franchie`, 'Bien.', 'ok', 900);
       voice('taunt_fini', { lie: true, now: true }); voice('taunt_couche2');
-      openTrap((run.trap + 1) % 2, 'keys');
-      nextStep(7, { holdStrip: 900 });
-    } else good(12);
+      advance();
+    } else good();
   } else {
     g.code = ''; bad(8);
     g.codeLockUntil = performance.now() + KEYPAD_LOCK_MS; g.lockLog = (g.lockLog || 0) + 1; $('#keypad')?.classList.add('locked');
@@ -1559,7 +1591,7 @@ function loop(now) {
     else if (g.phase === 'play' && g.step === 7 && g.k7?.phase === 'go') leds = Array(N).fill([LED.vert, 1]);   // v0.5.2 : le vrai signal
     else if (g.phase === 'play' && (g.step === 4 || g.step === 10)) leds = patchLeds(now);
     else if (g.phase === 'play' && g.step === 8 && run.tier === 'moyen') leds = cryptexLeds(now);
-    else if (g.phase === 'play') { const done = Math.round((g.step - 1) / NSTEPS * N); leds = Array.from({ length: N }, (_, i) => (i < done ? [LED.cyan, 0.45] : i === done && Math.floor(now / 300) % 2 ? [LED.ambre, 1] : null)); }
+    else if (g.phase === 'play') { const done = Math.round((g.idx - 1) / NSTEPS * N); leds = Array.from({ length: N }, (_, i) => (i < done ? [LED.cyan, 0.45] : i === done && Math.floor(now / 300) % 2 ? [LED.ambre, 1] : null)); }
     else if (g.phase === 'win') { const a = Math.floor(((Math.sin(now / 500) + 1) / 2) * N); leds = Array.from({ length: N }, (_, i) => (i <= a ? [LED.cyan, 0.8] : null)); }
     else if (g.phase === 'boom') leds = Array.from({ length: N }, () => (Math.floor(now / 90) % 2 ? [LED.rouge, 1] : null));
     else { const k = Math.floor(now / 900) % SIMON.STICKS; leds = Array(N).fill(null); scannerFrame(now % 900, { step: 900 / 16 }).forEach((v, i) => { if (v) leds[k * SIMON.LEDS + i] = ['#3d8bff', v / 255]; }); }
@@ -1682,7 +1714,7 @@ function init() {
         vqCur = saveCur; vqBusy = saveBusy;
         return { ok: cuts.length === 0 && heldOk && q.length === 1, cuts, held: heldOk, queued: q.length };
       },
-      skipTo(n) { if (q.get('debug') !== '1' && q.get('debug') !== '') return false; if (!g.running) return false; g.pressure.forEach(clearTimeout); g.pressure = []; clearVoice(); nextStep(n); return true; },
+      skipTo(n) { if (q.get('debug') !== '1' && q.get('debug') !== '') return false; if (!g.running) return false; g.pressure.forEach(clearTimeout); g.pressure = []; clearVoice(); g.idx = run.pos[n] ?? g.idx; nextStep(n); return true; },
       cablesHome, get patchReady() { return !!g.patchReady; }, straightCables() { straightCables(); },
       lockInfo: () => ({ until: g.codeLockUntil || 0, left: Math.max(0, (g.codeLockUntil || 0) - performance.now()), n: g.lockLog || 0, blockedPresses: g.lockedPresses || 0 }),
       forceSabotage(on) { if (on) startSabotage(); else endSabotage(); },
@@ -1692,7 +1724,7 @@ function init() {
       battery: () => ({ warnings: battTick.warnings || 0, pct: +batt.pct.toFixed(2), volts: +batt.volts.toFixed(2), level: batt.level, low: batt.low, why: batt.why, pack: PACK.name }), setBattery(p) { batt.set(p); battShow(true); }, battDip(k) { batt.dip(k); battShow(true); },
       sigDiff, lastSig, hint(l) { giveHint(l ?? g.hint + 1); }, ageStep(ms) { g.progressT -= ms; }, objective: () => ({ label: $('#objLabel').textContent, text: $('#objText').textContent, kind: $('#objective').className }),
       active: () => { const k = hintStep(); return k == null ? [] : MODULES[k].filter((sel) => $(sel)?.classList.contains('active-mod')); }, showTuto() { showTuto(null); },
-      goto(n) { if (g.phase === 'play') nextStep(n); },
+      goto(n) { if (g.phase === 'play') { g.idx = run.pos[n] ?? g.idx; nextStep(n); } },
       patchClock: () => (g.pclock ? { total: g.pclock.total, left: Math.round(patchClockLeft()), started: !!g.pclock.t0, expired: g.pclock.expired } : null),
       agePatchClock(ms) { if (g.pclock?.t0) g.pclock.t0 -= ms; },
       shakeLog: () => g.shakeLog.slice(), get shaking() { return !!g.shake; }, ageBars(ms) { if (g.barT0) g.barT0 -= ms; }, barsStarted: () => !!g.barT0,
