@@ -53,7 +53,7 @@ export const STRINGS = {
   END_TIME_VAL: '%d min %d s',
   END_HINTS: 'Indices utilisés',
   END_HINTS_VAL: '%d (−%d s)',
-  END_HINTS_LV: 'niveau 1 : %d · niveau 2 : %d · niveau 3 : %d',
+  END_HINTS_LV: 'N1 %d · N2 %d · N3 %d',
   END_ERRORS: 'Erreurs',
   END_ERRORS_VAL: '%d (−%d s)',
   END_STEP: 'Étape atteinte',
