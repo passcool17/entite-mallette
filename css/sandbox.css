@@ -249,3 +249,30 @@ a { color: var(--cyan); }
 .stick.solo { width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a3f45, #101214); border: 2px solid #000; color: var(--silk); }
 .stick.solo.done { background: var(--led-green); color: #000; }
 .hs-row { grid-template-columns: auto auto auto auto; gap: var(--s-2); }
+/* debug answer lives in the header: it never adds height to the case */
+.top { flex-wrap: wrap; }
+.top .dbg { margin: 0; font-size: 11px; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (orientation: portrait) { .top .dbg { order: 9; flex-basis: 100%; } }
+/* landscape fitter (sandbox.js fitLandscape) */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.lay-B .case { grid-template-areas: "lid base" "rulebox base" "actions base"; }
+  body.fit-1 .case, body.fit-2 .case { row-gap: 4px; }
+  body.fit-1 .lid, body.fit-1 .base, body.fit-2 .lid, body.fit-2 .base { padding: 6px; }
+  body.fit-1 .cyd2, body.fit-2 .cyd2 { font-size: 12.5px; line-height: 1.25; padding: 4px 8px; }
+  body.fit-1 .rulebox .rule, body.fit-2 .rulebox .rule, body.fit-1 .rulebox .hp, body.fit-2 .rulebox .hp { font-size: 11px; line-height: 1.3; }
+  body.fit-1 .top, body.fit-2 .top { margin-bottom: 4px; }
+  body.fit-1 .rules, body.fit-2 .rules { font-size: 12px; line-height: 1.25; gap: 1px; }
+  body.fit-2 .spk { transform: scale(.8); transform-origin: top center; }
+  body.fit-2 .jcol:nth-child(even) { margin-top: 6px; }
+  body.fit-2 .ledstick i { height: 7px; }
+  body.fit-2 .ports { padding: 2px 0; }
+  body.fit-2 .cyd1 .voice { font-size: 12px; }
+  body.fit-2 .msg { min-height: 0; margin: 0; }
+}
+@media (orientation: portrait), (max-width: 699px) { .case { grid-template-columns: minmax(0, 1fr); } }
+/* Final Handshake has 5 moves + up to 5 clues: tighter so portrait fits too */
+.ep-handshake .hs-row { padding-bottom: 0; }
+.ep-handshake .hs-row .keys { gap: 6px; }
+.ep-handshake .ports { padding: 0; }
+.ep-handshake .rules { font-size: 13px; line-height: 1.25; gap: 2px; }
+.ep-handshake .jcol:nth-child(even) { margin-top: 10px; }
