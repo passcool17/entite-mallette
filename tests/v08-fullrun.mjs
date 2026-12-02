@@ -66,11 +66,15 @@ const DRIVE = {
     }
   },
   async gaze(page, p) { for (const k of p.answer + '#') await page.click(`.keypad button:text-is("${k}")`); },
-  async clocklock(page, p) {
-    const digit = () => page.evaluate(() => +document.getElementById('tm').textContent.slice(-1));
-    for (let i = 0; i < 150 && (await digit()) !== p.answer; i++) await sleep(100);
-    await page.waitForTimeout(150);
-    await page.click('.key >> nth=0'); await page.click('.key >> nth=1');
+  async clocklock(page, p, step) {
+    // turn both keys right after the last digit becomes the answer (a slow remote page can miss a 1 s window: retry)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.waitForFunction((a) => +document.getElementById('tm').textContent.slice(-1) !== a, p.answer, { timeout: 15000, polling: 20 });
+      await page.waitForFunction((a) => +document.getElementById('tm').textContent.slice(-1) === a, p.answer, { timeout: 15000, polling: 20 });
+      await page.click('.key >> nth=0'); await page.click('.key >> nth=1');
+      await page.waitForTimeout(300);
+      if (await page.evaluate((s) => window.__entite08.R.idx !== s || window.__entite08.R.phase !== 'play' || window.__entite08.G.done, step)) return;
+    }
   },
   async lastcut(page, p) {
     const lit = () => page.evaluate((j) => document.querySelectorAll(`.jcol:nth-child(${j + 1}) .ledstick i.on`).length, p.answer.jack);
