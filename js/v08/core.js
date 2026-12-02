@@ -22,7 +22,7 @@ export function s(tag, attrs = {}) { const e = document.createElementNS(SVGNS, t
 
 // ---------- state ----------
 export const PENALTY_S = 10, BLINK_S = 30;
-export const G = { ep: null, seed: 0, p: null, view: null, deadline: 0, t0: 0, done: true, mistakes: 0, debug: false, cleanups: [], raf: 0 };
+export const G = { ep: null, seed: 0, p: null, view: null, deadline: 0, t0: 0, done: true, mistakes: 0, errPen: 0, debug: false, cleanups: [], raf: 0, campaign: null };
 export const onCleanup = (fn) => G.cleanups.push(fn);
 export function later(fn, ms) { const id = setTimeout(() => { if (!G.done) fn(); }, ms); onCleanup(() => clearTimeout(id)); return id; }
 export function every(fn, ms) { const id = setInterval(() => { if (!G.done) fn(); }, ms); onCleanup(() => clearInterval(id)); return id; }
@@ -128,12 +128,14 @@ export function startTimer(seconds) {
 export function setMsg(x, cls = '') { const m = document.getElementById('msg'); if (m) { m.textContent = x; m.className = 'msg ' + cls; } }
 export function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 export function wrong(target, penalty = PENALTY_S, msgKey = 'app.wrong') {
-  G.mistakes++; if (penalty) G.deadline -= penalty * 1000; sfx.bad();
+  G.mistakes++; G.errPen += penalty || 0; if (penalty) G.deadline -= penalty * 1000; sfx.bad();
   if (!G.view?.noMood) { mood('angry'); later(() => mood('calm'), 1500); }
   const m = t(msgKey, { s: penalty }); setMsg(m, 'bad'); announce(m); shake(target);
 }
 export function finish(win, why = '') {
-  if (G.done) return; G.done = true; cancelAnimationFrame(G.raf); stopSpeech();
+  if (G.done) return; G.done = true;
+  if (G.campaign) { stopSpeech(); for (const fn of G.cleanups.splice(0)) { try { fn(); } catch {} } return G.campaign(win, why); }   // v0.8 game: the runner decides
+  cancelAnimationFrame(G.raf); stopSpeech();
   for (const fn of G.cleanups.splice(0)) { try { fn(); } catch {} }
   const secs = Math.round((performance.now() - G.t0) / 1000);
   if (!G.view?.noMood) mood(win ? 'pleased' : 'angry'); (win ? sfx.good : sfx.bad)();
