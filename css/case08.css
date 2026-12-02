@@ -1,0 +1,18 @@
+/* v0.8 on the real case: only what the v0.7.5 stylesheet (css/app.css) does not already draw.
+   CYD2 hosts the épreuve's screen as DOM (the real CYD2 is a 240×320 TFT); clue sentences go to the objective banner (v0.7.5 "logic" rule). */
+.hw-bound { display: none; }
+.cyd2-v8 { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 14px 5px 4px; overflow: hidden;
+  font: 500 9px/1.25 var(--f-mono); color: #cfeeff; background: radial-gradient(circle at 50% 30%, #07202c, #02080c 75%); }
+.cyd2-v8 .c2-body { min-height: 0; overflow: hidden; display: grid; align-content: start; gap: 2px; }
+.cyd2-v8 .panel-label { margin: 0; font: 700 7px/1.2 var(--f-tech); letter-spacing: .14em; text-transform: uppercase; color: #7ad7ff; }
+.cyd2-v8 .legend, .cyd2-v8 .c2-note { margin: 0; font-size: 7px; line-height: 1.25; color: #7b93a3; }
+.cyd2-v8 .log { display: grid; gap: 2px; }
+.cyd2-v8 .line { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 12px/1 var(--f-mono); letter-spacing: .12em; color: #e9f8ff; }
+.cyd2-v8 .pegs { display: inline-flex; gap: 2px; align-items: center; min-width: 0; }
+.cyd2-v8 .peg { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.cyd2-v8 .peg.x { background: #36f08a; box-shadow: 0 0 4px #36f08a; }
+.cyd2-v8 .peg.m { border: 1.5px solid #ffb020; }
+.cyd2-v8 .peg.none { width: auto; height: auto; border-radius: 0; color: #7b93a3; font-size: 9px; }
+.cyd2-v8 .c2-entry { flex: none; text-align: center; font: 700 14px/1 var(--f-mono); letter-spacing: .1em; color: #62d6ff; padding: 3px 0; border-top: 1px solid #12394c; }
+.cyd2-v8 .c2-entry.locked { color: #ff3b30; font-size: 9px; letter-spacing: .06em; }
+body.obj-long .obj-text { -webkit-line-clamp: 7; }
