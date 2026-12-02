@@ -1,13 +1,18 @@
-// Épreuve 5 « Word Lock » (IDEES #10 Wordle Dials, replaces Tuning Fork): CYD 2 lists 8 candidate words, one opens the lock.
+// Épreuve 5 « Word Lock » (IDEES #10 Wordle Dials, replaces Tuning Fork): CYD 2 lists 10 look-alike words, one opens the lock.
 // Turn E1 to pick a word, press E1 to try it. Bars 1–5 answer letter by letter: green = right letter, right place;
 // yellow = in the word, elsewhere; dark = not in the word. 3 tries.
 // Exhaustive solver: (1) exactly 1 word opens; (2) a perfect player can ALWAYS find it within 3 tries whatever the secret
 // (game-tree search over the list); (3) NOT always within 2 (it needs thinking); (4) the first pick matters: some first
-// picks lose that guarantee. Words have 5 different letters, so the feedback is never ambiguous.
-import { generateWith } from './rng.js';
+// picks lose that guarantee; (5) NO EARLY OPEN: along every sensible path (only guarantee-keeping guesses) the lock
+// opens on try 3, never before — so a sensible player always uses all 3 tries (luck only helps a reckless guess).
+// Words have 5 different letters, so the feedback is never ambiguous.
+// Runtime: zero rerolls. Valid (list, secret) sets are precomputed offline by tools/build-wordlock.mjs into
+// wordlock-sets.js (indices into POOL — POOL must never be reordered; append only, then rebuild).
+import { makeRng } from './rng.js';
+import { SETS } from './wordlock-sets.js';
 
 export const ID = 'wordlock';
-export const TRIES = 3, SHOW = 8;
+export const TRIES = 3, SHOW = 10, NEAR = 5;
 export const POOL = (
   'about above actor acute adopt after again agent alert alien align alone alter angel anger angle angry ankle apron arise ' +
   'aside audio baker basic beach begin being below bench birth black blade blame bland blast blind block blond board ' +
@@ -49,17 +54,27 @@ export function firstOk(list, S, g, k) {
 export function answers(p) { return p.words.slice(); }
 export function isValid(p, w) { return w === p.answer; }
 export function check(p, w) { return isValid(p, w); }
+export function decode(e) { const [ws, a] = e.split(';'); const words = ws.split(',').map((x) => POOL[parseInt(x, 36)]); return { words, answer: words[parseInt(a, 36)] }; }
 export function generate(seed) {
-  return generateWith(seed, 0x30d1, 4000, (g) => {
-    // a family of look-alike words (they share letters with one base word), so one guess never splits them all
-    const base = g.pick(POOL);
-    const near = POOL.filter((w) => w !== base && feedback(w, base).reduce((a, x) => a + x, 0) >= 4);
-    if (near.length < SHOW - 1) return null;
-    const words = [base, ...g.shuffle(near).slice(0, SHOW - 1)].sort();
-    const answer = words[Math.floor(g.r() * SHOW)];
-    const p = { id: ID, words, answer, budget: TRIES };
-    return extraCheck(p) ? null : p;
-  });
+  const g = makeRng(seed, 0x30d1);
+  return { id: ID, ...decode(SETS[g.int(SETS.length)]), budget: TRIES, seed: seed >>> 0, tries: 1 };
+}
+// offline builder (tools/build-wordlock.mjs): one random look-alike family → every secret that passes extraCheck
+export function candidates(g) {
+  const base = g.pick(POOL);
+  const near = POOL.filter((w) => w !== base && feedback(w, base).reduce((a, x) => a + x, 0) >= NEAR);
+  if (near.length < SHOW - 1) return [];
+  const words = [base, ...g.shuffle(near).slice(0, SHOW - 1)].sort();
+  if (!solvable(words, words, TRIES) || solvable(words, words, TRIES - 1)) return [];
+  return words.map((answer) => ({ id: ID, words, answer, budget: TRIES })).filter((p) => !extraCheck(p));
+}
+const cls = (S, g, sec) => { const k = key(g, sec); return S.filter((s) => s !== g && key(g, s) === k); };
+// true when EVERY guarantee-keeping path needs all k tries to open on `sec`
+export function noEarly(L, S, sec, k) {
+  if (k === 1) return true;
+  if (S.length === 1) return false;
+  for (const g of L) { if (!firstOk(L, S, g, k)) continue; if (g === sec) return false; if (!noEarly(L, cls(S, g, sec), sec, k - 1)) return false; }
+  return true;
 }
 export function extraCheck(p) {
   const { words: L } = p;
@@ -72,5 +87,6 @@ export function extraCheck(p) {
   if (goodFirst < 2) return 'only one safe first pick (too harsh)';
   // every word must share letters with others (no word that is useless noise)
   for (const w of L) if (!L.some((o) => o !== w && [...w].some((c) => o.includes(c)))) return 'isolated word';
+  if (!noEarly(L, L, p.answer, TRIES)) return 'a sensible player can open it before try 3';
   return null;
 }

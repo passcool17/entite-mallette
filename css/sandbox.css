@@ -233,8 +233,8 @@ a { color: var(--cyan); }
 /* v0.8 round 2: Word Lock, Bar Flip, Liar glow, Handshake joystick */
 :root { --led-teal: #2ee6d6; }
 .c-teal { color: var(--led-teal); }
-.wl-list { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.wl-list li { font: 600 14px var(--f-mono); letter-spacing: .08em; text-align: center; padding: 3px 0; border: 1px solid #12394a; border-radius: 4px; }
+.wl-list { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(4.6em, 1fr)); gap: 3px; }
+.wl-list li { font: 600 13px var(--f-mono); letter-spacing: 0; text-align: center; padding: 3px 0; border: 1px solid #12394a; border-radius: 4px; }
 .wl-list li.sel { border-color: var(--cyan); background: #0c2a38; color: #fff; }
 .wl-list li.tried { opacity: .55; text-decoration: line-through; }
 .wl-log { display: flex; flex-wrap: wrap; gap: 4px 10px; min-height: 0; }

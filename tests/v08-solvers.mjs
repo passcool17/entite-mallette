@@ -2,7 +2,7 @@
 // For every seed: the generator's puzzle has EXACTLY ONE valid player input among ALL possible inputs,
 // that input is the stored answer, and check() accepts it and rejects every other input.
 // Round-based épreuves (ROUNDED) are checked round by round. extraCheck() adds per-épreuve fairness rules.
-// Usage: node tests/v08-solvers.mjs [N] [id,id,…]
+// Usage: node tests/v08-solvers.mjs [N] [id,id,…|all] [from=0]   (seeds from..from+N-1, for chunked runs)
 import * as codebreaker from '../js/v08/ep-codebreaker.js';
 import * as liar from '../js/v08/ep-liar.js';
 import * as nextinline from '../js/v08/ep-nextinline.js';
@@ -17,7 +17,8 @@ import * as lastcut from '../js/v08/ep-lastcut.js';
 import * as handshake from '../js/v08/ep-handshake.js';
 
 const N = +(process.argv[2] || 10000);
-const only = process.argv[3] ? process.argv[3].split(',') : null;
+const only = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null;
+const FROM = +(process.argv[4] || 0);
 const EPS = [codebreaker, liar, nextinline, jacklogic, wordlock, barflip, simon, safecracker, gaze, clocklock, lastcut, handshake]
   .filter((e) => !only || only.includes(e.ID));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -25,7 +26,7 @@ let fails = 0;
 const fail = (...m) => { fails++; if (fails < 30) console.log('FAIL', ...m); };
 for (const ep of EPS) {
   const t0 = Date.now(); let maxTries = 0, inputs = 0; const ans = {};
-  for (let s = 0; s < N; s++) {
+  for (let s = FROM; s < FROM + N; s++) {
     let p;
     try { p = ep.generate(s); } catch (e) { fail(ep.ID, s, e.message); continue; }
     maxTries = Math.max(maxTries, p.tries);
@@ -44,7 +45,7 @@ for (const ep of EPS) {
     if (ep === liar && liar.consistentWorlds(p).length !== 1) fail('liar world', s);
     const k = JSON.stringify(p.answer.colour ?? p.answer); ans[k] = (ans[k] || 0) + 1;
   }
-  console.log(`${ep.ID}: seeds 0..${N - 1}, up to ${inputs} inputs each checked, max rerolls ${maxTries}, distinct answers ${Object.keys(ans).length}, ${Date.now() - t0} ms`);
+  console.log(`${ep.ID}: seeds ${FROM}..${FROM + N - 1}, up to ${inputs} inputs each checked, max rerolls ${maxTries}, distinct answers ${Object.keys(ans).length}, ${Date.now() - t0} ms`);
 }
 console.log(fails ? `V08-SOLVERS FAIL (${fails})` : `V08-SOLVERS PASS`);
 process.exit(fails ? 1 : 0);

@@ -16,7 +16,8 @@ async function playIntro() {
 
 function renderGame(ep, seed, debug) {
   const V = VIEWS[ep];
-  Object.assign(G, { ep, seed, debug, view: V, p: EPS[ep].generate(seed), mistakes: 0, done: true, cleanups: [] });
+  const g0 = performance.now(), p = EPS[ep].generate(seed);
+  Object.assign(G, { ep, seed, debug, view: V, p, genMs: performance.now() - g0, mistakes: 0, done: true, cleanups: [] });
   const T = typeof V.time === 'function' ? V.time(G.p) : V.time; G.time = T;
   document.title = `${t(ep + '.title')} — ${t('app.sandbox')}`;
   const app = document.getElementById('app'); app.replaceChildren();
