@@ -273,7 +273,7 @@ function renderIndex() {
   const app = $app(); app.replaceChildren();
   app.append(h('header', { class: 'top' }, h('span', { class: 'tag' }, t('app.sandbox')), h('h1', {}, t('app.title'))),
     h('p', { class: 'rule' }, t('app.pick')),
-    BATCHES.map((b, i) => [h('h2', { class: 'panel-label' }, t('app.batch', { n: i + 1 })),
+    ...BATCHES.flatMap((b, i) => [h('h2', { class: 'panel-label' }, t('app.batch', { n: i + 1 })),
       h('ul', { class: 'list' }, b.map((ep) => h('li', {}, h('strong', {}, t(ep + '.title')), h('span', { class: 'rule' }, t(ep + '.rule')),
         h('div', { class: 'seeds' }, DEMO_SEEDS.map((s) => h('a', { href: url(ep, s) }, t('app.seed', { seed: s })))))))]));
 }
