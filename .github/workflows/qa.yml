@@ -1,4 +1,5 @@
-# Contrôle qualité automatique : partie complète, étapes 0 à 12.
+# Contrôle qualité automatique de la v0.8 sur la valise 2D.
+# Solveurs 0..999, puis 2 parties complètes (graines 1 et 3) dans le navigateur.
 # Tout échec (exit ≠ 0) rend la coche rouge.
 name: QA
 
@@ -8,9 +9,9 @@ on:
 
 jobs:
   fullrun:
-    name: full-run 0–12
+    name: v0.8 case QA
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,7 +28,7 @@ jobs:
       - name: Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Full-run QA
+      - name: QA solvers + full-run
         env:
           CI: 'true'
         run: |

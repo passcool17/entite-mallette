@@ -2,9 +2,9 @@
   "name": "entite-mallette",
   "private": true,
   "type": "module",
-  "description": "Outils de test (Playwright). Pas utilisé par le jeu servi sur GitHub Pages.",
+  "description": "Outils de test (Playwright). Pas utilis\u00e9 par le jeu servi sur GitHub Pages.",
   "scripts": {
-    "qa": "node tests/v070-logic.mjs && node tests/fullrun.mjs --qa"
+    "qa": "node tests/v08-solvers.mjs 1000 && node tests/v08-fullrun.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1"
