@@ -276,3 +276,5 @@ a { color: var(--cyan); }
 .ep-handshake .ports { padding: 0; }
 .ep-handshake .rules { font-size: 13px; line-height: 1.25; gap: 2px; }
 .ep-handshake .jcol:nth-child(even) { margin-top: 10px; }
+.bf-wire { margin: 2px 0; font-size: 13px; }
+.bf-map { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); gap: 0 10px; font: 500 13px var(--f-mono); white-space: nowrap; }
