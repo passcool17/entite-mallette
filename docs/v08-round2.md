@@ -21,3 +21,4 @@ Old files `ep-tuning.js` / `ep-maze.js` are kept (not deleted), just not wired.
 - `node tests/v08-solvers.mjs 10000` → PASS, all 12 (exactly 1 valid input per seed / per round).
 - Layout audit (measure.mjs): 12 épreuves × seeds 1, 3 × debug off/on → 915x412: 0/48 scroll; 412x915: 0 scroll, 0 x-overflow; console clean.
 - Live play (play-all.mjs): 12 × seeds 1, 3 × both sizes, all Defused after a wrong move, 0 tap targets < 44 px, console clean.
+- Main game fullrun `--qa`, seeds 0–38 in 8 chunks of ≤5 (logs /workspace/qa/entite-mallette/v0.8/fullrun-0-38/): FULLRUN PASS in all 8, 3019 checks PASS, 0 FAIL (seed 16 included).
