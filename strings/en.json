@@ -307,5 +307,8 @@
   "case.rule.safecracker": "E1, E2, E3 are the 3 dials (1 to 20). Turn a dial, press it to listen: clicks LEFT = too low, clicks RIGHT = too high, a chime from both = open. Open all 3 within 18 listens: hatch B opens.",
   "case.rule.gaze": "The left voice and the right voice each read 4 digits. Watch where the eye looks before they start: type that voice's 4 digits on the keypad, then #. Joystick press = hear them again.",
   "case.rule.lastcut": "Each clue rules cables OUT. Pull the one cable left out of its jack (tap or drag it), but only while the bars show their last 2 lights. Too early or the wrong cable: −10 s.",
-  "case.rule.handshake": "Do the 5 moves in the one order the clues allow: keys I + II together, pull the black cable from jack 5, press E5, press the joystick, flip TRANSMIT (lift its cover first). Each right move lights a bar green. A wrong move resets (−10 s)."
+  "case.rule.handshake": "Do the 5 moves (list on CYD 2) in the one order the clues allow. Right move = a green bar. Wrong move = reset, −10 s.",
+  "case.wl.panel": "WORDS",
+  "case.bf.panel": "COLOURS",
+  "case.hs.moves": "Keys I+II · black cable out · E5 · joystick press · TRANSMIT"
 }

@@ -42,3 +42,5 @@ body.obj-long .obj-text { -webkit-line-clamp: 7; }
 .cyd1.cue-red .screen { box-shadow: inset 0 0 0 2px #3a0503, 0 0 22px rgb(255 59 48 / .5); }
 .trap.sel .trap-door { box-shadow: 0 0 0 2px rgb(98 214 255 / .55), 0 0 14px rgb(98 214 255 / .35); }
 .enc.done .knob { box-shadow: 0 0 0 2px #36f08a, 0 0 12px rgb(54 240 138 / .6); }
+/* long clues (word list, rules) in portrait: up to 8 lines in the banner; the case zooms down a little to keep 0 scroll */
+@media (orientation: portrait) { body.obj-long .obj.long .obj-text { max-height: calc(8 * 1.22em); } }

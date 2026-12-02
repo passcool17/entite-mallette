@@ -59,7 +59,7 @@ export const CASE = {
     banner(p) { return `${t('case.wl.words')}: ${p.words.map((w) => w.toUpperCase()).join(' · ')}`; },
     screen(p) {
       this.log = h('div', { class: 'wl-log', 'aria-live': 'polite' });
-      return h('div', {}, label(t('wordlock.panel')), big(p.words[0].toUpperCase(), 'c2wl'), note('', 'c2wlTries'), this.log);
+      return h('div', {}, label(t('case.wl.panel')), big(p.words[0].toUpperCase(), 'c2wl'), note('', 'c2wlTries'), this.log);
     },
     controls(p) {
       const V = this; let i = 0, left = p.budget; const tried = new Set();
@@ -83,7 +83,7 @@ export const CASE = {
   barflip: {
     banner(p) { return `${t('barflip.wire.' + p.wiring)}  ${t('case.bf.cycle')}`; },
     screen(p) {
-      return h('div', {}, label(t('barflip.panel')), h('div', { class: 'c2-map' }, Array.from({ length: p.n }, (_, j) => h('div', {}, `J${j + 1} → ${EPS.barflip.reach(p, j).map((x) => x + 1).join('+')}`))), note('', 'c2bfLeft'));
+      return h('div', {}, label(t('case.bf.panel')), h('div', { class: 'c2-map' }, Array.from({ length: p.n }, (_, j) => h('div', {}, `J${j + 1} → ${EPS.barflip.reach(p, j).map((x) => x + 1).join('+')}`))), note('', 'c2bfLeft'));
     },
     controls(p) {
       const B = EPS.barflip; let bars = p.start.slice(), left = p.budget;
@@ -197,7 +197,7 @@ export const CASE = {
   // 12 · the 5 moves on the real case: keys I+II, pull the black cable from jack 5, press E5, press the joystick, real TRANSMIT
   handshake: {
     banner(p) { return p.clues.map((c, k) => `${k + 1}. ${this.clue(c)}`).join('  '); },
-    screen(p) { return h('div', {}, label(t('handshake.panel')), big('0/5', 'c2hs'), note(t('case.rulesInBanner', { n: p.clues.length }))); },
+    screen(p) { return h('div', {}, label(t('handshake.panel')), big('0/5', 'c2hs'), note(t('case.hs.moves'))); },
     controls(p) {
       let step = 0;
       const bay = patchBay(['purple'], { onPort: () => {}, onJack: (j) => { const pl = bay.plugged; if (pl[0] !== j) return; pl[0] = null; bay.plugged = pl; act('cable'); } });

@@ -40,7 +40,7 @@ function fitObj() {
   const el = $('#objText'); if (!el) return;
   el.style.fontSize = ''; el.style.webkitLineClamp = 'unset'; el.style.display = 'block'; el.style.overflow = 'hidden';
   const fits = () => el.scrollHeight <= el.clientHeight + 1; let fs = parseFloat(getComputedStyle(el).fontSize) || 12;
-  for (let i = 0; i < 10 && !fits() && fs > 9.5; i++) { fs -= 0.5; el.style.fontSize = `${fs}px`; }
+  for (let i = 0; i < 12 && !fits() && fs > 9; i++) { fs -= 0.5; el.style.fontSize = `${fs}px`; }
 }
 let fitLock = false;
 function fitPlayfield() {   // v0.7.5 rule: if the page overflows, the case is zoomed down a little (floor 0.72)
