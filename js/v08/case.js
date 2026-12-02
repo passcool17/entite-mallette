@@ -6,8 +6,8 @@ import { EPS, VIEWS } from './views.js';
 import { CASE } from './case-views.js';
 import { CASEHW } from './case-hw.js';
 import { hintText, HINT_COST, AUTO_HINT_MS } from './hints.js';
-import { createEye } from '../eye.js?v=0.7.5';
-import { EYE } from '../eye-config.js?v=0.7.5';
+import { createEye } from '../eye.js?v=0.8.0';
+import { EYE } from '../eye-config.js?v=0.8.0';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);

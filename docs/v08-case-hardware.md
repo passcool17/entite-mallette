@@ -28,3 +28,7 @@ ARM (blue cover, then lever) starts the one shared clock (8:00), as in v0.7.5.
 3. **CYD 1 colour cue (Simon)**: eye tint green / red.
 4. **Long texts**: the sim puts long clues in the objective banner (Pascal: "Longs textes dans la bannière, ok"). The case has no banner: the CYD 2 needs pages (joystick up/down) or the OLED. To decide later.
 5. Glow (bars 1/5 with the voice) still waits for Pascal's OK outside Liar.
+
+## Glow (bars 1 and 5 with the voice)
+
+Pascal has approved the speaker glow on bars 1 and 5 also outside Liar (intro, puzzles that do not use the bars, and between puzzles). The firmware lives on Élec’s branch `bot/v08-bars-glow` (c850775). This web sim already glows bars 1 and 5 during Liar. The extra glow moments are not wired here yet. **No firmware edit in this repo.**

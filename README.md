@@ -21,12 +21,30 @@ Archive figée de la v0.3.2 (commit 5e9d940, avant la refonte : trois trappes, t
 Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : https://passcool17.github.io/entite-mallette-v054/
 (dépôt passcool17/entite-mallette-v054, cache séparé `entite-mallette-v054-0.5.4`).
 
+Archive figée de la v0.7.5 (commit ec1cf1b, dernier parcours en 12 étapes de l’ancienne série, en français) : https://passcool17.github.io/entite-mallette-v075/
+(dépôt passcool17/entite-mallette-v075, cache séparé `entite-mallette-v075-0.7.5`).
+
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.8.0 (2 déc. 2026) — les 12 nouvelles épreuves sur la valise 2D
+
+État : en ligne (cache `entite-mallette-v0.8.0-case`, imports `?v=0.8.0`). Go de Pascal le 2 déc. à 16 h 12 (« go en ligne »), après « Oui, bonne direction, go pour les 10 autres épreuves ». La v0.7.5 est gardée telle quelle dans Prototypes (archive `entite-mallette-v075`). Le service worker garde les caches des archives `v015-` à `v075-`.
+
+- Le jeu (`index.html`, `js/v08/case.js`) se joue **sur le simulateur 2D de la vraie valise** (même plan que la v0.7.5 : œil, câbles, prises, barrettes, molettes, clavier, joystick, trappes A/B, clés I/II, ARM / TRANSMIT, CYD 2). Ce n’est plus un bac à sable à cartes.
+- Les 12 épreuves, dans l’ordre de la ronde 3 : 1 Code Breaker, 2 Liar, 3 Next in Line, 4 Jack Logic, 5 Word Lock, 6 Bar Flip, 7 Safecracker, 8 Simon, 9 Gaze, 10 Clock Lock, 11 Last-Second Cut, 12 Final Handshake. Difficulté moyenne seulement.
+- Une seule horloge de 8 min, lancée par ARM (capot bleu, puis levier). Indices comme en v0.7.5 (niveau 1 gratuit, auto après 45 s ; 2 = −15 s ; 3 = −30 s). Écran de fin : temps depuis ARM, indices, erreurs, étape atteinte, graine.
+- TRANSMIT avant l’épreuve 12 = piège (−8 s). Le vrai envoi est un des 5 gestes de Final Handshake.
+- Trappes et clés utilisées : Liar (portes A/B), Safecracker (la trappe B s’ouvre en récompense, cadrans 1 à 20), Clock Lock et Handshake (clés I+II ensemble).
+- Câble noir : la barre s’allume en violet, le texte dit « black ». Les longs textes vont dans le bandeau. Textes joueur en anglais dans `strings/en.json` (le français viendra ensuite). Pas de nouvel enregistrement.
+- `?seed=N` fixe la partie ; `?debug=1` affiche la réponse sur le CYD 2.
+- Halo des barrettes 1 et 5 avec la voix (go de Pascal) : déjà en place pour Liar. Pour l’intro, les pauses et les épreuves sans barrettes, le miroir est côté Électronique (`bot/v08-bars-glow`, c850775). Pas de modification du micrologiciel ici. Notes : `docs/v08-case-hardware.md`.
+- Prochaines étapes : traduction française, enregistrements Voix, et le halo web hors Liar.
+
+## Version 0.7.5 (1er déc. 2026) — voix `patch_cote` réenregistrée
 ## Version 0.7.5 (1er déc. 2026) — voix `patch_cote` réenregistrée
 
-État : en ligne (cache `entite-mallette-v0.7.5`, imports `?v=0.7.5`). Go de Pascal le 1er déc. à 14 h 20 (« go version A pour côte à côte »). Pas d’archive Prototypes : même jeu que la 0.7.4, seulement le nouveau MP3 de `patch_cote`. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
+État : remplacée par la 0.8.0, archive figée à https://passcool17.github.io/entite-mallette-v075/ (cache `entite-mallette-v075-0.7.5`). Go de Pascal le 1er déc. à 14 h 20 (« go version A pour côte à côte »).
 
 - `voix/patch_cote.mp3` (« côte à côte. ») est le réenregistrement de Voix, copié tel quel, à environ −17,7 LUFS, au même niveau que l’intro. Elle n’est plus marquée faible.
 

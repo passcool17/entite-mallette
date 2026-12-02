@@ -1,7 +1,7 @@
 {
   "name": "La mallette de l’Entité",
   "short_name": "Entité",
-  "description": "Mallette d’espion sous l’œil de l’Entité : elle dicte, elle ment, elle presse.",
+  "description": "Twelve trials on the real 2D case, one 8-minute clock, under the Entity’s eye. English for now.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
