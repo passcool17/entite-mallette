@@ -7,8 +7,8 @@ import * as codebreaker from '../js/v08/ep-codebreaker.js';
 import * as liar from '../js/v08/ep-liar.js';
 import * as nextinline from '../js/v08/ep-nextinline.js';
 import * as jacklogic from '../js/v08/ep-jacklogic.js';
-import * as tuning from '../js/v08/ep-tuning.js';
-import * as maze from '../js/v08/ep-maze.js';
+import * as wordlock from '../js/v08/ep-wordlock.js';
+import * as barflip from '../js/v08/ep-barflip.js';
 import * as simon from '../js/v08/ep-simon.js';
 import * as safecracker from '../js/v08/ep-safecracker.js';
 import * as gaze from '../js/v08/ep-gaze.js';
@@ -18,7 +18,7 @@ import * as handshake from '../js/v08/ep-handshake.js';
 
 const N = +(process.argv[2] || 10000);
 const only = process.argv[3] ? process.argv[3].split(',') : null;
-const EPS = [codebreaker, liar, nextinline, jacklogic, tuning, maze, simon, safecracker, gaze, clocklock, lastcut, handshake]
+const EPS = [codebreaker, liar, nextinline, jacklogic, wordlock, barflip, simon, safecracker, gaze, clocklock, lastcut, handshake]
   .filter((e) => !only || only.includes(e.ID));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let fails = 0;

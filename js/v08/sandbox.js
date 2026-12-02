@@ -17,11 +17,12 @@ async function playIntro() {
 function renderGame(ep, seed, debug) {
   const V = VIEWS[ep];
   Object.assign(G, { ep, seed, debug, view: V, p: EPS[ep].generate(seed), mistakes: 0, done: true, cleanups: [] });
+  const T = typeof V.time === 'function' ? V.time(G.p) : V.time; G.time = T;
   document.title = `${t(ep + '.title')} — ${t('app.sandbox')}`;
   const app = document.getElementById('app'); app.replaceChildren();
   app.append(
     h('header', { class: 'top' }, h('span', { class: 'tag' }, t('app.sandbox')), h('h1', {}, t(ep + '.title')), h('span', { class: 'seed' }, t('app.seed', { seed })),
-      h('span', { class: 'tm1637', id: 'tm', role: 'timer', 'aria-label': t('app.timer') }, fmt(V.time))),
+      h('span', { class: 'tm1637', id: 'tm', role: 'timer', 'aria-label': t('app.timer') }, fmt(T))),
     h('div', { class: 'case ep-' + ep },
       h('section', { class: 'lid', 'aria-label': t('app.lid') },
         speaker('L'),
@@ -44,8 +45,8 @@ function renderGame(ep, seed, debug) {
   const ov = h('div', { class: 'overlay', id: 'start' },
     h('div', { class: 'card' }, h('h2', {}, t(ep + '.title')), h('p', {}, t(ep + '.rule')),
       t(ep + '.hp') !== ep + '.hp' ? h('p', { class: 'hp' }, t(ep + '.hp')) : null,
-      h('p', { class: 'rule' }, t('app.startHint', { s: V.time })),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => { audio(); ov.remove(); startTimer(V.time); V.onStart?.(G.p); playIntro(); } }, t('app.start'))));
+      h('p', { class: 'rule' }, t('app.startHint', { s: T })),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => { audio(); ov.remove(); startTimer(T); V.onStart?.(G.p); playIntro(); } }, t('app.start'))));
   document.body.append(ov); ov.querySelector('button').focus();
 }
 

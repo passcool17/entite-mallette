@@ -230,3 +230,22 @@ a { color: var(--cyan); }
   .joy.four .stick { width: 56px; height: 56px; }
 }
 .hint { font-size: 13px; color: var(--silk); margin: 0; min-height: 1.3em; }
+/* v0.8 round 2: Word Lock, Bar Flip, Liar glow, Handshake joystick */
+:root { --led-teal: #2ee6d6; }
+.c-teal { color: var(--led-teal); }
+.wl-list { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.wl-list li { font: 600 14px var(--f-mono); letter-spacing: .08em; text-align: center; padding: 3px 0; border: 1px solid #12394a; border-radius: 4px; }
+.wl-list li.sel { border-color: var(--cyan); background: #0c2a38; color: #fff; }
+.wl-list li.tried { opacity: .55; text-decoration: line-through; }
+.wl-log { display: flex; flex-wrap: wrap; gap: 4px 10px; min-height: 0; }
+.wl-log .line { display: inline-flex; gap: 2px; font: 600 13px var(--f-mono); }
+.wl-l.f2 { background: var(--led-green); color: #000; padding: 0 2px; border-radius: 2px; }
+.wl-l.f1 { background: var(--led-yellow); color: #000; padding: 0 2px; border-radius: 2px; }
+.wl-l.f0 { color: #5a7480; padding: 0 2px; }
+.bf-cycle { font: 600 14px var(--f-mono); margin: 2px 0; }
+.glowrow .jcol:nth-child(even) { margin-top: 0; }
+.glowrow .jnum { font-size: 10px; }
+.joywrap { display: grid; justify-items: center; gap: 2px; }
+.stick.solo { width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a3f45, #101214); border: 2px solid #000; color: var(--silk); }
+.stick.solo.done { background: var(--led-green); color: #000; }
+.hs-row { grid-template-columns: auto auto auto auto; gap: var(--s-2); }

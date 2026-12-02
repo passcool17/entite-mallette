@@ -73,17 +73,17 @@ export function pulse(side, on) {
 }
 export function blip(side, ms = 350) { pulse(side, true); setTimeout(() => pulse(side, false), ms); }
 let speakToken = 0;
-export function stopSpeech() { speakToken++; try { speechSynthesis.cancel(); } catch {} pulse(null, false); document.querySelectorAll('.bubble').forEach((b) => b.classList.remove('on')); }
+export function stopSpeech() { speakToken++; try { speechSynthesis.cancel(); } catch {} pulse(null, false); G.view?.speak?.(null, false); document.querySelectorAll('.bubble').forEach((b) => b.classList.remove('on')); }
 // TTS cannot be panned: a side line gets a whole-channel chirp on that side + the speaker pulse + its bubble.
 // On the real case the voice clip itself goes to that amp only (Électronique's L-only / R-only hooks).
 export function say(text, side = null, bubbleKey = side) {
   const my = speakToken;
   return new Promise((done) => {
     if (side) sfx.side(side);
-    pulse(side, true);
+    pulse(side, true); G.view?.speak?.(side, true);
     const bubble = bubbleKey && document.querySelector(`.bubble[data-b="${bubbleKey}"]`); if (bubble) bubble.classList.add('on');
     let ended = false;
-    const end = () => { if (ended) return; ended = true; if (my === speakToken) { pulse(side, false); if (bubble) bubble.classList.remove('on'); } done(); };
+    const end = () => { if (ended) return; ended = true; if (my === speakToken) { pulse(side, false); G.view?.speak?.(side, false); if (bubble) bubble.classList.remove('on'); } done(); };
     const fallback = Math.min(9000, 500 + text.length * 60);
     setTimeout(() => {
       if (my !== speakToken) return end();

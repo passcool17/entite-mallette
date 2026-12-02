@@ -6,8 +6,8 @@ import * as codebreaker from './ep-codebreaker.js';
 import * as liar from './ep-liar.js';
 import * as nextinline from './ep-nextinline.js';
 import * as jacklogic from './ep-jacklogic.js';
-import * as tuning from './ep-tuning.js';
-import * as maze from './ep-maze.js';
+import * as wordlock from './ep-wordlock.js';
+import * as barflip from './ep-barflip.js';
 import * as simon from './ep-simon.js';
 import * as safecracker from './ep-safecracker.js';
 import * as gazeEp from './ep-gaze.js';
@@ -15,8 +15,8 @@ import * as clocklock from './ep-clocklock.js';
 import * as lastcut from './ep-lastcut.js';
 import * as handshake from './ep-handshake.js';
 
-export const EPS = { codebreaker, liar, nextinline, jacklogic, tuning, maze, simon, safecracker, gaze: gazeEp, clocklock, lastcut, handshake };
-export const BATCHES = [['codebreaker', 'liar', 'nextinline'], ['jacklogic', 'tuning', 'maze'], ['simon', 'safecracker', 'gaze'], ['clocklock', 'lastcut', 'handshake']];
+export const EPS = { codebreaker, liar, nextinline, jacklogic, wordlock, barflip, simon, safecracker, gaze: gazeEp, clocklock, lastcut, handshake };
+export const BATCHES = [['codebreaker', 'liar', 'nextinline'], ['jacklogic', 'wordlock', 'barflip'], ['simon', 'safecracker', 'gaze'], ['clocklock', 'lastcut', 'handshake']];
 const col = (c) => t('colour.' + c);
 const rules = (items) => h('ol', { class: 'rules' }, items.map((x) => h('li', {}, x)));
 
@@ -62,7 +62,11 @@ export const VIEWS = {
         if (liar.check(p, sel)) { door.classList.add('open'); return finish(true); }
         door.classList.add('boom'); wrong(door); later(() => door.classList.remove('boom'), 1200);
       };
-      return [h('p', { class: 'rule' }, t('liar.rule')), h('p', { class: 'hp' }, t('app.headphones')),
+      // Électronique's firmware glow (bot/v08-bars-glow): bar 1 glows teal while the LEFT channel speaks, bar 5 for the RIGHT.
+      // Bars 1 and 5 have no other role here; bars 2–4 stay dark. The glow follows the sound, never the truth.
+      const row = jackRow({ sockets: false }); row.el.classList.add('glowrow');
+      this.speak = (side, on) => { if (side === 'L' || side == null) row.setBar(0, on ? 8 : 0, 'teal'); if (side === 'R' || side == null) row.setBar(4, on ? 8 : 0, 'teal'); };
+      return [h('p', { class: 'rule' }, t('liar.rule')), h('p', { class: 'hp' }, t('app.headphones')), row.el,
         h('div', { class: 'doors' }, dA, dB), hint,
         joystick(['left', 'right'], (d) => pick(d === 'left' ? 'A' : 'B'), open)];
     },
@@ -96,7 +100,7 @@ export const VIEWS = {
   },
 
   jacklogic: {
-    time: 120,
+    time: (p) => 60 + 15 * p.clues.length,   // 4 rules → 120 s, 5 → 135 s, 6 → 150 s
     answerText: (p) => p.answer.map((c) => col(jacklogic.COLOURS[c])).join(' · '),
     intro: () => [{ text: t('jacklogic.voice') }],
     clue(c) {
@@ -130,59 +134,68 @@ export const VIEWS = {
     },
   },
 
-  tuning: {
-    time: 90,
-    answerText: (p) => t('tuning.answer', { n: p.answer + 1 }),
-    intro: () => [{ text: t('tuning.voice') }],
-    screen() { return h('div', { class: 'tun' }, h('p', { class: 'panel-label' }, t('tuning.panel')), h('p', {}, t('tuning.screen'))); },
-    controls(p) {
-      let i = p.start, ref = null, me = null;
-      const k = knob(t('tuning.e4'), (d) => { i = Math.max(0, Math.min(tuning.DETENTS - 1, i + d)); show(); }, (el) => { if (tuning.check(p, i)) return finish(true); wrong(el); });
-      const show = () => { k.val.textContent = t('tuning.detent', { n: i + 1, of: tuning.DETENTS }); if (me) me.set(tuning.freq(i)); };
-      this.start = () => { ref = hold('L', p.ref); me = hold('R', tuning.freq(i)); pulse('L', true); pulse('R', true); onCleanup(() => pulse(null, false)); };
-      show();
-      return [h('p', { class: 'rule' }, t('tuning.rule')), h('p', { class: 'hp' }, t('tuning.headphones')), h('div', { class: 'knobs one' }, k.el)];
+  wordlock: {
+    time: 120,
+    answerText: (p) => p.answer.toUpperCase(),
+    intro: () => [{ text: t('wordlock.voice') }],
+    word(w, fb) {   // one word, each letter coloured by its feedback (or plain)
+      return [...w.toUpperCase()].map((c, i) => h('span', { class: 'wl-l' + (fb ? ' f' + fb[i] : '') }, c));
     },
-    onStart() { this.start(); },
+    screen(p) {
+      this.list = h('ol', { class: 'wl-list', 'aria-label': t('wordlock.listAria') }, p.words.map((w) => h('li', { 'data-w': w }, this.word(w))));
+      this.log = h('div', { class: 'wl-log', 'aria-live': 'polite' });
+      return h('div', {}, h('p', { class: 'panel-label' }, t('wordlock.panel')), this.list, this.log);
+    },
+    controls(p) {
+      const V = this; let i = 0, left = p.budget;
+      const row = jackRow({ sockets: false });
+      const tries = h('p', { class: 'hint', 'aria-live': 'polite' });
+      const paint = (fb) => { for (let j = 0; j < 5; j++) row.setBar(j, fb ? (fb[j] ? 8 : 0) : 0, fb && fb[j] === 2 ? 'green' : 'yellow'); };
+      const show = () => {
+        V.list.querySelectorAll('li').forEach((li, k) => { li.classList.toggle('sel', k === i); li.setAttribute('aria-current', k === i ? 'true' : 'false'); });
+        k.val.textContent = p.words[i].toUpperCase(); tries.textContent = t('wordlock.tries', { n: left });
+      };
+      const k = knob(t('wordlock.e1'), (d) => { i = (i + d + p.words.length) % p.words.length; show(); }, (el) => {
+        const w = p.words[i];
+        if (wordlock.check(p, w)) { paint([2, 2, 2, 2, 2]); return finish(true); }
+        const fb = wordlock.feedback(w, p.answer); paint(fb); sfx.key();
+        V.list.querySelector(`li[data-w="${w}"]`).classList.add('tried');
+        V.log.append(h('div', { class: 'line', 'aria-label': `${w}: ${fb.map((f, j) => `${w[j].toUpperCase()} ${t('wordlock.fb' + f)}`).join(', ')}` }, V.word(w, fb)));
+        left--;
+        if (left <= 0) {   // out of tries: −10 s, the lock forgets your tries
+          wrong(el, undefined, 'wordlock.out'); left = p.budget; V.log.replaceChildren(); V.list.querySelectorAll('li').forEach((li) => li.classList.remove('tried')); later(() => paint(null), 1500);
+        }
+        show();
+      });
+      show();
+      return [h('p', { class: 'rule' }, t('wordlock.rule')), row.el, h('div', { class: 'knobs one' }, k.el), tries];
+    },
   },
 
-  maze: {
-    time: 120,
-    answerText: (p) => t('maze.answer', { n: p.answer.length - 1 }),
-    intro: () => [{ text: t('maze.voice') }],
-    screen(p) {
-      const cells = [];
-      for (let c = 0; c < maze.W * maze.H; c++) {
-        const o = p.open[c]; const cls = ['cell'];
-        if (!(o & 1)) cls.push('w-up'); if (!(o & 2)) cls.push('w-right'); if (!(o & 4)) cls.push('w-down'); if (!(o & 8)) cls.push('w-left');
-        if (c === p.exit) cls.push('exit');
-        cells.push(h('div', { class: cls.join(' '), 'data-c': c }));
-      }
-      return h('div', {}, h('p', { class: 'panel-label' }, t('maze.panel')), h('div', { class: 'maze show', id: 'maze', role: 'img', 'aria-label': t('maze.aria') }, cells));
-    },
+  barflip: {
+    time: 90,
+    answerText: (p) => p.answer.map((x, j) => t('barflip.ans', { j: j + 1, n: x })).join(' · '),
+    intro: () => [{ text: t('barflip.voice') }],
+    screen() { return h('div', {}, h('p', { class: 'panel-label' }, t('barflip.panel')), h('p', { class: 'bf-cycle' },
+      ['red', 'green', 'blue', 'red'].map((c, i) => [i ? h('span', { 'aria-hidden': 'true' }, ' → ') : null, h('b', { class: 'c-' + c }, col(c))])), h('p', {}, t('barflip.screen'))); },
     controls(p) {
-      let at = p.start;
-      const grid = () => document.getElementById('maze');
-      const cell = (c) => grid().children[c];
-      const place = () => { [...grid().children].forEach((e) => e.classList.remove('me')); cell(at).classList.add('me', 'seen'); };
-      const move = (d) => {
-        const n = maze.canMove(p, at, d);
-        if (n < 0) {   // bump: flash that wall, side walls on that side only
-          const e = cell(at); e.classList.add('f-' + d); setTimeout(() => e.classList.remove('f-' + d), 700);
-          if (d === 'left') { tone('L', 140, 0.12, 'square', 0.2); blip('L', 250); }
-          else if (d === 'right') { tone('R', 140, 0.12, 'square', 0.2); blip('R', 250); }
-          else tone(null, d === 'up' ? 900 : 220, 0.08, 'square', 0.12);
-          return;
-        }
-        sfx.key(); at = n; place();
-        if (at === p.exit) finish(true);
+      let bars = p.start.slice(), left = p.budget;
+      const paint = () => {
+        bars.forEach((c, j) => row.setBar(j, 8, barflip.CYCLE[c]));
+        row.setBar(4, bars.every((c) => c === barflip.TARGET) ? 8 : left, bars.every((c) => c === barflip.TARGET) ? 'green' : 'purple');
+        info.textContent = t('barflip.left', { n: left });
       };
-      const flash = () => { grid().classList.add('show'); wrong(null, 5, 'maze.flashCost'); later(() => grid().classList.remove('show'), 1500); };
-      this.go = () => { setTimeout(place); later(() => { grid().classList.remove('show'); setMsg(t('maze.dark')); }, 3000); };
-      setTimeout(place);
-      return [h('p', { class: 'rule' }, t('maze.rule')), joystick(['up', 'left', 'right', 'down'], move, flash)];
+      const row = jackRow({ onJack: (j) => {
+        if (j > 3) { sfx.key(); return; }   // jack 5 is the counter, it does nothing
+        sfx.note(j); for (const i of barflip.reach(j)) bars[i] = (bars[i] + 1) % 3; left--;
+        if (bars.every((c) => c === barflip.TARGET)) { paint(); return finish(true); }
+        if (left <= 0) { wrong(row.el, undefined, 'barflip.out'); bars = p.start.slice(); left = p.budget; }
+        paint();
+      } });
+      const info = h('p', { class: 'hint', 'aria-live': 'polite' });
+      paint();
+      return [h('p', { class: 'rule' }, t('barflip.rule')), row.el, info];
     },
-    onStart() { this.go(); },
   },
 
   simon: {
@@ -315,20 +328,21 @@ export const VIEWS = {
       let step = 0;
       const bay = patchBay(['purple'], { onJack: (j) => { const pl = bay.plugged; if (pl[0] !== j) return; pl[0] = null; bay.plugged = pl; act('cable'); } });
       bay.plugged = [4];
-      const progress = () => { for (let j = 0; j < 4; j++) bay.row.setBar(j, j < step ? 8 : 0, 'green'); bay.row.setBar(4, bay.plugged[0] === 4 ? 3 : 0, 'purple'); };
-      const reset = () => { step = 0; keys.reset(); knobE5.el.classList.remove('done'); tx.classList.remove('on'); bay.plugged = [4]; progress(); };
+      const progress = () => { for (let j = 0; j < 5; j++) bay.row.setBar(j, j < step ? 8 : 0, 'green'); if (step < 5 && bay.plugged[0] === 4) bay.row.setBar(4, 3, 'purple'); };
+      const reset = () => { step = 0; keys.reset(); knobE5.el.classList.remove('done'); tx.classList.remove('on'); joy.classList.remove('done'); bay.plugged = [4]; progress(); };
       const act = (a) => {
         if (G.done) return;
         if (p.answer[step] !== a) { wrong(document.querySelector('.base')); later(reset, 400); return; }
         sfx.good(); step++; progress();
-        if (a === 'knob') knobE5.el.classList.add('done'); if (a === 'transmit') tx.classList.add('on');
-        if (step === 4) finish(true);
+        if (a === 'knob') knobE5.el.classList.add('done'); if (a === 'transmit') tx.classList.add('on'); if (a === 'stick') joy.classList.add('done');
+        if (step === 5) finish(true);
       };
       const keys = keyPair(() => act('keys'));
       const knobE5 = knob(t('handshake.e5'), () => {}, () => act('knob'), { turn: false });
       const tx = h('button', { class: 'lever', type: 'button', 'aria-label': t('handshake.transmitAria'), onclick: () => act('transmit') }, h('span', {}, 'TRANSMIT'));
+      const joy = h('button', { class: 'stick solo', type: 'button', 'aria-label': t('handshake.stickAria'), onclick: () => act('stick') }, '●');
       setTimeout(() => { bay.draw(); progress(); });
-      return [h('p', { class: 'rule' }, t('handshake.rule')), bay.el, h('div', { class: 'hs-row' }, keys.el, knobE5.el, tx)];
+      return [h('p', { class: 'rule' }, t('handshake.rule')), bay.el, h('div', { class: 'hs-row' }, keys.el, knobE5.el, h('div', { class: 'joywrap' }, h('span', { class: 'panel-label' }, t('handshake.stick')), joy), tx)];
     },
   },
 };
