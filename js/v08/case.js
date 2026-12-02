@@ -394,7 +394,8 @@ function show(i) {
   const ep = CHAIN[i]; if (!ep) return end(true);
   const V = { ...VIEWS[ep], ...(CASE[ep] || {}) }; R.idx = i; R.hint = 0; R.progressT = performance.now(); resetHW();
   S['colour.purple'] = CABLE_PUZZLES.has(ep) ? 'black' : 'purple';
-  const p = EPS[ep].generate(SEED + i * 7919);
+  if (R.lastIdx !== i) { R.lastIdx = i; R.retry = 0; }
+  const p = EPS[ep].generate(SEED + i * 7919 + R.retry * 104729);   // a lost trial comes back as a new one of the same kind
   Object.assign(G, { ep, seed: SEED, debug: DEBUG, view: V, p, done: false, cleanups: [], bay: null });
   document.title = `${t(ep + '.title')} — ${t('game.title')}`;
   $('#stepNo').textContent = `${String(i + 1).padStart(2, '0')}/${CHAIN.length}`; $('#faceTitle').textContent = t(ep + '.title');
@@ -412,7 +413,7 @@ function show(i) {
 }
 function onFinish(win, why) {
   if (R.phase !== 'play') return;
-  if (!win) { G.mistakes++; G.errPen += 10; G.deadline -= 10000; strip(t('case.entity'), `${why || t('app.failed')} ${t('game.retry', { s: 10 })}`, 'ko', 2400); setTimeout(() => { if (R.phase === 'play') show(R.idx); }, 1200); return; }
+  if (!win) { G.mistakes++; G.errPen += 10; G.deadline -= 10000; R.retry++; strip(t('case.entity'), `${why || t('app.failed')} ${t('game.retry', { s: 10 })}`, 'ko', 2400); setTimeout(() => { if (R.phase === 'play') show(R.idx); }, 1200); return; }
   sfx.good(); eye?.setMood('defused'); strip(t('case.entity'), t('game.stepDone', { n: R.idx + 1, of: CHAIN.length }), 'ok', 1200);
   R.phase = 'between'; setTimeout(() => { if (R.phase !== 'between') return; R.phase = 'play'; eye?.setMood('watching'); show(R.idx + 1); }, 1300);
 }
