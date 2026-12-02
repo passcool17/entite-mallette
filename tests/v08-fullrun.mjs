@@ -1,11 +1,24 @@
 // v0.8 full game, chained: intro → ARM (cover + lever) → 12 épreuves in the round-3 order → end screen.
 // Plays like a careful player (the same drivers as the sandbox QA, right moves only). On "extra" seeds it also pulls the
 // TRANSMIT trap once (−8 s, 1 error) and takes hints 1, 2, 3 on épreuve 1 (0 + 15 + 30 s), then checks the end screen.
-// Usage: node tests/v08-fullrun.mjs [base] [seeds=1,2,3] [size=412x915] [shotDir]
+// Usage: node tests/v08-fullrun.mjs [base|-] [seeds=1,2,3] [size=412x915] [shotDir]   (base '-' = built-in local server, for CI)
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync } from 'node:fs';
 const WL = await import(new URL('../js/v08/ep-wordlock.js', import.meta.url));
-const BASE = process.argv[2] || 'http://127.0.0.1:8831/';
+let BASE = process.argv[2] || '-';
+let server = null;
+if (BASE === '-') {   // tiny static server on the repo folder
+  const { createServer } = await import('node:http'); const { readFile } = await import('node:fs/promises'); const path = await import('node:path');
+  const ROOT = new URL('..', import.meta.url).pathname;
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml' };
+  server = createServer(async (req, res) => {
+    let f = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (f.endsWith('/')) f += 'index.html';
+    const full = path.join(ROOT, path.normalize(f)); if (!full.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+    try { const b = await readFile(full); res.writeHead(200, { 'content-type': TYPES[path.extname(full)] || 'application/octet-stream' }); res.end(b); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  BASE = `http://127.0.0.1:${server.address().port}/`;
+}
 const SEEDS = (process.argv[3] || '1,2,3').split(',').map(Number);
 const [W, H] = (process.argv[4] || '412x915').split('x').map(Number);
 const SHOTS = process.argv[5] || '';
@@ -140,6 +153,6 @@ for (const seed of SEEDS) {
   console.log(JSON.stringify(res));
   await ctx.close();
 }
-await browser.close();
+await browser.close(); server?.close();
 console.log(fails ? `FAIL ${fails}/${SEEDS.length}` : `PASS ${SEEDS.length}/${SEEDS.length} (${W}x${H})`);
 process.exit(fails ? 1 : 0);

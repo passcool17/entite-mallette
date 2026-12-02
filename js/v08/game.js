@@ -192,7 +192,7 @@ function endGame(win) {
   cancelAnimationFrame(G.raf);
   mood(win ? 'pleased' : 'angry'); (win ? sfx.good : sfx.bad)();
   const used = Math.max(0, (R.endT - R.armT) / 1000), mm = Math.floor(used / 60), ss = Math.floor(used % 60);
-  const step = win ? NSTEPS : Math.max(0, R.idx);
+  const step = win ? NSTEPS : R.idx + 1;   // the step the player was on (0 = still at ARM)
   const rows = [
     ['time', t('game.endTime'), `${mm}:${String(ss).padStart(2, '0')}`],
     ['hints', t('game.endHints'), R.hintPen ? t('game.endHintsVal', { n: R.hintsUsed, s: R.hintPen }) : String(R.hintsUsed), R.hintsUsed ? t('game.endHintsLv', { a: R.hintLv[1], b: R.hintLv[2], c: R.hintLv[3] }) : ''],
