@@ -16,7 +16,7 @@ import * as lastcut from './ep-lastcut.js';
 import * as handshake from './ep-handshake.js';
 
 export const EPS = { codebreaker, liar, nextinline, jacklogic, wordlock, barflip, simon, safecracker, gaze: gazeEp, clocklock, lastcut, handshake };
-export const BATCHES = [['codebreaker', 'liar', 'nextinline'], ['jacklogic', 'wordlock', 'barflip'], ['simon', 'safecracker', 'gaze'], ['clocklock', 'lastcut', 'handshake']];
+export const BATCHES = [['codebreaker', 'liar', 'nextinline'], ['jacklogic', 'wordlock', 'barflip'], ['safecracker', 'simon', 'gaze'], ['clocklock', 'lastcut', 'handshake']];
 const col = (c) => t('colour.' + c);
 const rules = (items) => h('ol', { class: 'rules' }, items.map((x) => h('li', {}, x)));
 
@@ -176,19 +176,24 @@ export const VIEWS = {
     time: 90,
     answerText: (p) => p.answer.map((x, j) => t('barflip.ans', { j: j + 1, n: x })).join(' · '),
     intro: () => [{ text: t('barflip.voice') }],
-    screen() { return h('div', {}, h('p', { class: 'panel-label' }, t('barflip.panel')), h('p', { class: 'bf-cycle' },
-      ['red', 'green', 'blue', 'red'].map((c, i) => [i ? h('span', { 'aria-hidden': 'true' }, ' → ') : null, h('b', { class: 'c-' + c }, col(c))])), h('p', {}, t('barflip.screen'))); },
+    screen(p) {
+      return h('div', {}, h('p', { class: 'panel-label' }, t('barflip.panel')),
+        h('p', { class: 'bf-cycle' }, ['red', 'green', 'blue', 'red'].map((c, i) => [i ? h('span', { 'aria-hidden': 'true' }, ' → ') : null, h('b', { class: 'c-' + c }, col(c))])),
+        h('p', { class: 'bf-wire' }, t('barflip.wire.' + p.wiring)),
+        h('ul', { class: 'bf-map', 'aria-label': t('barflip.mapAria') }, Array.from({ length: p.n }, (_, j) =>
+          h('li', {}, t('barflip.map', { j: j + 1, bars: barflip.reach(p, j).map((i) => i + 1).join('+') })))));
+    },
     controls(p) {
       let bars = p.start.slice(), left = p.budget;
+      const solved = () => bars.every((c) => c === barflip.TARGET);
       const paint = () => {
-        bars.forEach((c, j) => row.setBar(j, 8, barflip.CYCLE[c]));
-        row.setBar(4, bars.every((c) => c === barflip.TARGET) ? 8 : left, bars.every((c) => c === barflip.TARGET) ? 'green' : 'purple');
+        for (let j = 0; j < 5; j++) if (j < p.n) row.setBar(j, 8, barflip.CYCLE[bars[j]]); else row.setBar(j, 0, 'red');
         info.textContent = t('barflip.left', { n: left });
       };
       const row = jackRow({ onJack: (j) => {
-        if (j > 3) { sfx.key(); return; }   // jack 5 is the counter, it does nothing
-        sfx.note(j); for (const i of barflip.reach(j)) bars[i] = (bars[i] + 1) % 3; left--;
-        if (bars.every((c) => c === barflip.TARGET)) { paint(); return finish(true); }
+        if (j >= p.n) { sfx.key(); setMsg(t('barflip.unused', { j: j + 1 })); return; }   // jack 5 is not wired in 4-bar seeds
+        sfx.note(j); for (const i of barflip.reach(p, j)) bars[i] = (bars[i] + 1) % 3; left--;
+        if (solved()) { paint(); return finish(true); }
         if (left <= 0) { wrong(row.el, undefined, 'barflip.out'); bars = p.start.slice(); left = p.budget; }
         paint();
       } });
