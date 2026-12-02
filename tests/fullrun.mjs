@@ -1181,7 +1181,10 @@ async function playOne(b, seed, opts) {
       if (r === 1) {
         // mauvaise prise : −8 s, on rejoue le tour (pas de retour à 2), puis toucher pendant la lecture = ignoré
         const e0 = await errorsNow(), rem0 = await remainingNow(), pl = cp.s.plays;
-        await touchJack(p, (SM.seq[0] + 1) % 5);
+        // v0.8 (graine 16) : au tour à l’envers, la 1re prise attendue est seq[len-1], pas seq[0] ; la « mauvaise » prise doit différer de la VRAIE 1re prise attendue
+        const firstWant = revR ? SM.seq[len - 1] : SM.seq[0];
+        const wrongJack = (firstWant + 1) % 5;
+        await touchJack(p, wrongJack);
         await W(p, 80);
         const st = await snap(p), si = await simonInfo(p), rem1 = await remainingNow();
         const okW = st.step === 3 && st.errors === e0 + 1 && si.round === 1 && si.len === len && rem0 - rem1 >= SIMON.PENALTY_S - 0.5;
@@ -1194,7 +1197,7 @@ async function playOne(b, seed, opts) {
         const cw = await checkPlay(1, pl + 1, 'après erreur');
         sx.wrong = okW && cw.ok; sx.ignored = okI;
         if (!(okW && cw.ok)) cw.why = (cw.why || '') + ' trace=' + JSON.stringify(await D(p, () => (window.__simonTrace || []).slice(-30)).catch(() => null));
-        rec(okW && cw.ok, 3, 3, okW && cw.ok ? `mauvaise prise ${(SM.seq[0] + 1) % 5 + 1} : −${SIMON.PENALTY_S} s, le tour ${len} se rejoue` : `mauvaise prise ${JSON.stringify({ st, si, rem0, rem1, why: cw.why })}`);
+        rec(okW && cw.ok, 3, 3, okW && cw.ok ? `mauvaise prise ${wrongJack + 1}${revR ? ' (tour à l’envers)' : ''} : −${SIMON.PENALTY_S} s, le tour ${len} se rejoue` : `mauvaise prise ${JSON.stringify({ st, si, rem0, rem1, why: cw.why })}`);
         rec(okI, 3, 3, okI ? 'toucher pendant la lecture : ignoré' : `toucher pendant la lecture compté ${JSON.stringify({ wp, si2 })}`);
         extras.wrong.push({ step: 3, ok: okW && cw.ok && okI });
         if (!(okW && cw.ok && okI)) return simonFail('erreur Simon');
