@@ -3,7 +3,7 @@
 // and which real control does what (encoders, jacks, bars, hatches A/B, keys I/II, joystick, TRANSMIT).
 // The host (case.js) merges { ...VIEWS[ep], ...CASE[ep] } so `this` still reaches the views.js helpers.
 import { t, cap, h, G, sfx, tone, blip, later, every, wrong, finish, keyPair, knob, patchBay, jackRow, joystick, eyeCue, announce, wait, shownSeconds } from './core.js';
-import { EPS } from './views.js';
+import { EPS, VIEWS } from './views.js';
 import { CASEHW as HWX } from './case-hw.js';
 
 const col = (c) => t('colour.' + c);
@@ -13,8 +13,15 @@ const note = (txt, id) => h('p', { class: 'c2-note', id }, txt);
 const $id = (id) => document.getElementById(id);
 
 export const CASE = {
-  // 1 · keypad + CYD2 log (prototype step 1, unchanged)
-  codebreaker: {},
+  // 1 · keypad + CYD2 log; shorter legend so it fits the small CYD 2 in portrait
+  codebreaker: {
+    screen(p) {
+      const el = VIEWS.codebreaker.screen(p);
+      const leg = el.querySelector('.legend');
+      if (leg) leg.textContent = t('case.cb.legend');
+      return el;
+    },
+  },
 
   // 2 · hatches A/B are the two doors. Bars 1 and 5 glow with the voice that speaks (Élec glow); bars 2–4 stay dark.
   liar: {

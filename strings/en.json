@@ -310,5 +310,7 @@
   "case.rule.handshake": "Do the 5 moves (list on CYD 2) in the one order the clues allow. Right move = a green bar. Wrong move = reset, −10 s.",
   "case.wl.panel": "WORDS",
   "case.bf.panel": "COLOURS",
-  "case.hs.moves": "Keys I+II · black cable out · E5 · joystick press · TRANSMIT"
+  "case.hs.moves": "Keys I+II · black cable out · E5 · joystick press · TRANSMIT",
+  "case.debug": "debug: {a}",
+  "case.cb.legend": "● place  ○ digit  — none"
 }

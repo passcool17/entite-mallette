@@ -106,7 +106,7 @@ function buildFixed() {   // jacks, encoders, keypad: built once
   const tr = $('#traps'); tr.textContent = '';
   [['A', '#2b7cff'], ['B', '#ff3b30']].forEach(([n, c], i) => {
     const el = document.createElement('div'); el.className = 'trap'; el.dataset.i = i; el.style.setProperty('--rim', c);
-    el.innerHTML = `<div class="trap-well"></div><button class="trap-door" type="button" aria-label="Hatch ${n}" tabindex="-1"><span class="trap-screw"></span><span class="trap-screw"></span><span class="trap-n">${n}</span></button>`; tr.append(el);
+    el.innerHTML = `<div class="trap-well"></div><button class="trap-door" type="button" aria-label="Hatch ${n}" tabindex="-1"><span class="trap-face"><span class="trap-screw"></span><span class="trap-screw"></span><span class="trap-n">${n}</span></span></button>`; tr.append(el);
   });
 }
 function syncPatchDom() {
@@ -407,7 +407,11 @@ function show(i) {
   const rule = S['case.rule.' + ep] ? t('case.rule.' + ep) : (ctl.find((n) => n.classList?.contains('rule'))?.textContent || t(ep + '.rule'));
   const extra = V.banner ? V.banner(p) : '';
   R.obj = { label: `${t('case.step', { n: i + 1, of: CHAIN.length })} · ${t(ep + '.title')}`, text: extra ? `${rule}  ${extra}` : rule, long: !!extra || rule.length > 150 };
-  if (DEBUG) $('#cyd2v8').dataset.answer = V.answerText(p);
+  if (DEBUG) {
+    const ans = V.answerText(p);
+    $('#cyd2v8').dataset.answer = ans;
+    c2.append(h('p', { class: 'c2-debug' }, t('case.debug', { a: ans })));
+  }
   window.__case08.ep = ep; window.__case08.p = p; window.__case08.view = V;
   paintHint(); showObjective(); V.onStart?.(p); playIntro(); fitPlayfield();
 }
@@ -427,7 +431,7 @@ function end(win) {
   if (win) { eye?.setMood('defused'); sfx.good(); say(t('game.outcomeWin')); } else { eye?.setMood('boom'); sfx.bad(); say(t('game.outcomeBoom')); }
   R.obj = { label: t(win ? 'game.endWinKicker' : 'game.endBoomKicker'), text: t(win ? 'game.endWinTitle' : 'game.endBoomTitle'), long: false }; showObjective(); paintHint();
   $('#prob').textContent = win ? '0.0 %' : '100 %';
-  const step = win ? CHAIN.length : Math.max(0, R.idx);
+  const step = win ? CHAIN.length : Math.max(1, R.idx + 1);   // 1-based: BOOM on trial 3/12 shows 3/12, not 2/12
   const rows = [
     ['time', t('game.endTime'), `${mm}:${String(ss).padStart(2, '0')}`],
     ['hints', t('game.endHints'), R.hintPen > 0 ? t('game.endHintsVal', { n: R.hintsUsed, s: R.hintPen }) : String(R.hintsUsed), R.hintsUsed ? t('game.endHintsLv', { a: R.hintLv[1], b: R.hintLv[2], c: R.hintLv[3] }) : ''],
