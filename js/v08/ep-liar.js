@@ -10,7 +10,7 @@ export const DOORS = ['A', 'B'];
 // statement kinds (text keys in strings/en.json: liar.stmt.<kind>)
 // 'safeAndOtherHonest' was dropped (sense check): with exactly one liar, a voice that vouches for the other is
 // always the liar, so it is a giveaway. The generator also checks that neither line alone fixes the door.
-export const KINDS = ['safe', 'trap', 'otherLiesOrSafe', 'otherLiesAndSafe'];
+export const KINDS = ['safe', 'trap', 'otherLiesOrSafe', 'otherLiesAndSafe', 'otherLiesOrTrap', 'otherLiesAndTrap'];
 
 export function truth(st, speaker, world) {
   const other = speaker === 'L' ? 'R' : 'L';
@@ -22,6 +22,8 @@ export function truth(st, speaker, world) {
     case 'safeAndOtherHonest': return safe && otherHonest;
     case 'otherLiesOrSafe': return !otherHonest || safe;
     case 'otherLiesAndSafe': return !otherHonest && safe;
+    case 'otherLiesOrTrap': return !otherHonest || !safe;
+    case 'otherLiesAndTrap': return !otherHonest && !safe;
     default: throw new Error(st.kind);
   }
 }

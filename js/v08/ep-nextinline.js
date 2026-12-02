@@ -67,7 +67,7 @@ export function generate(seed) {
     const c0 = 1 + g.int(LEDS);
     const counts = [0, 1, 2, 3, 4].map((i) => countAt(rule, c0, i));
     if (counts.some((n) => n < 1 || n > LEDS)) return null;    // every bar shows at least 1 LED
-    const p = g.pick([2, 3]);
+    const p = g.pick([2, 3, 3]);                               // 3-colour cycles twice as often (batch-1 note: colour half too easy)
     const base = g.shuffle(COLOURS).slice(0, p);
     const colours = [0, 1, 2, 3, 4].map((i) => base[i % p]);
     const puzzle = { bars: [0, 1, 2, 3].map((i) => ({ count: counts[i], colour: colours[i] })) };

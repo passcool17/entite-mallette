@@ -242,7 +242,8 @@ function cablePath(P, c, p) {
   // v0.6.3 (Pascal 9:36) : paysage / bureau (couvercle à gauche), le câble longe d'abord la rangée des ports jusqu'à la charnière,
   // puis descend dans le couvercle : il ne passe plus sur ARM / TRANSMIT (juste sous les ports).
   if (!P.stacked && t.x < P.hinge - 4 && a.x > P.hinge) {
-    const m = { x: P.hinge - 8, y: a.y + 4 }, h = Math.max(6, (a.x - m.x) * 0.5);
+    // v0.8 : one lane per cable at the hinge (they used to meet at one point in landscape / wide)
+    const lane = Math.max(5, P.d * 0.42), m = { x: P.hinge - 8 - c * 2, y: a.y + 4 + c * lane }, h = Math.max(6, (a.x - m.x) * 0.5);
     const d2 = Math.hypot(t.x - m.x, t.y - m.y), k = Math.min(120, Math.max(10, d2 * 0.45)), k2b = Math.min(k, Math.max(8, Math.abs(t.y - m.y) * 0.5));
     return `M ${f1(a.x)} ${f1(a.y)} C ${f1(a.x - h)} ${f1(a.y)} ${f1(m.x + h * 0.4)} ${f1(m.y)} ${f1(m.x)} ${f1(m.y)} C ${f1(m.x - k)} ${f1(m.y)} ${f1(t.x - ux * k2b)} ${f1(t.y - uy * k2b)} ${f1(t.x)} ${f1(t.y)}`;
   }

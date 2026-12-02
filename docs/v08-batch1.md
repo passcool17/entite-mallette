@@ -35,3 +35,10 @@ pairs ±1..3, zigzag x≠y in −3..3) fits bars 1–4 and predicts it, AND some
 fits and predicts it. Kept only if exactly 1 input is valid. Rule types are drawn evenly (step / pairs / zigzag).
 **(d) Human-style play:** seeds 1–4 each took 10–30 s. Seed 3 (5, 2, 4, 1 → 3; red/green → red) is the best one.
 Weak: the colour half is easy (always an alternating 2- or 3-cycle). Could be a touch "too easy" as an opener.
+
+## Batch-1 fixes (Dec 2)
+- Liar: 2 more line kinds ("Either the other voice is lying, or door X is a trap." / "The other voice is lying, and
+  door X is a trap."), 6 kinds now, both lines can talk about the other voice → harder to learn the pattern.
+- Next in Line: 3-colour cycles now twice as likely as 2-colour cycles.
+- Code Breaker (and all puzzles) in landscape: rule text above the controls, actions under the lid → no scroll at
+  915×412 for 6/12 puzzles (measured with the debug line on); the other 6 scroll 12–74 px with it on.

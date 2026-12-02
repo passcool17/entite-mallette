@@ -1,31 +1,50 @@
 // tests/v08-solvers.mjs : v0.8 épreuves, exhaustive solver over seeds 0..N-1 (default 10 000).
 // For every seed: the generator's puzzle has EXACTLY ONE valid player input among ALL possible inputs,
 // that input is the stored answer, and check() accepts it and rejects every other input.
+// Round-based épreuves (ROUNDED) are checked round by round. extraCheck() adds per-épreuve fairness rules.
+// Usage: node tests/v08-solvers.mjs [N] [id,id,…]
 import * as codebreaker from '../js/v08/ep-codebreaker.js';
 import * as liar from '../js/v08/ep-liar.js';
 import * as nextinline from '../js/v08/ep-nextinline.js';
+import * as jacklogic from '../js/v08/ep-jacklogic.js';
+import * as tuning from '../js/v08/ep-tuning.js';
+import * as maze from '../js/v08/ep-maze.js';
+import * as simon from '../js/v08/ep-simon.js';
+import * as safecracker from '../js/v08/ep-safecracker.js';
+import * as gaze from '../js/v08/ep-gaze.js';
+import * as clocklock from '../js/v08/ep-clocklock.js';
+import * as lastcut from '../js/v08/ep-lastcut.js';
+import * as handshake from '../js/v08/ep-handshake.js';
 
 const N = +(process.argv[2] || 10000);
-const EPS = [codebreaker, liar, nextinline];
+const only = process.argv[3] ? process.argv[3].split(',') : null;
+const EPS = [codebreaker, liar, nextinline, jacklogic, tuning, maze, simon, safecracker, gaze, clocklock, lastcut, handshake]
+  .filter((e) => !only || only.includes(e.ID));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let fails = 0;
+const fail = (...m) => { fails++; if (fails < 30) console.log('FAIL', ...m); };
 for (const ep of EPS) {
   const t0 = Date.now(); let maxTries = 0, inputs = 0; const ans = {};
   for (let s = 0; s < N; s++) {
     let p;
-    try { p = ep.generate(s); } catch (e) { fails++; console.log('FAIL', ep.ID, s, e.message); continue; }
+    try { p = ep.generate(s); } catch (e) { fail(ep.ID, s, e.message); continue; }
     maxTries = Math.max(maxTries, p.tries);
-    const all = ep.answers(); inputs = all.length;
-    const valid = all.filter((a) => ep.isValid(p, a));
-    if (valid.length !== 1) { fails++; if (fails < 20) console.log('FAIL', ep.ID, s, 'valid inputs =', valid.length); continue; }
-    if (!same(valid[0], p.answer)) { fails++; console.log('FAIL', ep.ID, s, 'answer mismatch'); }
-    const accepted = all.filter((a) => ep.check(p, a));
-    if (accepted.length !== 1) { fails++; console.log('FAIL', ep.ID, s, 'check accepts', accepted.length); }
+    const parts = ep.ROUNDED ? p.answer.map((a, r) => [r, a]) : [[undefined, p.answer]];
+    let n = 0;
+    for (const [r, answer] of parts) {
+      const all = ep.answers(p, r); n += all.length;
+      const valid = all.filter((a) => ep.isValid(p, a, r));
+      if (valid.length !== 1) { fail(ep.ID, s, r ?? '', 'valid inputs =', valid.length); continue; }
+      if (!same(valid[0], answer)) fail(ep.ID, s, 'answer mismatch');
+      const accepted = all.filter((a) => ep.check(p, a, r));
+      if (accepted.length !== 1) fail(ep.ID, s, 'check accepts', accepted.length);
+    }
+    inputs = Math.max(inputs, n);
+    if (ep.extraCheck) { const e = ep.extraCheck(p); if (e) fail(ep.ID, s, e); }
+    if (ep === liar && liar.consistentWorlds(p).length !== 1) fail('liar world', s);
     const k = JSON.stringify(p.answer.colour ?? p.answer); ans[k] = (ans[k] || 0) + 1;
-    if (ep === liar && liar.consistentWorlds(p).length !== 1) { fails++; console.log('FAIL liar world', s); }
   }
-  const spread = Object.keys(ans).length;
-  console.log(`${ep.ID}: seeds 0..${N - 1}, ${inputs} inputs each checked, max rerolls ${maxTries}, distinct answers ${spread}, ${Date.now() - t0} ms`);
+  console.log(`${ep.ID}: seeds 0..${N - 1}, up to ${inputs} inputs each checked, max rerolls ${maxTries}, distinct answers ${Object.keys(ans).length}, ${Date.now() - t0} ms`);
 }
 console.log(fails ? `V08-SOLVERS FAIL (${fails})` : `V08-SOLVERS PASS`);
 process.exit(fails ? 1 : 0);
