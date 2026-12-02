@@ -3,6 +3,8 @@
 // (case08.html = the v0.7.5 case markup, css/app.css unchanged). Logic + exhaustive solvers: ep-*.js. Text: strings/en.json.
 import { loadStrings, t, h, G, HW, S, audio, say, stopSpeech, wait, speechToken, fmt, sfx, announce, onCleanup } from './core.js';
 import { EPS, VIEWS } from './views.js';
+import { CASE } from './case-views.js';
+import { CASEHW } from './case-hw.js';
 import { hintText, HINT_COST, AUTO_HINT_MS } from './hints.js';
 import { createEye } from '../eye.js?v=0.7.5';
 import { EYE } from '../eye-config.js?v=0.7.5';
@@ -11,18 +13,19 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const q = new URLSearchParams(location.search);
 const DEBUG = q.get('debug') === '1';
 const SEED = q.has('seed') ? Math.max(0, parseInt(q.get('seed'), 10) || 0) : Math.floor(Math.random() * 1e6);
-const CHAIN = (q.get('chain') || q.get('ep') || 'codebreaker,jacklogic').split(',').filter((e) => VIEWS[e]);
+export const ORDER = ['codebreaker', 'liar', 'nextinline', 'jacklogic', 'wordlock', 'barflip', 'safecracker', 'simon', 'gaze', 'clocklock', 'lastcut', 'handshake'];   // Pascal round 3 (7 Safecracker, 8 Simon)
+const CHAIN = (q.get('chain') || q.get('ep') || ORDER.join(',')).split(',').filter((e) => VIEWS[e]);
 const TIME_S = 480, TX_TRAP_S = 8, DETENTS = 20;
 const LED = { red: '#ff3b30', green: '#36f08a', blue: '#3d8bff', yellow: '#ffd60a', purple: '#b44aff', teal: '#22d3c5' };
 const WIREHEX = { red: '#e53935', black: '#1b1d22', purple: '#1b1d22', yellow: '#f5c518', green: '#22c55e', blue: '#2b7cff' };
-const CABLE_PUZZLES = new Set(['jacklogic']);   // the 5 cables are named by their real colour: the black cable lights its bar violet
-const R = { idx: -1, phase: 'arm', armT: 0, hint: 0, hintPen: 0, coverArm: false, coverTx: false, progressT: 0, strip: 0, obj: { label: '', text: '' } };
+const CABLE_PUZZLES = new Set(['jacklogic', 'lastcut', 'handshake']);   // the 5 cables are named by their real colour: the black cable lights its bar violet
+const R = { idx: -1, phase: 'arm', armT: 0, hint: 0, hintPen: 0, hintsUsed: 0, hintLv: { 1: 0, 2: 0, 3: 0 }, endT: 0, coverArm: false, coverTx: false, progressT: 0, strip: 0, obj: { label: '', text: '' } };
 let eye = null;
 
 // ================= HUD, banner =================
 const timeLeft = () => (G.deadline - performance.now()) / 1000;
 function showTime(s) {
-  s = Math.max(0, s); const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60), sec = s % 60;
   $('#timer').textContent = `${m}:${String(sec).padStart(2, '0')}`; $('#tm2').textContent = `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   $('.tm1637')?.classList.toggle('blink', R.phase === 'play' && s <= 30);
 }
@@ -61,11 +64,16 @@ function fitPlayfield() {   // v0.7.5 rule: if the page overflows, the case is z
 const K = { cables: [], sel: null, mode: 'off', cb: {}, encAngle: [0, 0, 0, 0, 0], keysT: [0, 0] };
 const cableOf = (s) => K.cables.findIndex((k) => k.socket === s);
 function resetHW() {
-  K.cb = {}; K.sel = null; K.mode = 'off';
+  K.cb = {}; K.sel = null; K.mode = 'off'; $('#leverTx')?.setAttribute('aria-checked', 'false'); $('#gtTx')?.classList.remove('on');
   $$('#jacks .stick i').forEach((i) => i.classList.remove('on')); $$('#jacks .stick').forEach((s) => { s.dataset.lit = ''; });
   $$('.enc').forEach((e) => e.classList.remove('locked')); $('#cyd2v8').replaceChildren();
   $$('.lock-btn').forEach((b) => b.setAttribute('aria-pressed', 'false')); $('#joy')?.classList.remove('press-mode', 'press4');
   K.keysT = [0, 0];
+  $$('.lock-btn').forEach((b) => { b.disabled = true; }); $$('.lock.key').forEach((l) => l.classList.remove('on', 'ready'));
+  $$('.trap').forEach((t) => t.classList.remove('open', 'sel', 'decoy', 'boom')); $$('.trap-door').forEach((b) => b.setAttribute('tabindex', '-1'));
+  $$('.enc').forEach((e) => e.classList.remove('done')); $('#cyd1')?.classList.remove('cue-green', 'cue-red');
+  if (K.cables.length !== 5) buildPorts(['red', 'black', 'yellow', 'green', 'blue']); else { K.cables.forEach((k) => { k.socket = null; }); syncPatchDom(); drawCables(); }
+  for (let j = 0; j < 5; j++) setBar(j, 0, 'red');
 }
 function buildPorts(colours) {
   K.cables = colours.map((c) => ({ color: c, socket: null }));
@@ -306,7 +314,7 @@ HW.knob = (label, onTurn, onPress) => {
 };
 HW.joystick = (dirs, onDir, onPress) => { K.cb.joy = { dirs, onDir, onPress }; return DUMMY(); };
 HW.keyPair = (onBoth, windowMs = 1000) => {
-  const turned = [0, 0], lk = $$('.lock.key');
+  const turned = [0, 0], lk = $$('.lock.key'); lk.forEach((l) => { $('.lock-btn', l).disabled = false; l.classList.add('ready'); });
   const reset = () => { turned[0] = turned[1] = 0; lk.forEach((l) => { l.classList.remove('on'); $('.lock-btn', l).setAttribute('aria-pressed', 'false'); }); };
   K.cb.key = (i) => { sfx.key(); turned[i] = performance.now(); lk[i].classList.add('on'); $('.lock-btn', lk[i]).setAttribute('aria-pressed', 'true');
     setTimeout(() => { if (performance.now() - turned[i] >= windowMs - 10) { lk[i].classList.remove('on'); $('.lock-btn', lk[i]).setAttribute('aria-pressed', 'false'); } }, windowMs);
@@ -320,8 +328,7 @@ function setBar(j, count, colour) {
 }
 HW.jackRow = ({ sockets, onJack }) => {
   K.cb.onJack = onJack;
-  if (sockets) { K.mode = 'touch'; buildPorts(['red', 'black', 'yellow', 'green', 'blue']); K.cables.forEach((k, i) => { k.socket = i; }); redraw(); drawCables(true); }
-  else { buildPorts(['red', 'black', 'yellow', 'green', 'blue']); }
+  K.mode = sockets && onJack ? 'touch' : 'off';
   const cols = [0, 1, 2, 3, 4].map((j) => ({ sock: sockets ? $$('#jacks .plug')[j] : null }));
   return { el: DUMMY(), setBar, sock: (j) => cols[j].sock, cols };
 };
@@ -340,9 +347,27 @@ HW.pulse = (side, on) => { $$('.spk').forEach((e) => { const sd = e.classList.co
 const MOOD = { calm: 'watching', angry: 'angry', pleased: 'defused' };
 HW.mood = (m) => eye?.setMood(MOOD[m] || 'watching');
 HW.gaze = (side) => eye?.lookAt(side === 'L' ? -1 : side === 'R' ? 1 : 0, 0);
-HW.eyeCue = (c) => eye?.setMood(c === 'red' ? 'angry' : c === 'green' ? 'defused' : 'watching');
+HW.eyeCue = (c) => { const e = $('#cyd1'); e.classList.remove('cue-green', 'cue-red'); if (c) e.classList.add('cue-' + c); $('#eye').setAttribute('aria-label', c ? t('simon.eye.' + c) : ''); };
 HW.setMsg = (x, cls) => strip(t('case.entity'), x, cls === 'bad' ? 'ko' : cls === 'good' ? 'ok' : '', 2600);
 HW.caption = (text, side) => { const c = $('#caption'); c.textContent = text || ''; c.classList.toggle('show', !!text); };
+
+// ================= case-only helpers (case-hw.js) =================
+function wireHatches() {
+  $('#traps').addEventListener('click', (e) => { const d = e.target.closest('.trap-door'); if (!d) return; audio(); onInput(); const tr = d.closest('.trap'), i = +tr.dataset.i;
+    if (!G.done && K.cb.hatch) { sfx.key(); K.cb.hatch(i, tr); } else { tr.classList.add('wiggle'); setTimeout(() => tr.classList.remove('wiggle'), 400); } });
+}
+Object.assign(CASEHW, {
+  setBar, setBar4Dim: () => {}, keypad: (...a) => HW.keypad(...a),
+  hatches(cb) { K.cb.hatch = cb; $$('.trap').forEach((t) => t.classList.add('sel')); $$('.trap-door').forEach((b) => b.removeAttribute('tabindex')); },
+  openHatch(i) { const tr = $(`.trap[data-i="${i}"]`); tr?.classList.remove('sel'); tr?.classList.add('open'); sfx.good(); },
+  hatchBoom(i) { const tr = $(`.trap[data-i="${i}"]`); if (!tr) return; tr.classList.add('decoy', 'wiggle'); setTimeout(() => tr.classList.remove('decoy', 'wiggle'), 900); },
+  onJoyPress(fn) { K.cb.joy = { dirs: [], onDir() {}, onPress: fn }; },
+  onTransmit(fn) { K.cb.tx = fn; },
+  txReset() { $('#leverTx').setAttribute('aria-checked', 'false'); $('#gtTx').classList.remove('on'); },
+  encDone(i, on) { $(`.enc[data-i="${i}"]`)?.classList.toggle('done', on); },
+  msg: (x) => HW.setMsg(x, ''),
+  replay: () => playIntro(),
+});
 
 // ================= game flow (prototype: ARM → the chosen puzzles on the case → result) =================
 function onInput() { R.progressT = performance.now(); }
@@ -356,7 +381,9 @@ function armFlip() {
   R.armT = performance.now(); G.deadline = R.armT + TIME_S * 1000; G.mistakes = 0; G.errPen = 0; R.phase = 'play'; tick(); setTimeout(() => show(0), 700);
 }
 function txFlip() {
-  audio(); if (!R.coverTx || R.phase !== 'play') return; const tx = $('#gtTx'); sfx.bad(); tx.classList.add('snap'); setTimeout(() => { tx.classList.remove('snap'); }, 420);
+  audio(); if (!R.coverTx || R.phase !== 'play') return; const tx = $('#gtTx');
+  if (K.cb.tx && !G.done) { $('#leverTx').setAttribute('aria-checked', 'true'); tx.classList.add('on'); onInput(); K.cb.tx(); return; }   // step 12: the real send
+  sfx.bad(); tx.classList.add('snap'); setTimeout(() => { tx.classList.remove('snap'); }, 420);
   G.mistakes++; G.errPen += 8; G.deadline -= 8000; strip(t('case.entity'), t('game.txTrap', { s: 8 }), 'ko', 2600);
 }
 async function playIntro() {
@@ -364,51 +391,74 @@ async function playIntro() {
   for (const line of G.view.intro(G.p)) { if (my !== speechToken() || G.done) return; if (line.act) { line.act(); await wait(line.pause || 0); continue; } await say(line.text, line.side || null, line.b || line.side || null); }
 }
 function show(i) {
-  const ep = CHAIN[i]; if (!ep) return end();
-  const V = VIEWS[ep]; R.idx = i; R.hint = 0; R.progressT = performance.now(); resetHW();
+  const ep = CHAIN[i]; if (!ep) return end(true);
+  const V = { ...VIEWS[ep], ...(CASE[ep] || {}) }; R.idx = i; R.hint = 0; R.progressT = performance.now(); resetHW();
   S['colour.purple'] = CABLE_PUZZLES.has(ep) ? 'black' : 'purple';
-  const p = EPS[ep].generate(SEED);
+  const p = EPS[ep].generate(SEED + i * 7919);
   Object.assign(G, { ep, seed: SEED, debug: DEBUG, view: V, p, done: false, cleanups: [], bay: null });
   document.title = `${t(ep + '.title')} — ${t('game.title')}`;
   $('#stepNo').textContent = `${String(i + 1).padStart(2, '0')}/${CHAIN.length}`; $('#faceTitle').textContent = t(ep + '.title');
-  // CYD2: the épreuve's screen. Clue sentences (Jack Logic rules) go to the objective banner, like the v0.7.5 logic step.
+  $('#prob').textContent = `${(99.7 * (1 - i / CHAIN.length)).toFixed(1)} %`;
+  // CYD 2: the épreuve's short screen. Long clues go to the objective banner (Pascal: "Longs textes dans la bannière, ok").
   const scr = V.screen(p); const c2 = $('#cyd2v8'); c2.append(h('div', { class: 'c2-body c2-' + ep }, scr));
   const ctl = [V.controls(p)].flat(Infinity);
-  const rule = ctl.find((n) => n.classList?.contains('rule'))?.textContent || '';
-  const rules = $$('ol.rules li', scr).map((li, k) => `${k + 1}. ${li.textContent}`);
-  if (rules.length) { $$('ol.rules', scr).forEach((ol) => ol.replaceWith(h('p', { class: 'c2-note' }, t('case.rulesInBanner', { n: rules.length })))); R.obj = { label: `${t('case.step', { n: i + 1, of: CHAIN.length })} · ${t(ep + '.title')}`, text: `${rule} ${rules.join('  ')}`, long: true }; }
-  else R.obj = { label: `${t('case.step', { n: i + 1, of: CHAIN.length })} · ${t(ep + '.title')}`, text: rule, long: false };
+  if (!K.cb.joy) CASEHW.onJoyPress(() => playIntro());   // no joystick role in this trial: press = hear the trial again
+  const rule = S['case.rule.' + ep] ? t('case.rule.' + ep) : (ctl.find((n) => n.classList?.contains('rule'))?.textContent || t(ep + '.rule'));
+  const extra = V.banner ? V.banner(p) : '';
+  R.obj = { label: `${t('case.step', { n: i + 1, of: CHAIN.length })} · ${t(ep + '.title')}`, text: extra ? `${rule}  ${extra}` : rule, long: !!extra || rule.length > 150 };
   if (DEBUG) $('#cyd2v8').dataset.answer = V.answerText(p);
+  window.__case08.ep = ep; window.__case08.p = p; window.__case08.view = V;
   paintHint(); showObjective(); V.onStart?.(p); playIntro(); fitPlayfield();
 }
-function onFinish(win) {
+function onFinish(win, why) {
   if (R.phase !== 'play') return;
-  if (!win) { G.mistakes++; G.errPen += 10; G.deadline -= 10000; setTimeout(() => show(R.idx), 1200); return; }
+  if (!win) { G.mistakes++; G.errPen += 10; G.deadline -= 10000; strip(t('case.entity'), `${why || t('app.failed')} ${t('game.retry', { s: 10 })}`, 'ko', 2400); setTimeout(() => { if (R.phase === 'play') show(R.idx); }, 1200); return; }
   sfx.good(); eye?.setMood('defused'); strip(t('case.entity'), t('game.stepDone', { n: R.idx + 1, of: CHAIN.length }), 'ok', 1200);
-  R.phase = 'between'; setTimeout(() => { R.phase = 'play'; show(R.idx + 1); }, 1300);
+  R.phase = 'between'; setTimeout(() => { if (R.phase !== 'between') return; R.phase = 'play'; eye?.setMood('watching'); show(R.idx + 1); }, 1300);
 }
-function end() {
-  R.phase = 'end'; const used = Math.round((performance.now() - R.armT) / 1000);
-  R.obj = { label: t('case.protoEnd'), text: t('case.protoEndText', { n: CHAIN.length, m: Math.floor(used / 60), s: String(used % 60).padStart(2, '0'), e: G.mistakes }), long: false }; showObjective();
-  window.__case08.ended = { used, errors: G.mistakes };
+// v0.7.5 end screen: real time since ARM, hints and their cost, errors and their cost, step reached, seed
+function end(win) {
+  if (R.phase === 'end') return; R.phase = 'end'; G.done = true; stopSpeech(); R.endT = performance.now(); clearTimeout(R.strip);
+  for (const fn of G.cleanups.splice(0)) { try { fn(); } catch {} }
+  K.cb = {}; K.mode = 'off';
+  const used = Math.max(0, (R.endT - R.armT) / 1000), mm = Math.floor(used / 60), ss = Math.floor(used % 60);
+  document.body.classList.toggle('boom', !win);
+  if (win) { eye?.setMood('defused'); sfx.good(); say(t('game.outcomeWin')); } else { eye?.setMood('boom'); sfx.bad(); say(t('game.outcomeBoom')); }
+  R.obj = { label: t(win ? 'game.endWinKicker' : 'game.endBoomKicker'), text: t(win ? 'game.endWinTitle' : 'game.endBoomTitle'), long: false }; showObjective(); paintHint();
+  $('#prob').textContent = win ? '0.0 %' : '100 %';
+  const step = win ? CHAIN.length : Math.max(0, R.idx);
+  const rows = [
+    ['time', t('game.endTime'), `${mm}:${String(ss).padStart(2, '0')}`],
+    ['hints', t('game.endHints'), R.hintPen > 0 ? t('game.endHintsVal', { n: R.hintsUsed, s: R.hintPen }) : String(R.hintsUsed), R.hintsUsed ? t('game.endHintsLv', { a: R.hintLv[1], b: R.hintLv[2], c: R.hintLv[3] }) : ''],
+    ['errors', t('game.endErrors'), G.errPen > 0 ? t('game.endErrorsVal', { n: G.mistakes, s: G.errPen }) : String(G.mistakes)],
+    ['step', t('game.endStep'), `${step}/${CHAIN.length}`],
+    ['seed', t('game.endSeed'), String(SEED)],
+  ];
+  const dl = $('#endStats'); dl.textContent = '';
+  for (const [k, dt, dd, nt] of rows) { const b = h('dd', {}, dd, nt ? h('small', {}, nt) : null); dl.append(h('div', { class: 'end-row', 'data-k': k }, h('dt', {}, dt), b)); }
+  $('#endKicker').textContent = t(win ? 'game.endWinKicker' : 'game.endBoomKicker'); $('#endTitle').textContent = t(win ? 'game.endWinTitle' : 'game.endBoomTitle'); $('#endSub').textContent = '';
+  $('#btnAgain').textContent = t('game.again');
+  window.__case08.ended = { win, used: Math.round(used), hints: R.hintsUsed, hintPen: R.hintPen, hintLv: { ...R.hintLv }, errors: G.mistakes, errPen: G.errPen, step, seed: SEED };
+  setTimeout(() => { $('#end').hidden = false; $('#btnAgain').focus(); }, win ? 1600 : 1200);
 }
 // hints (v0.7.5 ladder): 1 where to look (free, auto after 45 s without progress), 2 the rule (−15 s), 3 a piece of the answer (−30 s)
 function paintHint() { const b = $('#btnHint'); if (!b) return; const n = R.hint + 1; b.disabled = R.phase !== 'play' || n > 3; $('#hintCost').textContent = n > 3 ? '—' : HINT_COST[n] ? `−${HINT_COST[n]} s` : 'free'; }
 function giveHint(level, auto = false) {
-  if (R.phase !== 'play' || G.done || level > 3 || level <= R.hint) return; R.hint = level; const cost = HINT_COST[level]; R.hintPen += cost; if (cost) G.deadline -= cost * 1000;
+  if (R.phase !== 'play' || G.done || level > 3 || level <= R.hint) return; R.hint = level; R.hintsUsed++; R.hintLv[level]++; const cost = HINT_COST[level]; R.hintPen += cost; if (cost) G.deadline -= cost * 1000;
   const txt = hintText(CHAIN[R.idx], G.p, level); strip(`${t('case.hint', { n: level })}${cost ? ` (−${cost} s)` : ''}`, txt, 'hint', 9000); stopSpeech(); say(txt); R.progressT = performance.now(); paintHint();
 }
 function tick() {
   if (R.phase === 'end') return; const left = timeLeft(); showTime(left);
-  if (left <= 0 && R.phase === 'play') { R.phase = 'end'; G.done = true; stopSpeech(); R.obj = { label: t('game.endBoomKicker'), text: t('game.endBoomTitle'), long: false }; showObjective(); eye?.setMood('boom'); return; }
+  if (left <= 0 && (R.phase === 'play' || R.phase === 'between')) { showTime(0); end(false); return; }
   if (R.phase === 'play' && !G.done && R.hint === 0 && performance.now() - R.progressT > AUTO_HINT_MS) giveHint(1, true);
   requestAnimationFrame(tick);
 }
 
 async function main() {
-  await loadStrings(); Object.assign(S, { 'case.entity': 'Entity', 'case.step': 'Step {n}/{of}', 'case.hint': 'Hint {n}', 'case.rulesInBanner': 'Rules 1–{n}: read the banner', 'case.protoEnd': 'Preview end', 'case.protoEndText': 'Preview done: {n} trials on the real case, {m}:{s} since ARM, {e} error(s).' });
+  await loadStrings();
   window.__case08 = { G, R, K, CHAIN, SEED, skipTo: (i) => { G.done = true; stopSpeech(); R.phase = 'play'; show(i); } };
-  buildFixed(); buildPorts(['red', 'black', 'yellow', 'green', 'blue']); wirePatchbay(); wireEncoders(); wireKeypad(); wireJoystick(); wireKeys();
+  buildFixed(); buildPorts(['red', 'black', 'yellow', 'green', 'blue']); wirePatchbay(); wireEncoders(); wireKeypad(); wireJoystick(); wireKeys(); wireHatches();
+  $('#btnAgain').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('seed'); location.href = u.toString(); });
   G.campaign = onFinish;
   eye = createEye($('#eye'), { config: { ...EYE, radiusOfMin: 0.3, center: { x: 0.5, y: 0.5 } }, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }); eye.start(); eye.setMood('watching');
   $('#coverArm').addEventListener('click', () => coverTap('Arm')); $('#leverArm').addEventListener('click', () => { audio(); armFlip(); });
