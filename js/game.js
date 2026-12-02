@@ -219,25 +219,15 @@ export function makeRun(seed) {
   const enc1 = encLetters.map((ch) => RING.indexOf(ch));
   cues[1] = v.enc1 === 'theme' ? ['clue_mot_melange', `theme_${theme}`] : ['clue_mot_melange'];
 
-  // ---- 2. trappe (v0.3) : 5 barrettes × 2 moitiés de 4 LED = 10 segments. bar[0] = moitié gauche de la barrette 1.
-  // v0.7.6 : gabarit unique [6, 3, 1] et placement structuré (3 barrettes monochromes de la couleur
-  // fréquente, 1 monochrome moyenne, 1 mixte moyenne/rare). Les comptes sur les 10 moitiés ET sur
-  // les 5 barrettes entières (voix : « parmi les cinq barrettes ») ont alors une majorité stricte unique.
-  // Une barrette 4+4 n'oppose jamais les deux couleurs des trappes A et B.
-  // Les gabarits [5, 3, 2] et [5, 4, 1] plus un mélange libre des 10 moitiés pouvaient afficher
-  // 4 vert + 4 rouge sur une même barrette alors que A/B étaient VERT/ROUGE ; [5, 4, 1] pouvait
-  // aussi laisser 2 barrettes entières à 2 couleurs, sans majorité.
-  const counts = pick([[6, 3, 1]]);                      // un seul gabarit sûr ; pick() conserve le flux RNG
+  // ---- 2. trappe (v0.3) : 5 barrettes × 2 moitiés de 4 LED = 10 segments ; comptes toujours distincts
+  // (3/2/1 sur 5 barrettes est impossible : 3+2+1 = 6). bar[0] = moitié gauche de la barrette 1.
+  const counts = pick([[5, 3, 2], [6, 3, 1], [5, 4, 1]]);
   const order = shuffle(TRAP_COLORS);                      // order[0] = la plus présente … order[2] = la plus rare
-  const freq = order[0], mid = order[1], rare = order[2];
-  const mixed = shuffle([mid, rare]);
-  const bar = shuffle([[freq, freq], [freq, freq], [freq, freq], [mid, mid], mixed]).flat();
-  const trapColor = { frequente: freq, moyenne: mid, rare, gauche: bar[0] }[v.trap];
-  // v0.4 : 2 trappes (A, B) : couleur réponse + une autre. Le leurre n'est jamais le partenaire
-  // de la barrette mixte si la réponse est dessus, pour qu'aucune barrette 4+4 ne soit A contre B.
-  const partner = (c) => (c === mid ? rare : c === rare ? mid : null);
-  const trapDecoys = TRAP_COLORS.filter((c) => c !== trapColor && c !== partner(trapColor));
-  const trapColors = shuffle([trapColor, pick(trapDecoys)]);
+  let bar = []; order.forEach((c, i) => { for (let k = 0; k < counts[i]; k++) bar.push(c); });
+  bar = shuffle(bar);
+  const trapColor = { frequente: order[0], moyenne: order[1], rare: order[2], gauche: bar[0] }[v.trap];
+  // v0.4 : 2 trappes (A, B) : la couleur réponse + une autre couleur des barrettes, ordre tiré au hasard
+  const trapColors = shuffle([trapColor, pick(TRAP_COLORS.filter((c) => c !== trapColor))]);
   const trap = trapColors.indexOf(trapColor);              // index 0..1
   cues[2] = [`clue_trappe_${v.trap}`];
 

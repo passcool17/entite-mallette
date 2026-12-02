@@ -24,32 +24,6 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
-Archive figée de la v0.7.5 (commit ec1cf1b, dernière version de l’ancien parcours en 12 étapes, en français) : https://passcool17.github.io/entite-mallette-v075/
-(dépôt passcool17/entite-mallette-v075, cache séparé `entite-mallette-v075-0.7.5`).
-
-## Version 0.8.0 (2 déc. 2026) — les 12 nouvelles épreuves enchaînées, une seule horloge
-
-État : en ligne (cache `entite-mallette-v0.8.0`). Choix A de Pascal le 2 déc. (« Pas d’aperçu, construis directement la vraie partie v0.8 complète »). La v0.7.5 est gardée telle quelle dans Prototypes (archive `entite-mallette-v075`). Le service worker garde les caches des archives `v015-` à `v075-`.
-
-- Le jeu (`index.html`, `js/v08/game.js`) enchaîne les 12 épreuves v0.8 dans l’ordre de la ronde 3 : 1 Codebreaker, 2 Liar, 3 Next in Line, 4 Jack Logic, 5 Word Lock, 6 Bar Flip, 7 Safecracker, 8 Simon, 9 Gaze, 10 Clock Lock, 11 Last-Second Cut, 12 Final Handshake. Difficulté moyenne seulement.
-- Coque de la v0.7.5 : étape 0 = ARM (soulever le cache bleu, puis le levier), qui lance UNE horloge de 8 min pour toute la partie, avec la voix « départ ». Toutes les pénalités viennent de cette horloge.
-- TRANSMIT (cache rouge) avant la dernière épreuve = piège : −8 s, 1 erreur, le levier revient. Le vrai TRANSMIT est un des 5 gestes de la poignée de main finale (épreuve 12).
-- Indices comme en v0.7.5 : 1 = où regarder (gratuit, automatique après 45 s sans progrès), 2 = la règle (−15 s), 3 = un morceau de la réponse (−30 s). Une échelle par épreuve.
-- Une épreuve perdue (Safecracker sans écoutes) : −10 s et une nouvelle épreuve du même type.
-- Écran de fin : temps réel depuis ARM, indices utilisés (+ pénalité, par niveau), erreurs (+ pénalité), étape atteinte n/12, graine. Bouton « Play again ».
-- Textes joueur en anglais dans `strings/en.json` (le français viendra ensuite). Pas de nouvel enregistrement.
-- `?seed=N` fixe la partie ; `?debug=1` montre la réponse. Le bac à sable `sandbox.html` (une épreuve à la fois) reste disponible.
-- Les fichiers du jeu v0.7 (`js/app.js`, `css/app.css`, etc.) restent dans le dépôt, mais ne sont plus utilisés par la page.
-- Tests : `tests/v08-fullrun.mjs` joue les 12 épreuves enchaînées (ARM → écran de fin) sur plusieurs graines, en portrait et en paysage, avec un passage piège TRANSMIT + 3 indices ; `tests/v08-solvers.mjs` vérifie l’unicité des solutions. `npm run qa` lance les deux.
-- Prochaines étapes : test humain de la durée (8 min pour 12 épreuves), puis traduction française.
-
-## Version 0.7.6 (1er déc. 2026) — plus d’égalité sur les barrettes (trappe)
-
-État : jamais publiée seule ; remplacée par la 0.8.0 (le correctif reste dans les fichiers v0.7 gardés). Prévue avec le cache `entite-mallette-v0.7.6`. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`. Une archive Prototypes de la 0.7.5 est préparée localement, à publier avec ce go.
-
-- Le tirage de l’étape trappe n’utilise plus que le gabarit [6, 3, 1], avec un placement structuré : 3 barrettes de la couleur la plus présente, 1 de la couleur moyenne, 1 mixte moyenne/rare. Une barrette coupée en 4+4 n’oppose plus jamais les deux couleurs des trappes A et B. Les comptes (10 moitiés et 5 barrettes entières) ont toujours une majorité stricte unique.
-- Test automatique `tests/trap-unique.mjs` (graines 0..9999), branché dans `npm run qa`.
-
 ## Version 0.7.5 (1er déc. 2026) — voix `patch_cote` réenregistrée
 
 État : en ligne (cache `entite-mallette-v0.7.5`, imports `?v=0.7.5`). Go de Pascal le 1er déc. à 14 h 20 (« go version A pour côte à côte »). Pas d’archive Prototypes : même jeu que la 0.7.4, seulement le nouveau MP3 de `patch_cote`. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.

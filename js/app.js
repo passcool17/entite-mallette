@@ -8,18 +8,18 @@
 // Paliers cachés ~50/50 (moyen / difficile), ?seed=N reproductible, ?debug=1 expose window.__entiteDebug.
 // v0.2.4 : voix PAR-DESSUS la musique (−8 dB sous la voix), jauge de batterie 3S sur le CYD 2, variantes d'énigmes
 // tirées par étape (deux parties de suite ne se ressemblent pas : signature de la partie précédente dans localStorage).
-import { createEye } from './eye.js?v=0.7.6';
-import { EYE, deepMerge } from './eye-config.js?v=0.7.6';
-import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall, rulesOk } from './game.js?v=0.7.6';
-import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.7.6';
-import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.7.6';
-import { sfx } from './sfx.js?v=0.7.6';
-import { preloadAll } from './preload.js?v=0.7.6';
-import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.7.6';
-import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.7.6';
-import { t } from './i18n.js?v=0.7.6';
+import { createEye } from './eye.js?v=0.7.5';
+import { EYE, deepMerge } from './eye-config.js?v=0.7.5';
+import { makeRun, sigDiff, TIME_S, NSTEPS, STEPS, canMove, DIRS, RING, DETENTS, NENC, SIMON, STICK_COLORS, STICK_NAMES, simonTiming, beatMs, scannerFrame, PATCH_CLOCK, CRYPTEX_REPLAY_COST_S, SERVO_SHAKE, TRAP_BARS, KEYS7, MAZE5, DARK9, KEYPAD_LOCK_MS, setWall, rulesOk } from './game.js?v=0.7.5';
+import { openBattery, LOW as BATT_LOW, PACK } from './battery.js?v=0.7.5';
+import { setVoiceFast, initAudio, speak, stopVoice, voiceLevel, setMuted, isMuted, setVolume, getVolume, audioGraph, DUCK, setCaptionHandler, startMusic, setMusicIntensity, stopMusic, voiceLog, voiceStats, musicStats, ttsAvailable, setCueHook, isSpeaking, preloadJingle, playJingle, stopJingle, jingleStats } from './audio.js?v=0.7.5';
+import { sfx } from './sfx.js?v=0.7.5';
+import { preloadAll } from './preload.js?v=0.7.5';
+import { OBJECTIVE, MODULES, HINT_COST, AUTO_HINT_MS, hintCues, hintStrip, objectiveIds, objectiveId } from './guide.js?v=0.7.5';
+import { cue, loadManifest, sentence } from './voice-manifest.js?v=0.7.5';
+import { t } from './i18n.js?v=0.7.5';
 
-const VERSION = '0.7.6';
+const VERSION = '0.7.5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);
@@ -242,8 +242,7 @@ function cablePath(P, c, p) {
   // v0.6.3 (Pascal 9:36) : paysage / bureau (couvercle à gauche), le câble longe d'abord la rangée des ports jusqu'à la charnière,
   // puis descend dans le couvercle : il ne passe plus sur ARM / TRANSMIT (juste sous les ports).
   if (!P.stacked && t.x < P.hinge - 4 && a.x > P.hinge) {
-    // v0.8 : one lane per cable at the hinge (they used to meet at one point in landscape / wide)
-    const lane = Math.max(5, P.d * 0.42), m = { x: P.hinge - 8 - c * 2, y: a.y + 4 + c * lane }, h = Math.max(6, (a.x - m.x) * 0.5);
+    const m = { x: P.hinge - 8, y: a.y + 4 }, h = Math.max(6, (a.x - m.x) * 0.5);
     const d2 = Math.hypot(t.x - m.x, t.y - m.y), k = Math.min(120, Math.max(10, d2 * 0.45)), k2b = Math.min(k, Math.max(8, Math.abs(t.y - m.y) * 0.5));
     return `M ${f1(a.x)} ${f1(a.y)} C ${f1(a.x - h)} ${f1(a.y)} ${f1(m.x + h * 0.4)} ${f1(m.y)} ${f1(m.x)} ${f1(m.y)} C ${f1(m.x - k)} ${f1(m.y)} ${f1(t.x - ux * k2b)} ${f1(t.y - uy * k2b)} ${f1(t.x)} ${f1(t.y)}`;
   }

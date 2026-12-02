@@ -1,13 +1,15 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
-const VERSION = '0.8.0';
-const CACHE = `entite-mallette-v${VERSION}`;
-// v0.8: the game is js/v08/* (index.html) + the sandbox page; the v0.7 files stay in the repo but are no longer used.
-const MEDIA = ['./voix/depart.mp3', './fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
+const VERSION = '0.7.5';
+// r1 (2 déc. 2026) : la 0.8.0 a été retirée (retour exact à la 0.7.5). Nouveau nom de cache : les téléphones qui ont la 0.8.0 reviennent à la 0.7.5.
+const CACHE = `entite-mallette-v${VERSION}-r1`;
+const MEDIA = ['./audio/tension.mp3', `./voix/intro.mp3?v=${VERSION}`, `./voix/depart.mp3?v=${VERSION}`, './fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
 const ASSETS = [
-  './', './index.html', './sandbox.html', './manifest.webmanifest',
-  './css/sandbox.css', './css/game.css', './strings/en.json',
-  // the code is network-first anyway (see fetch); this precache only makes the game playable offline
-  ...['core', 'views', 'fit', 'game', 'sandbox', 'rng', 'wordlock-sets', 'ep-codebreaker', 'ep-liar', 'ep-nextinline', 'ep-jacklogic', 'ep-wordlock', 'ep-barflip', 'ep-safecracker', 'ep-simon', 'ep-gaze', 'ep-clocklock', 'ep-lastcut', 'ep-handshake'].map((m) => `./js/v08/${m}.js`),
+  './', './index.html', './manifest.webmanifest',
+  `./css/app.css?v=${VERSION}`, `./js/app.js?v=${VERSION}`, `./voix/manifest.json?v=${VERSION}`, './voix/voix.json',
+  // chaque module est importé avec ?v=VERSION : un ancien service worker (v0.1.x / v0.2.0-v0.2.3) ne peut plus servir un
+  // vieux game.js à un nouvel app.js (cause du blocage à 14 % « code de la mallette » sur le mini PC)
+  ...['eye', 'eye-config', 'game', 'panel-config', 'audio', 'sfx', 'voice-manifest', 'preload', 'battery', 'guide', 'i18n'].map((m) => `./js/${m}.js?v=${VERSION}`),
+  ...['en', 'fr'].map((m) => `./strings/${m}.js?v=${VERSION}`),
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
@@ -23,8 +25,8 @@ self.addEventListener('message', (e) => { if (e.data === 'SKIP_WAITING') self.sk
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    // anciens caches de l'app principale seulement ; jamais les archives v0.1.5 / v0.1.6 / v0.2.6a / v0.3.2 / v0.4.0 / v0.5.4 / v0.6.2 / v0.7.0 / v0.7.5 (même origine)
-    await Promise.all(keys.filter((k) => k.startsWith('entite-mallette-') && !k.startsWith('entite-mallette-v015-') && !k.startsWith('entite-mallette-v016-') && !k.startsWith('entite-mallette-v026a-') && !k.startsWith('entite-mallette-v032-') && !k.startsWith('entite-mallette-v040-') && !k.startsWith('entite-mallette-v054-') && !k.startsWith('entite-mallette-v062-') && !k.startsWith('entite-mallette-v070-') && !k.startsWith('entite-mallette-v075-') && k !== CACHE).map((k) => caches.delete(k)));
+    // anciens caches de l'app principale seulement ; jamais les archives v0.1.5 / v0.1.6 / v0.2.6a / v0.3.2 / v0.4.0 / v0.5.4 / v0.6.2 / v0.7.0 (même origine)
+    await Promise.all(keys.filter((k) => k.startsWith('entite-mallette-') && !k.startsWith('entite-mallette-v015-') && !k.startsWith('entite-mallette-v016-') && !k.startsWith('entite-mallette-v026a-') && !k.startsWith('entite-mallette-v032-') && !k.startsWith('entite-mallette-v040-') && !k.startsWith('entite-mallette-v054-') && !k.startsWith('entite-mallette-v062-') && !k.startsWith('entite-mallette-v070-') && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });

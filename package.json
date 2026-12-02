@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Outils de test (Playwright). Pas utilisé par le jeu servi sur GitHub Pages.",
   "scripts": {
-    "qa": "node tests/v070-logic.mjs && node tests/trap-unique.mjs && node tests/v08-solvers.mjs 2000 && node tests/v08-fullrun.mjs - 1,2,3 412x915 && node tests/v08-fullrun.mjs - 4,5 915x412"
+    "qa": "node tests/v070-logic.mjs && node tests/fullrun.mjs --qa"
   },
   "devDependencies": {
     "playwright": "^1.65.1"

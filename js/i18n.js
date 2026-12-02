@@ -1,6 +1,6 @@
 // Langue de l'interface : français par défaut, ?lang=en pour l'anglais (anglais d'abord dans strings/en.js).
-import { STRINGS as EN } from '../strings/en.js?v=0.7.6';
-import { STRINGS as FR } from '../strings/fr.js?v=0.7.6';
+import { STRINGS as EN } from '../strings/en.js?v=0.7.5';
+import { STRINGS as FR } from '../strings/fr.js?v=0.7.5';
 
 const q = new URLSearchParams(location.search);
 export const LANG = q.get('lang') === 'en' ? 'en' : 'fr';
