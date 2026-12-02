@@ -24,6 +24,13 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.7.6 (1er déc. 2026) — plus d’égalité sur les barrettes (trappe)
+
+État : locale seulement, pas encore en ligne (cache prévu `entite-mallette-v0.7.6`, imports `?v=0.7.6`). Attend le go de Pascal dans ses mots. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`. Une archive Prototypes de la 0.7.5 est préparée localement, à publier avec ce go.
+
+- Le tirage de l’étape trappe n’utilise plus que le gabarit [6, 3, 1], avec un placement structuré : 3 barrettes de la couleur la plus présente, 1 de la couleur moyenne, 1 mixte moyenne/rare. Une barrette coupée en 4+4 n’oppose plus jamais les deux couleurs des trappes A et B. Les comptes (10 moitiés et 5 barrettes entières) ont toujours une majorité stricte unique.
+- Test automatique `tests/trap-unique.mjs` (graines 0..9999), branché dans `npm run qa`.
+
 ## Version 0.7.5 (1er déc. 2026) — voix `patch_cote` réenregistrée
 
 État : en ligne (cache `entite-mallette-v0.7.5`, imports `?v=0.7.5`). Go de Pascal le 1er déc. à 14 h 20 (« go version A pour côte à côte »). Pas d’archive Prototypes : même jeu que la 0.7.4, seulement le nouveau MP3 de `patch_cote`. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.
