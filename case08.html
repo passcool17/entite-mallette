@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Entity's Case — v0.8 on the real case (preview)</title>
+<meta name="theme-color" content="#060708">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="stylesheet" href="css/app.css?v=0.7.5">
+<link rel="stylesheet" href="css/case08.css">
+<script type="module" src="js/v08/case.js"></script>
+</head>
+<body>
+<a class="skip" href="#case">Skip to the case</a>
+  <div class="app" id="app">
+    <header class="hud" id="hud">
+      <div class="hud-row">
+        <div class="tm" role="timer" aria-label="Time left"><span class="tm-digits" id="timer">8:00</span></div>
+        <div class="hud-meta hud-prob">
+          <span class="hud-label">risk</span><output class="hud-val" id="prob">99.7 %</output>
+        </div>
+        <div class="hud-meta">
+          <span class="hud-label">step</span><output class="hud-val" id="stepNo">—</output>
+        </div>
+        <div class="obj" id="objective" aria-live="polite"><span class="obj-label" id="objLabel">Objective</span><span class="obj-text" id="objText">Open the case.</span></div>
+        <button class="hint-btn" id="btnHint" type="button" disabled aria-label="Hint"><span class="hint-name">Hint</span><span class="hint-cost" id="hintCost">free</span></button>
+        <button class="icon-btn" id="btnSon" type="button" aria-pressed="false" aria-label="Mute sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-spk" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="i-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="i-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+        </button>
+        <button class="icon-btn" id="btnFs" type="button" aria-pressed="false" aria-label="Full screen" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="i-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="case" id="case">
+      <h2 class="sr-only" id="faceTitle">Open case</h2>
+
+      <!-- MALLETTE ouverte : tout est à l'intérieur (couvercle 32 mm + base 83 mm), rien sur la coque -->
+      <section class="face open" id="face-mallette" aria-labelledby="faceTitle">
+        <div class="lid shell" aria-label="Inner lid">
+          <div class="lid-panel panel">
+            <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
+            <!-- v0.3 : HP rectangulaires 70×30 à l'horizontale dans les coins du haut, l'œil au centre -->
+            <div class="lid-hero">
+              <div class="spk spk-l" aria-hidden="true"><span class="spk-cone"></span><span class="silk">SPK-L · 3 W</span></div>
+              <div class="cyd cyd1" id="cyd1">
+                <span class="pcb-tag" aria-hidden="true">CYD 1</span>
+                <div class="screen"><canvas id="eye" aria-hidden="true"></canvas><p class="caption" id="caption" aria-live="polite"></p></div>
+              </div>
+              <div class="spk spk-r" aria-hidden="true"><span class="spk-cone"></span><span class="silk">SPK-R · 3 W</span></div>
+            </div>
+            <!-- v0.3 : 5 barrettes WS2812B (8 LED) en zigzag, une prise sous chacune : baie 5×5 (steps 4, 10) et Simon (step 3) -->
+            <div class="patchbay"><div class="jacks" id="jacks" role="group" aria-label="Five LED bars and their jacks des barrettes"></div><span class="silk">WS2812B 5 × 8 · KEADIC · 5 JACKS</span></div>
+          </div>
+        </div>
+        <div class="base shell" aria-label="Downe">
+          <div class="base-panel panel">
+            <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
+            <!-- v0.4 = plan d'impression v0.8 (Impression 3D, approuvé 25 nov. 07:32 ; noms Pascal 20:28 : trappes A B, serrures I II).
+                 Up : ports B1–B5 | molettes E1–E5 en ligne | KCD1. Left : ARM + TRANSMIT côte à côte, TM1637 + serrures I II.
+                 Centre : trappes A B, CYD 2. Right : clavier 4×4, joystick dessous. -->
+            <div class="b4-r1">
+              <div class="ports" id="ports" role="group" aria-label="Five banana cables anchored on the base (B1 to B5)"></div>
+              <div class="mod mod-enc">
+                <div class="enc-row line" id="encRow"></div>
+                <span class="silk">KY-040 ×5 · 20 CRANS</span>
+              </div>
+              <div class="kcd1" aria-hidden="true"><span class="kcd1-rocker"><i></i></span><span class="silk">KCD1</span></div>
+            </div>
+            <div class="b4-main">
+              <div class="b4-col b4-c1">
+                <div class="mod mod-toggles" role="group" aria-label="Covered switches">
+              <div class="gtoggle blue" id="gtArm">
+                <div class="gt-body">
+                  <span class="gt-led" aria-hidden="true"></span>
+                  <button class="gt-lever" id="leverArm" type="button" role="switch" aria-checked="false" aria-label="Blue ARM lever" disabled><span class="gt-bat"></span></button>
+                  <button class="gt-cover" id="coverArm" type="button" aria-expanded="false" aria-label="Lift the blue ARM cover"><span class="gt-lid"><span>ARM</span></span></button>
+                </div>
+                <span class="silk">ARM</span>
+              </div>
+              <div class="gtoggle red" id="gtTx">
+                <div class="gt-body">
+                  <span class="gt-led" aria-hidden="true"></span>
+                  <button class="gt-lever" id="leverTx" type="button" role="switch" aria-checked="false" aria-label="Red TRANSMIT lever" disabled><span class="gt-bat"></span></button>
+                  <button class="gt-cover" id="coverTx" type="button" aria-expanded="false" aria-label="Lift the red TRANSMIT cover"><span class="gt-lid"><span>TRANSMIT</span></span></button>
+                </div>
+                <span class="silk">TRANSMIT</span>
+              </div>
+              </div>
+                <div class="mod mod-keys">
+                  <div class="tm tm1637" aria-hidden="true"><span class="tm-ghost">88:88</span><span class="tm-digits" id="tm2">08:00</span></div>
+                  <div class="key-row" id="keyRow" role="group" aria-label="Key locks I and II">
+                    <div class="lock key" data-key="0"><button class="lock-btn" type="button" aria-pressed="false" aria-label="Key lock I" disabled><span class="lock-face"><span class="lock-slot"></span></span></button><span class="dots" aria-hidden="true"><i class="dr"></i><i class="dg"></i></span><span class="silk">I</span></div>
+                    <div class="lock key" data-key="1"><button class="lock-btn" type="button" aria-pressed="false" aria-label="Key lock II" disabled><span class="lock-face"><span class="lock-slot"></span></span></button><span class="dots" aria-hidden="true"><i class="dr"></i><i class="dg"></i></span><span class="silk">II</span></div>
+                  </div>
+                  <span class="silk">TM1637 · GEBILDET</span>
+                </div>
+              </div>
+              <div class="b4-col b4-c2">
+                <div class="mod mod-traps">
+                  <div class="traps" id="traps"></div>
+                  <span class="silk">SG90 · HATCHES A B</span>
+                </div>
+              <div class="mod mod-signal">
+                <div class="cyd cyd2" id="cyd2box"><span class="pcb-tag" aria-hidden="true">CYD 2</span><div class="screen"><div class="cyd2-v8" id="cyd2v8"></div></div></div>
+              </div>
+              </div>
+              <div class="b4-col b4-c3">
+              <div class="mod mod-keypad">
+                <div class="keypad" id="keypad" role="group" aria-label="4×4 keypad: digits"></div>
+                <span class="silk">KEYPAD 4×4 · DIGITS</span>
+              </div>
+                <div class="mod mod-joy">
+                <div class="joy" id="joy" role="group" aria-label="Joystick">
+                <div class="joy-well" tabindex="0" role="button" aria-label="Joystick button: press"><span class="joy-cap" id="joyCap"></span></div>
+                <button class="joy-press" type="button" aria-label="Press the joystick" tabindex="-1"></button>
+                <button class="joy-dir up" type="button" data-dir="up" aria-label="Up"></button>
+                <button class="joy-dir right" type="button" data-dir="right" aria-label="Right"></button>
+                <button class="joy-dir down" type="button" data-dir="down" aria-label="Down"></button>
+                <button class="joy-dir left" type="button" data-dir="left" aria-label="Left"></button>
+              </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <svg class="cables" id="cables" aria-hidden="true"></svg>
+      </section>
+    </main>
+    <button class="scroll-pill" id="scrollPill" type="button" aria-label="Scroll to the lower controls" hidden>↓ CONTROLS</button>
+  </div>
+
+  <div class="end" id="end" hidden role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <div class="end-card">
+      <p class="end-kicker" id="endKicker"></p>
+      <h2 class="end-title" id="endTitle"></h2>
+      <p class="end-sub" id="endSub"></p>
+      <dl class="end-stats" id="endStats"></dl>
+      <button class="btn-primary" id="btnAgain" type="button">Play again</button>
+    </div>
+  </div>
+<div id="status" class="sr-only" role="status" aria-live="assertive"></div>
+</body>
+</html>
