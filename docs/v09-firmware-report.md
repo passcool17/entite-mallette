@@ -1,12 +1,12 @@
 # Entité v0.9 — firmware report (EEM-19), alignment pass
 
 Dec 3 2026 (America/Toronto), firmware bot. Branch `bot/v09-case-fw` on passcool17/entite-mallette.
-Pascal go: Dec 3 15:06 ("ok go"); clock rule Dec 3 15:45 (12:00, narration included); **add-ons out of scope Dec 3 16:47** (keep the v0.8 component setup, no RC522/NFC, PN532, MCP23017, hall, lever lights, vibration motor). **Nothing was flashed. No part was moved. Nothing was bought.**
+Pascal go: Dec 3 15:06 ("ok go"); clock rule Dec 3 15:45 (12:00, narration included); **add-ons out of scope Dec 3 16:47**; **habiller ET utiliser the v0.8 parts Dec 3 16:58** (CYD 1+2 onboard RGB follow the eye's 6 moods, C23 colours, blue blink if the hub is missing stays first). **Nothing was flashed. No part was moved. Nothing was bought.**
 Protocol (link structs, touch, voices): `docs/v09-firmware-protocol.md`.
 
 ## 1. What changed in this pass: the firmware now runs APP's engine
 
-APP's `js/v09/engine.js` (branch `v09-case`, pushed **`d42efb9`**, v0.9.1) is the reference. It is ported 1:1 to C++:
+APP's `js/v09/engine.js` (branch `v09-case`, pushed **`675fea7`**, v0.9.2) is the reference. It is ported 1:1 to C++:
 
 | piece | file | state |
 |---|---|---|
@@ -20,14 +20,14 @@ Rules now taken from APP (were different in my first pass): seed method and draw
 
 **Clock: 12:00 (`CLOCK_S = 720`), narration included** — the clock never pauses for a voice (Pascal 15:45). Same value in firmware, full-game sim and parity test.
 
-**J8 key too early / keys apart: no shake** (`J8_MISS_SHAKE = false`, EntiteV09Engine.h), mirroring APP's default `'none'`: −5 s, ko tone, angry eye flash. Both trap doors are already OPEN at J8, and a normal `shake` swings the servo to CLOSED. If Pascal ever turns it on, the hub sends `SV_WIGGLE_OPEN` (wiggle around the open angle only); it never drives an open trap toward closed. 0.9.1: `J8_MISS_SHAKE = false` (same constant on both sides). If true, both sides emit `hatch act=wiggle`. `J8_REARM_MS = 150`; any key edge counts (latching switches, no `keysBack`).
+**J8 key too early / keys apart: no shake** (`J8_MISS_SHAKE = false`, EntiteV09Engine.h), mirroring APP's default `'none'`: −5 s, ko tone, angry eye flash. Both trap doors are already OPEN at J8, and a normal `shake` swings the servo to CLOSED. If Pascal ever turns it on, the hub sends `SV_WIGGLE_OPEN` (wiggle around the open angle only); it never drives an open trap toward closed. 0.9.2: `J8_MISS_SHAKE = false` (same constant on both sides). If true, both sides set `wiggleUntil` for 600 ms and emit `hatch act=wiggle`; `view.hatch.wiggleA/wiggleB` stay true only during that window (stops the idle-frame flicker). `J8_REARM_MS = 150`; any key edge counts (latching switches, no `keysBack`).
 
 ## 2. Parity: web engine vs firmware
 
 `firmware/tools/test_parity_v09.sh [APP repo] [seeds]` extracts the **pushed** `origin/v09-case` (so APP's unpushed edits never leak in), runs the JS engine through `tools/parity_v09/driver.mjs`, replays the same event script in C++ (`tools/parity_v09/replay.cpp`) and compares byte for byte: every effect (including `say` file paths), a state digest and a view digest after every event and every 1 s tick. **No CLOCK / shake overrides** — both sides use the engine constants as pushed.
 
-Result against **`d42efb9` (v0.9.1)**:
-**PARITY OK — 2,404 puzzles, 2,400 runs (600 seeds: 600/600 perfect wins, including 1.5 s voices and add-on-flag variants; 600 random 400-event runs; 1,200 trap runs including a 12:00 loss), 2,876,729 output lines identical, 0 diffs.** Clock 720 s, `J8_MISS_SHAKE` false.
+Result against **`675fea7` (v0.9.2)**:
+**PARITY OK — 2,404 puzzles, 2,400 runs (600 seeds: 600/600 perfect wins, including 1.5 s voices and add-on-flag variants; 600 random 400-event runs; 1,200 trap runs including a 12:00 loss), 2,876,729 output lines identical, 0 diffs.** Clock 720 s, `J8_MISS_SHAKE` false. Engine 0.9.2.
 
 Frozen vectors `js/v09/parity-vectors.json` (now pushed, seeds 0, 1, 3, 42): **VECTORS OK, 4/4 match** the C++ puzzles.
 
@@ -62,20 +62,37 @@ Effect of the old mapping: the red status LED never lit and the onboard amp was 
 
 | board | v0.9 flash | RAM (static) | legacy (`ENTITE_V09=0`) |
 |---|---|---|---|
-| hub S3 | 1,101,351 B (35 % of 3 MB) | 15 % | 1,123,431 B |
+| hub S3 | 1,101,347 B (35 % of 3 MB) | 15 % | 1,123,431 B |
 | 2nd S3 | 900,658 B (28 %) | 14 % | 900,658 B |
-| CYD 1 | 953,587 B (72 % of 1.25 MB) | 14 % (+64 KB eye canvas at boot) | 944,335 B |
-| CYD 2 | 946,380 B (72 %) | 14 % | 943,568 B |
+| CYD 1 | 953,659 B (72 % of 1.25 MB) | 14 % (+64 KB eye canvas at boot) | 944,335 B |
+| CYD 2 | 946,472 B (72 %) | 14 % | 943,568 B |
 
 ## 6. Host tests (no board)
 
 - `tools/test_parity_v09.sh`: above, **0 diffs**.
-- `tools/test_v09.sh` (rewritten): puzzle invariants over 5,003 seeds (J1/J7 shuffled, J2 counts 1..5, J4 perfect maze path ≥ 14, J5 code, 5 distinct fragment digits, one J9 fake…), 200 noisy strokes (checked against APP's stroke thresholds 140 / 180 / 0.35), 100 flickering pupil holds (exactly one start at landing + one end), tap / hint, APP rects, CAL3 touch map 5 axis cases, eye looks — **OK, 50,755 checks, 0 failures**.
+- `tools/test_v09.sh`: puzzle invariants over 5,003 seeds (J1/J7 shuffled, J2 counts 1..5, J4 perfect maze path ≥ 14, J5 code, 5 distinct fragment digits, one J9 fake…), 200 noisy strokes (checked against APP's stroke thresholds 140 / 180 / 0.35), 100 flickering pupil holds (exactly one start at landing + one end), tap / hint, APP rects, CAL3 touch map 5 axis cases, eye looks, **C23 mood→RGB mapping + hub-missing blue-blink priority** — **OK, 50,779 checks, 0 failures**.
 - `tools/test_game09.sh` (rewritten): compiles the real `entite_hub/game09.h` + engine against stubs and plays 300 full games through the hardware paths (150 clean, 150 with mistakes / hints / map flash, 50 with the J8 shake on → only `SV_WIGGLE_OPEN`; checked: no SV_SHAKE / SV_CLOSE on a J8 miss), latching J8 edges + 150 ms rearm, new 0.9.1 voice lines, voices 0.3–2.5 s, clock runs during narration, plus one loss at 12:00 — **OK, 16,428 checks, 0 failures**.
+
+## 6b. CYD onboard RGB (C23) — Pascal go Dec 3 16:58
+
+Both CYDs (ELEGOO E32R28T, R=IO22 G=IO16 B=IO17, common anode, active LOW) follow the eye's 6 moods. Colours from `/workspace/apps/entite-mallette-case/da-v09/composants-v08-habillage.json`, keys **C23.jeux** ("éteint au calme, bleu aux aguets, rouge en colère, sarcelle à la victoire") and **C23.habillage** ("seulement le bleu clignote si le hub manque."). `rgb()` is digital, no PWM: sarcelle = G+B. IO22 is the red channel only; IO4 stays HIGH (amp off). No new parts.
+
+CYD 2 already receives `Cyd2v9.eyeState` (same 6 values as `Eye9.state`). That field is reused; no new protocol field. `cydMoodLed` ticks every frame (not every 1 s) so a 500 ms blink is visible.
+
+| mood | EyeState | RGB (R,G,B) | source |
+|---|---|---|---|
+| calm | E_CALM | 0,0,0 off | C23.jeux « éteint au calme » |
+| watching | E_WATCH | 0,0,1 blue | C23.jeux « bleu aux aguets » |
+| second eye | E_SECOND | 0,0,1 blue | same watching mood after J6 |
+| angry | E_ANGRY | 1,0,0 red | C23.jeux « rouge en colère » |
+| dying / win | E_DYING | 0,1,1 teal (G+B) | C23.jeux « sarcelle à la victoire » |
+| escaped / lost | E_ESCAPED | 1,0,0 red | lost-eye iris is already red (extension of C23.jeux colère) |
+
+C23.habillage is the **top priority**: if no hub packet for 3 s, the LED blinks blue (500 ms on/off) and the mood colour is ignored. Host-tested in `test_v09.cpp` (all 6 moods, both blink halves, hub-present path).
 
 ## 7. Works / weak / untested
 
-Works (host evidence only): puzzles and rules identical to APP's pushed 0.9.1 engine (0 diffs, 600 seeds + 4 frozen vectors, no overrides), full game flow through the hub glue, 12:00 clock with narration, J8 latching edges / no-shake default, gestures under simulated resistive flicker, CAL3 math, all 4 boards compile (v0.9 and legacy).
+Works (host evidence only): puzzles and rules identical to APP's pushed 0.9.2 engine `675fea7` (0 diffs, 600 seeds + 4 frozen vectors, no overrides), C23 mood→RGB mapping + hub-missing blink priority (host tests), full game flow through the hub glue, 12:00 clock with narration, J8 latching edges / no-shake default, gestures under simulated resistive flicker, CAL3 math, all 4 boards compile (v0.9 and legacy).
 
 ### Voice files vs the 9 MB FAT partition
 APP's `docs/v09-voice-files.md`: **72 base + 47 var = 119 files**, paths `/v/<id>.mp3` and `/v/<id>-<v1>[-<v2>].mp3` (sorted keys, fallback to the base id). The hub player (`playSay` / `say()` in `hw.h`) already uses that naming; `VoiceItem.id[32]` is enough (longest name `j10.holdCue`, 11 chars).
@@ -87,7 +104,7 @@ Weak:
 - Rotation 3 = "USB left" is from sources that disagree: bench check.
 - CYD 2 redraws regions (no full off-screen buffer): some flicker likely on fast changes.
 
-Untested (needs the boards, after a separate flash go): eye frame rate and heap, touch feel and stroke thresholds on the real resistive panels, screen facing, colours, LED brightness, servo timing (incl. wiggle), voice levels, ESP-NOW load (20 Hz eye + 10 Hz CYD 2), the RGB LED / amp-enable fix.
+Untested (needs the boards; Pascal flashes himself): eye frame rate and heap, touch feel and stroke thresholds on the real resistive panels, screen facing, colours, LED brightness and the C23 mood / hub-missing blink on the real RGB, servo timing (incl. wiggle), voice levels, ESP-NOW load (20 Hz eye + 10 Hz CYD 2), the RGB LED / amp-enable pin fix.
 
 ## 8. Hardware add-ons — out of scope v0.9 (Pascal Dec 3 4:47 PM)
 
@@ -106,8 +123,8 @@ Setting any flag to 1 still stops the build. The C++ engine keeps APP's optional
 **5 V Mini560 risk, without add-ons:** worst case today is about **2.6–2.8 A** (all LEDs white + both amps loud), under the 3 A rating. The earlier 3.1 A figure included NFC + motor, which are out of scope. Still an estimate, not a measurement. Firmware already caps LEDs to 30 % while a servo moves.
 
 ### Suggestions only — get more from the v0.8 parts already in the case
-No new parts. Not done in this pass:
-- **CYD onboard RGB (IO22 / 16 / 17):** today only the blue LED blinks when the hub is missing. They could follow the eye's mood (red when angry, teal on a win, off when calm) so the case gives a look even if you are not facing the screen.
+No new parts.
+- **CYD onboard RGB (IO22 / 16 / 17):** **done** this pass (Pascal 16:58). Both boards follow the 6 moods (C23.jeux / C23.habillage); blue blink if the hub is missing stays first. See §6b. Untested on the real LEDs.
 - **CYD 1 eye:** already has the 6 looks, shapes and an optional pupil tap. A pupil tap already plays a taunt; nothing else is missing for v0.9.
 - **CYD 2 touch:** already drives J8 strokes, J9 digits, J10 hold, the hint icon and the start ▶. That is the full spec.
 - **Hub LED bars, TM1637, I2S voices, keypad, knobs, jacks, keys, ARM / TRANSMIT, joystick, two servos:** already used by the 10 games. The two S3 boards have no free pin (24/24).
@@ -116,5 +133,5 @@ No new parts. Not done in this pass:
 ## 9. Open
 
 - J8 shake stays off until Pascal decides (`J8_MISS_SHAKE = false`).
-- Voix: record the 119 files (`docs/v09-voice-files.md` in APP's repo). The 11 formerly missing texts are in 0.9.1.
+- Voix: record the 119 files (`docs/v09-voice-files.md` in APP's repo). The 11 formerly missing texts are in 0.9.1 / 0.9.2.
 - Bench (after a flash go): rotation / FLIP, RGB red on IO22, amp stays off, touch feel.

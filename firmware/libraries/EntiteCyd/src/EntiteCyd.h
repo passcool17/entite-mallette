@@ -59,6 +59,14 @@ bool touchXY9(int &x, int &y) {
 #endif
 
 void rgb(bool r, bool g, bool b) { digitalWrite(LED_R, !r); digitalWrite(LED_G, !g); digitalWrite(LED_B, !b); }
+#if ENTITE_V09
+// C23 onboard RGB: mood colour, but a missing hub (no packet for 3 s) always blinks blue first.
+void cydMoodLed(uint8_t eyeState) {
+  bool hubOk = lastHub && (millis() - lastHub < v09::RGB_HUB_GONE_MS);
+  v09::RgbLed c = v09::rgbBoardLed(hubOk, millis(), (v09::EyeState)eyeState);
+  rgb(c.r, c.g, c.b);
+}
+#endif
 bool touchXY(int &x, int &y, int &z) {
   if (!ts.touched()) return false;
   TS_Point p = ts.getPoint(); z = p.z;

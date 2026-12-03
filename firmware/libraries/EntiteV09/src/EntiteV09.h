@@ -27,6 +27,28 @@ static inline EyeState eyeStateOfMood(uint8_t mood, bool eye2) {
     case v09e::MOOD_WATCHING: return eye2 ? E_SECOND : E_WATCH; default: return E_CALM; }
 }
 
+// Onboard RGB of both CYDs (C23, da-v09/composants-v08-habillage.json). E32R28T: R=IO22 G=IO16 B=IO17, common anode, active LOW
+// (rgb() in EntiteCyd.h already inverts). 3 digital channels, no PWM: sarcelle = G+B.
+// Colours from C23.jeux: "éteint au calme, bleu aux aguets, rouge en colère, sarcelle à la victoire".
+// C23.habillage: blue blink if the hub is missing — that stays the top priority (rgbBoardLed).
+struct RgbLed { bool r, g, b; };
+static const uint32_t RGB_HUB_GONE_MS = 3000, RGB_BLINK_MS = 500;
+static inline RgbLed rgbOfEyeState(EyeState s) {
+  switch (s) {
+    case E_WATCH:
+    case E_SECOND:  return {false, false, true};   // bleu aux aguets (C23.jeux). E_SECOND = same watching mood after J6
+    case E_ANGRY:
+    case E_ESCAPED: return {true,  false, false};  // rouge en colère (C23.jeux). Lost eye (E_ESCAPED) is also red
+    case E_DYING:   return {false, true,  true};   // sarcelle à la victoire (C23.jeux): G+B
+    default:        return {false, false, false};  // éteint au calme (C23.jeux) — E_CALM
+  }
+}
+// hubOk = a packet from the hub arrived within RGB_HUB_GONE_MS. If not, blue blink overrides the mood.
+static inline RgbLed rgbBoardLed(bool hubOk, uint32_t now, EyeState s) {
+  if (!hubOk) return {false, false, ((now / RGB_BLINK_MS) % 2) == 1};
+  return rgbOfEyeState(s);
+}
+
 // ---------------------------------------------------------------- touch: calibration and gestures (CYD, landscape 320×240)
 // 3-point calibration: screen points A(20,20) B(300,20) C(20,220). Detects swapped axes (the 2-point CAL could not).
 struct TouchMap {

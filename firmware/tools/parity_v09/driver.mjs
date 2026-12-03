@@ -49,7 +49,7 @@ function viewDigest(v) {
     case 'trace': s += ` v${c2.got.v ? 1 : 0} h${c2.got.h ? 1 : 0}`; break;
     case 'end': s += ` ${c2.time} b${c2.bulbs} ${c2.won ? 'won' : 'lost'}`; break;
   }
-  s += ` hatch=${v.hatch.A === 'open' ? 'A' : '-'}${v.hatch.B === 'open' ? 'B' : '-'}${v.hatch.shakeA ? ' sA' : ''}${v.hatch.shakeB ? ' sB' : ''}${v.needMove ? ' needMove' : ''}`;
+  s += ` hatch=${v.hatch.A === 'open' ? 'A' : '-'}${v.hatch.B === 'open' ? 'B' : '-'}${v.hatch.shakeA ? ' sA' : ''}${v.hatch.shakeB ? ' sB' : ''}${v.hatch.wiggleA ? ' wA' : ''}${v.hatch.wiggleB ? ' wB' : ''}${v.needMove ? ' needMove' : ''}`;
   return s;
 }
 function stateDigest(S) {

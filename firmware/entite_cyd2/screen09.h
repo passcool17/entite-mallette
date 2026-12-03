@@ -133,5 +133,5 @@ void loop() {
   if (!t && ges.down == false && lastTx >= 0 && now - ges.tLast > 400) { lastTx = lastTy = -1; traceClearAt = now + 100; }
   if (traceClearAt && now > traceClearAt) { traceClearAt = 0; if (S.view == enl::V_TRACE) traceGuides(); }
   static uint32_t td = 0; if (now - td > 40) { td = now; draw(); }
-  static uint32_t tl = 0; if (now - tl > 1000) { tl = now; rgb(0, 0, !(lastHub && now - lastHub < 3000)); }
+  cydMoodLed(S.eyeState);   // C23: same 6 moods as CYD 1, via Cyd2v9.eyeState (already in the packet). Blue blink if hub missing.
 }

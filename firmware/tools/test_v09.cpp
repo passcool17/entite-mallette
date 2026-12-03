@@ -63,16 +63,31 @@ static void testTouchMap() {
   }
 }
 
+static bool sameLed(RgbLed a, bool r, bool g, bool b) { return a.r == r && a.g == g && a.b == b; }
+static bool ledEq(RgbLed a, RgbLed b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 static void testEye() {
   CHECK(eyeStateOfMood(v09e::MOOD_IDLE, false) == E_CALM && eyeStateOfMood(v09e::MOOD_WATCHING, false) == E_WATCH && eyeStateOfMood(v09e::MOOD_WATCHING, true) == E_SECOND, "calm / watch / second");
   CHECK(eyeStateOfMood(v09e::MOOD_ANGRY, true) == E_ANGRY && eyeStateOfMood(v09e::MOOD_DEFUSED, false) == E_DYING && eyeStateOfMood(v09e::MOOD_BOOM, false) == E_ESCAPED, "angry / dying / escaped");
+  // C23.jeux (composants-v08-habillage.json): éteint au calme, bleu aux aguets, rouge en colère, sarcelle à la victoire
+  CHECK(sameLed(rgbOfEyeState(E_CALM),    0, 0, 0), "C23 calm = off");
+  CHECK(sameLed(rgbOfEyeState(E_WATCH),   0, 0, 1), "C23 watching = blue");
+  CHECK(sameLed(rgbOfEyeState(E_SECOND),  0, 0, 1), "C23 second eye (aguets) = blue");
+  CHECK(sameLed(rgbOfEyeState(E_ANGRY),   1, 0, 0), "C23 angry = red");
+  CHECK(sameLed(rgbOfEyeState(E_ESCAPED), 1, 0, 0), "C23 escaped / lost = red");
+  CHECK(sameLed(rgbOfEyeState(E_DYING),   0, 1, 1), "C23 win = teal (G+B)");
+  // C23.habillage: blue blink if the hub is missing, top priority — overrides any mood, both half-periods
+  for (uint8_t st = 0; st < 6; st++) {
+    CHECK(sameLed(rgbBoardLed(false, RGB_BLINK_MS, (EyeState)st), 0, 0, 1), "hub missing, blink on, overrides mood %d", st);
+    CHECK(sameLed(rgbBoardLed(false, 0, (EyeState)st), 0, 0, 0), "hub missing, blink off, overrides mood %d", st);
+    CHECK(ledEq(rgbBoardLed(true, 99999, (EyeState)st), rgbOfEyeState((EyeState)st)), "hub present: mood %d colour", st);
+  }
 }
 int main() {
   std::mt19937 g(1234);
   for (uint32_t s = 0; s < 5000; s++) testPuzzles(s);
   for (uint32_t s : {0xFFFFFFFFu, 0x80000000u, 123456789u}) testPuzzles(s);
   testGestures(g); testTouchMap(); testEye();
-  printf("[v09] puzzles 5003 seeds + gestures (200 strokes, 100 holds with flicker) + touch map (5 axis cases) + eye looks\n");
+  printf("[v09] puzzles 5003 seeds + gestures (200 strokes, 100 holds with flicker) + touch map (5 axis cases) + eye looks + C23 RGB moods / hub-missing blink\n");
   printf("%s : %d checks, %d failures\n", fails ? "FAIL" : "OK", checks, fails);
   return fails ? 1 : 0;
 }

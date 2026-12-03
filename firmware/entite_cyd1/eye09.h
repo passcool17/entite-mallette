@@ -134,6 +134,6 @@ void loop() {
     if (dx * dx + dy * dy <= 80 * 80) { enl::Touch9 t9 = {enl::T_TAP, ++tapSeq, {0, 0}, (int16_t)o.x, (int16_t)o.y, (int16_t)o.x, (int16_t)o.y}; for (int i = 0; i < 3; i++) L.send(enl::HUB, enl::TOUCH9, &t9, sizeof t9); blinkUntil = millis() + 150; }
   }
   static uint32_t tf = 0; if (millis() - tf >= 50) { tf = millis(); frame(); }
-  static uint32_t tl = 0; if (millis() - tl > 1000) { tl = millis(); rgb(0, 0, !(lastHub && millis() - lastHub < 3000)); }
+  cydMoodLed(e9.state);   // C23: mood colour, blue blink if the hub is missing (top priority)
   static uint32_t tp = 0; if (millis() - tp > 30000) { tp = millis(); Serial.printf("eye v09: %.1f fps, state %d shape %d, heap %u\n", fps, e9.state, e9.shape, (unsigned)ESP.getFreeHeap()); }
 }

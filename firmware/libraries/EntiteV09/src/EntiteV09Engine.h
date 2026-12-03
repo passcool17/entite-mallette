@@ -1,4 +1,4 @@
-// EntiteV09Engine.h — C++ port of APP's v0.9.1 engine (passcool17/entite-mallette, branch v09-case, js/v09/engine.js d42efb9).
+// EntiteV09Engine.h — C++ port of APP's v0.9.2 engine (passcool17/entite-mallette, branch v09-case, js/v09/engine.js 675fea7).
 // APP's JS engine is the REFERENCE. Same structure: events -> send(), time -> tick(now), effects -> drain(), view(now).
 // Same PRNG (mulberry32 + per-game salt), same draw order, same rules / timings / hit boxes / voices / gestures.
 // Checked by tools/test_parity_v09.sh against the pushed JS, no forced overrides. Pure C++ (host-testable).
@@ -166,7 +166,7 @@ struct View {
   char endTime[8] = ""; uint8_t bulbs = 0; bool won = false;
   bool needMove = false;   // J8 trace / J10 hold: APP's sim may stream MOVE; the firmware uses gestures
   // hatches / lights
-  bool hatchAOpen = false, hatchBOpen = false, shakeA = false, shakeB = false; bool lightsOn = false, lightArm = false, lightTx = false;
+  bool hatchAOpen = false, hatchBOpen = false, shakeA = false, shakeB = false, wiggleA = false, wiggleB = false; bool lightsOn = false, lightArm = false, lightTx = false;
 };
 
 enum Phase : uint8_t { PH_IDLE = 0, PH_PLAY, PH_WON, PH_LOST };
@@ -199,7 +199,7 @@ class Engine {
   uint8_t phase = PH_IDLE; int8_t game = G_NONE; uint8_t stage = ST_NONE; int stepIdx = -1; GState g; long stageT = 0;
   long armAt = 0; int penalty = 0, hintsUsed = 0; int hintLv[11] = {}; long endElapsed = 0, endAt = 0;
   int enc[5] = {0, 0, 0, 0, 0}; int jacks[5] = {-1, -1, -1, -1, -1}; bool keys[2] = {false, false}, tx = false, arm = false, crystal = false;
-  bool hatchA = false, hatchB = false; long shakeUntilA = 0, shakeUntilB = 0; bool eye2 = false, briefed = false;
+  bool hatchA = false, hatchB = false; long shakeUntilA = 0, shakeUntilB = 0, wiggleUntilA = 0, wiggleUntilB = 0; bool eye2 = false, briefed = false;
   char voiceQ[16][20] = {}; int nVoice = 0; int voicePending = 0; long lastSayAt = 0, tauntAt = -1000000000L; int tauntN = 0; long angryUntil = 0, blink1At = -1000000000L;
   bool armCued = false;
   bool touchOn = false, touchHint = false; int tx0 = 0, ty0 = 0, tpts = 0;
@@ -341,7 +341,7 @@ class Engine {
     else if (stage == ST_PLAY || (stage == ST_AFTER && game != G_CALL)) gameView(now, V, mood, hintOn);
     if (game == G_CALL && phase == PH_PLAY) { V.mood = MOOD_ANGRY; V.m2 = M2_EYE2; V.hint = false; }
     V.lightTx = flagLights && phase == PH_PLAY && (game == G_CALL || game == G_J10 || (game == G_J9 && stage == ST_AFTER));
-    V.hatchAOpen = hatchA; V.hatchBOpen = hatchB; V.shakeA = now < shakeUntilA; V.shakeB = now < shakeUntilB;
+    V.hatchAOpen = hatchA; V.hatchBOpen = hatchB; V.shakeA = now < shakeUntilA; V.shakeB = now < shakeUntilB; V.wiggleA = now < wiggleUntilA; V.wiggleB = now < wiggleUntilB;
     V.needMove = phase == PH_PLAY && stage == ST_PLAY && ((game == G_J8 && g.sub == 0) || (game == G_J10 && (g.step == 1 || g.holding)));
   }
 
@@ -539,7 +539,7 @@ class Engine {
   void j8miss(long now, bool apart = false) {
     penal(C.MISS_S); tone("ko"); vibe(300); angry(now); say(apart ? "j8.apart" : "j8.early", now);
     // Hatches already OPEN at J8. A full shake would close the servos. J8_MISS_SHAKE = wiggle around open only.
-    if (C.J8_MISS_SHAKE) { hatchFx('A', "wiggle"); hatchFx('B', "wiggle"); }
+    if (C.J8_MISS_SHAKE) { wiggleUntilA = wiggleUntilB = now + 600; hatchFx('A', "wiggle"); hatchFx('B', "wiggle"); }
     g.armed = true; g.first = -1; g.edgeK = -1; g.rearmAt = now + C.J8_REARM_MS;
   }
   // J9 (sub 0 mask, 1 code)
@@ -660,7 +660,7 @@ static inline int viewDigest(const View &V, char *o, int cap) {
     case M2_END: p += snprintf(o + p, cap - p, " %s b%d %s", V.endTime, V.bulbs, V.won ? "won" : "lost"); break;
     default: break;
   }
-  p += snprintf(o + p, cap - p, " hatch=%c%c%s%s%s", V.hatchAOpen ? 'A' : '-', V.hatchBOpen ? 'B' : '-', V.shakeA ? " sA" : "", V.shakeB ? " sB" : "", V.needMove ? " needMove" : "");
+  p += snprintf(o + p, cap - p, " hatch=%c%c%s%s%s%s%s", V.hatchAOpen ? 'A' : '-', V.hatchBOpen ? 'B' : '-', V.shakeA ? " sA" : "", V.shakeB ? " sB" : "", V.wiggleA ? " wA" : "", V.wiggleB ? " wB" : "", V.needMove ? " needMove" : "");
   return p;
 }
 

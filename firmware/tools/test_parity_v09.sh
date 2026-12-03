@@ -4,7 +4,7 @@
 # With a git repo, the PUSHED ref $APP_REF (default origin/v09-case) is extracted, so APP's uncommitted work never leaks in.
 # APP_REF=WORKTREE uses the files as they are on disk.
 # Compares byte for byte: puzzles of max(4*seeds, 2000) seeds + 4 edge seeds, and per seed: 1 perfect run (some with 1.5 s
-# voices, some with every add-on flag on), 1 random run (400 events), + 12 trap runs every 6th seed. Uses the pushed engine as-is (no CLOCK / J8_MISS_SHAKE override). 0.9.1: CLOCK 720, J8_MISS_SHAKE false.
+# voices, some with every add-on flag on), 1 random run (400 events), + 12 trap runs every 6th seed. Uses the pushed engine as-is (no CLOCK / J8_MISS_SHAKE override). 0.9.2: CLOCK 720, J8_MISS_SHAKE false, wiggleUntil + view.hatch.wiggleA/B.
 set -euo pipefail; cd "$(dirname "$0")"
 APP=${1:-/workspace/apps/entite-mallette-v09}; N=${2:-600}
 CXX="${CXX:-$(command -v g++ || echo "/home/box/opt/zig-venv/bin/python -m ziglang c++")}"
