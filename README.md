@@ -30,6 +30,16 @@ Archive figée de la v0.8.0 (commit 0e8377e, les 12 épreuves sur la valise 2D, 
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.8.2 (candidate, 2 déc. 2026) — plus de Menteur, Regard et Dernière coupe en mono
+
+État : sur la branche `v08-case` seulement, **pas encore en ligne**. Go de Pascal le 2 déc. à 19 h 55 (« Retire le Menteur et mets le Regard et la Dernière coupe en mono »). La v0.8.1 reste en ligne (cache `entite-mallette-v0.8.1-case`).
+
+- 11 épreuves (Liar / le Menteur retiré de l’ordre seulement : le code `ep-liar.js` est conservé). Ordre : 1 Code Breaker, 2 Next in Line, 3 Jack Logic, 4 Word Lock, 5 Bar Flip, 6 Safecracker, 7 Simon, 8 Gaze, 9 Clock Lock, 10 Last-Second Cut, 11 Final Handshake. L’écran de fin affiche n/11.
+- Trappes A/B : plus utilisées comme portes du Menteur. Safecracker ouvre encore la trappe B en récompense. Rien n’est déplacé.
+- Trust the Gaze et Last-Second Cut : plus de panoramique gauche/droite. Les indices tiennent sans stéréo (chiffres gauche/droite dans le bandeau pour Gaze ; indices numérotés dans le bandeau pour Last Cut).
+- Halo des barrettes 1 et 5 : c’était branché pour Liar seulement, donc il ne joue plus dans une partie normale. Le halo hors Liar reste côté Électronique. Notes : `docs/v08-case-hardware.md`.
+- Liste Voix mise à jour : `voix/v08-en-needed.md` (lignes Liar retirées ; répliques Gaze / Last Cut ajoutées ou ajustées).
+
 ## Version 0.8.1 (2 déc. 2026) — « # = enter  * = clear » sur le CYD 2
 
 État : en ligne (cache `entite-mallette-v0.8.1-case`, imports `?v=0.8.1`). Go de Pascal le 2 déc. à 19 h 55 (« Publie l'indice maintenant »). La v0.8.0 est gardée telle quelle dans Prototypes (archive `entite-mallette-v080`). Le service worker garde les caches des archives `v015-` à `v080-`.

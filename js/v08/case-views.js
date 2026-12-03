@@ -23,7 +23,7 @@ export const CASE = {
     },
   },
 
-  // 2 · hatches A/B are the two doors. Bars 1 and 5 glow with the voice that speaks (Élec glow); bars 2–4 stay dark.
+  // Liar (out of the default order, ?ep=liar only) · hatches A/B are the two doors. Bars 1 and 5 glow with the voice that speaks (Élec glow); bars 2–4 stay dark.
   liar: {
     banner(p) { return `${t('liar.left')}: “${this.stmt(p.say.L)}”  ${t('liar.right')}: “${this.stmt(p.say.R)}”`; },
     screen() { return h('div', {}, label(t('case.liar.panel')), big('A ? B', 'c2liar'), note(t('case.liar.note'))); },
@@ -40,7 +40,7 @@ export const CASE = {
     },
   },
 
-  // 3 · bars 1–4 on the real sticks; bar 5 is live: E1 = lights, E2 = colour, press E1 or E2 to lock in
+  // 2 · bars 1–4 on the real sticks; bar 5 is live: E1 = lights, E2 = colour, press E1 or E2 to lock in
   nextinline: {
     screen() { return h('div', {}, label(t('case.nil.panel')), big('0 ×', 'c2nil'), note(t('case.nil.note'))); },
     controls(p) {
@@ -55,13 +55,13 @@ export const CASE = {
     },
   },
 
-  // 4 · real cables into the 5 jacks (prototype step 2, rules in the banner)
+  // 3 · real cables into the 5 jacks (prototype step 2, rules in the banner)
   jacklogic: {
     banner(p) { return p.clues.map((c, k) => `${k + 1}. ${this.clue(c)}`).join('  '); },
     screen(p) { return h('div', {}, label(t('jacklogic.panel')), note(t('case.rulesInBanner', { n: p.clues.length }))); },
   },
 
-  // 5 · the 10 words in the banner; E1 picks (CYD 2 shows it big), press E1 = try; bars 1–5 answer letter by letter
+  // 4 · the 10 words in the banner; E1 picks (CYD 2 shows it big), press E1 = try; bars 1–5 answer letter by letter
   wordlock: {
     banner(p) { return `${t('case.wl.words')}: ${p.words.map((w) => w.toUpperCase()).join(' · ')}`; },
     screen(p) {
@@ -86,7 +86,7 @@ export const CASE = {
     },
   },
 
-  // 6 · touch the jacks (no cable needed); the sticks change colour; wiring map short on CYD 2, full text in the banner
+  // 5 · touch the jacks (no cable needed); the sticks change colour; wiring map short on CYD 2, full text in the banner
   barflip: {
     banner(p) { return `${t('barflip.wire.' + p.wiring)}  ${t('case.bf.cycle')}`; },
     screen(p) {
@@ -107,7 +107,7 @@ export const CASE = {
     },
   },
 
-  // 7 · E1 E2 E3 are the three dials (1–20, the KY-040's 20 detents). Press = listen. All open: hatch B swings open (reward).
+  // 6 · E1 E2 E3 are the three dials (1–20, the KY-040's 20 detents). Press = listen. All open: hatch B swings open (reward).
   safecracker: {
     screen() { return h('div', {}, label(t('safecracker.panel')), h('div', { class: 'c2-dials', id: 'c2dials' }, [0, 1, 2].map((d) => h('span', { 'data-d': d }, '1'))), note('', 'listens')); },
     controls(p) {
@@ -128,7 +128,7 @@ export const CASE = {
     },
   },
 
-  // 8 · real sticks flash, eye turns GREEN or RED (CYD 1 tint), touch the jacks under the bars
+  // 7 · real sticks flash, eye turns GREEN or RED (CYD 1 tint), touch the jacks under the bars
   simon: {
     screen() { return h('div', {}, label(t('simon.panel')), big('', 'simon-st'), note(t('simon.legend'))); },
     controls(p) {
@@ -155,8 +155,9 @@ export const CASE = {
     onStart() { later(() => this.play(), 600); },
   },
 
-  // 9 · eye looks left or right, voices from each side, keypad 4 digits + #. Joystick press = hear them again.
+  // 8 · eye looks left or right (visual), both number sequences said in mono and listed in the banner, keypad 4 digits + #.
   gaze: {
+    banner(p) { return `${t('liar.left')}: ${[...p.left].join(' ')}   ${t('liar.right')}: ${[...p.right].join(' ')}`; },
     screen() { return h('div', {}, label(t('case.gaze.panel'))); },  // note dropped: the keypad hint + banner already say watch the eye / # = enter
     controls(p) {
       const kp = HWX.keypad(4, (code) => { if (EPS.gaze.check(p, code)) return finish(true); wrong(document.querySelector('#keypad')); kp.lock(); });
@@ -165,7 +166,7 @@ export const CASE = {
     },
   },
 
-  // 10 · green lights on the real sticks, TM1637 last digit, keys I + II together
+  // 9 · green lights on the real sticks, TM1637 last digit, keys I + II together
   clocklock: {
     screen() { return h('div', {}, label(t('clocklock.panel')), big('', 'c2clock'), note(t('clocklock.screen'))); },
     controls(p) {
@@ -176,9 +177,9 @@ export const CASE = {
     },
   },
 
-  // 11 · five real cables already in, bars drain, clues from left / right voices (also in the banner); pull one cable
+  // 10 · five real cables already in, bars drain, clues spoken in mono (also numbered in the banner); pull one cable
   lastcut: {
-    banner(p) { return p.clues.map((c, i) => `${t(p.sides[i] === 'L' ? 'liar.left' : 'liar.right')}: ${this.clue(c)}`).join('  '); },
+    banner(p) { return p.clues.map((c, i) => `${i + 1}. ${this.clue(c)}`).join('  '); },
     screen() { return h('div', {}, label(t('case.lc.panel')), big('', 'c2lc'), note(t('case.lc.note'))); },
     controls(p) {
       const L = EPS.lastcut, colours = L.COLOURS; let level = L.LEDS;
@@ -201,7 +202,7 @@ export const CASE = {
     onStart() { this.go(); },
   },
 
-  // 12 · the 5 moves on the real case: keys I+II, pull the black cable from jack 5, press E5, press the joystick, real TRANSMIT
+  // 11 · the 5 moves on the real case: keys I+II, pull the black cable from jack 5, press E5, press the joystick, real TRANSMIT
   handshake: {
     banner(p) { return p.clues.map((c, k) => `${k + 1}. ${this.clue(c)}`).join('  '); },
     screen(p) { return h('div', {}, label(t('handshake.panel')), big('0/5', 'c2hs'), note(t('case.hs.moves'))); },

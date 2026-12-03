@@ -1,5 +1,5 @@
 // tests/v08-fullrun.mjs
-// Plays the 12 v0.8 trials on the real case UI (index.html), using the case's own
+// Plays the default-order v0.8 trials on the real case UI (index.html), using the case's own
 // controls. Default: seeds 1 and 3 (portrait 412×915, then landscape 915×412).
 // Usage: node tests/v08-fullrun.mjs [seed ...]
 //        node tests/v08-fullrun.mjs --seeds 1,3 --base-url http://127.0.0.1:8794/
@@ -117,7 +117,8 @@ async function play(page, seed) {
   await page.waitForTimeout(300);
   await page.click('#leverArm');
 
-  for (let i = 0; i < 12; i++) {
+  const nTrials = await ev(() => window.__case08.CHAIN.length);
+  for (let i = 0; i < nTrials; i++) {
     await page.waitForFunction((i) => window.__case08.R.idx === i && window.__case08.R.phase === 'play' && !window.__case08.G.done, i, { timeout: 15000 });
     const { ep, P } = await ev(() => ({ ep: window.__case08.ep, P: window.__case08.p }));
     const t0 = Date.now();
@@ -217,7 +218,7 @@ async function play(page, seed) {
   await page.waitForTimeout(400);
   const ended = await ev(() => window.__case08.ended);
   const endTxt = await ev(() => (document.getElementById('end')?.innerText || '').replace(/\s+/g, ' '));
-  return { seed, ended, endTxt, log, scrollAny: scrolls.some((s) => s.x || s.y) };
+  return { seed, ended, endTxt, log, nTrials, scrollAny: scrolls.some((s) => s.x || s.y) };
 }
 
 const ARGS = parseArgv(process.argv.slice(2));
@@ -251,12 +252,13 @@ try {
     try {
       result = await play(page, seed);
     } catch (e) {
-      result = { seed, ended: null, endTxt: '', log: [{ err: String(e).slice(0, 300) }], scrollAny: false };
+      result = { seed, ended: null, endTxt: '', log: [{ err: String(e).slice(0, 300) }], nTrials: 0, scrollAny: false };
     }
     result.size = sizes[n];
     result.cons = cons;
-    const win = !!(result.ended && result.ended.win && result.ended.step === 12);
-    const stepsOk = result.log.filter((x) => 'ok' in x).every((x) => x.ok) && result.log.filter((x) => 'ok' in x).length === 12;
+    const nTrials = result.nTrials || 0;
+    const win = !!(result.ended && result.ended.win && result.ended.step === nTrials && nTrials > 0);
+    const stepsOk = result.log.filter((x) => 'ok' in x).every((x) => x.ok) && result.log.filter((x) => 'ok' in x).length === nTrials;
     const ok = win && stepsOk && !result.scrollAny && cons.length === 0 && !result.log.some((x) => x.err);
     if (!ok) failed++;
     console.log(ok ? 'PASS' : 'FAIL', `graine ${seed} @${sizes[n]}`, JSON.stringify({
