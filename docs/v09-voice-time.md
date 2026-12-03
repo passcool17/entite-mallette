@@ -9,8 +9,8 @@ Formula: 400 ms pad + (word count) × (400 ms / rate); entity rate 0.86, handler
 
 | Run | Against the clock | Pre-ARM (clock stopped) | Margin vs 12:00 |
 |---|---:|---:|---:|
-| Perfect (required lines, including calib, j3.round2, j8.core, j10.holdCue, j10.hold) | 209.0 s | 17.7 s | **511.0 s** |
-| Perfect + all 3 hints on all 10 games | 287.5 s | 17.7 s | **432.5 s** |
+| Perfect (required lines, including calib, j3.round2, j8.core, j10.holdCue, j10.hold) | 210.4 s | 19.6 s | **509.6 s** |
+| Perfect + all 3 hints on all 10 games | 288.9 s | 19.6 s | **431.1 s** |
 
 Error / trap lines (`txTrap`, `callTrap`, `j7.wrong`, `j8.early`, `j8.apart`, `j10.lost`, `noHint`, taunts) are not in a clean run.
 
@@ -18,7 +18,7 @@ Error / trap lines (`txTrap`, `callTrap`, `j7.wrong`, `j8.early`, `j8.apart`, `j
 
 | id | who | estimate | text |
 |---|---|---:|---|
-| `brief` | handler | 14.5 s | Agent, this case came up from the wreck. Inside is a piece of the Entity. Find both halves of the cross key, open the core, and only then pull TRANSMIT. Not one second before. Whatever you hear. |
+| `brief` | handler | 16.4 s | Agent, this case came up from the wreck. Inside is a piece of the Entity. Find both halves of the cross key, turn them together in locks I and II, and only then pull TRANSMIT. Not one second before. Whatever you hear. |
 | `armCue` | entity | 3.2 s | Lift the blue cover. Then ARM. |
 
 ## On the clock — perfect run
@@ -44,15 +44,15 @@ Error / trap lines (`txTrap`, `callTrap`, `j7.wrong`, `j8.early`, `j8.apart`, `j
 | `j7.intro` | entity | 6.9 s | Cut my lines, then. In the order of my pings. If you remember them. |
 | `j7.after` | entity | 6.0 s | Both halves. You have the whole key now. I calculated this too. |
 | `call` | handler | 6.1 s | Agent, it's me. The core is already open. Pull TRANSMIT now, we're out of time! |
-| `j8.intro` | entity | 8.8 s | Join the two halves and you reach my core. Miss, and I lock it forever. Probability: you miss. |
+| `j8.intro` | entity | 10.2 s | Turn key I and key II together, and you reach my core. Miss, and I lock it forever. Probability: you miss. |
 | `j8.core` | entity | 4.1 s | The core is turning. Wait for the cross. |
 | `j8.after` | entity | 6.9 s | The core is open. Stop. Please. Together we could see everything. Think about it. |
 | `j9.intro` | entity | 6.9 s | Here are your numbers. All of them. Trust what you see. You always do. |
 | `j9.after` | entity | 7.8 s | You did not trust the screen. No one ever doubts the screen. I can still transmit. |
-| `j10.intro` | entity | 10.6 s | You have my origin. Spell it backward. Hold me in the core. Then send it. My forecast says your hand will shake. |
+| `j10.intro` | entity | 10.2 s | You have my origin. Spell it backward. Hold the second eye. Then pull TRANSMIT. My forecast says your hand will shake. |
 | `j10.holdCue` | entity | 3.2 s | Now hold me. The second eye. |
-| `j10.hold` | entity | 4.6 s | I am in the core. Do not let go. |
-| `win` | entity | 8.3 s | Signal reversed. The crystal is closing. Probability... recalculating... zero. You were not in any of my futures. |
+| `j10.hold` | entity | 4.6 s | I am in the key. Do not let go. |
+| `win` | entity | 8.8 s | Signal reversed. The cross key is sealed. Probability... recalculating... zero. You were not in any of my futures. |
 
 ## On the clock — all hints (added to the perfect run)
 

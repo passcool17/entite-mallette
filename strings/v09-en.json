@@ -1,13 +1,13 @@
 {
   "_note": "Entité v0.9 (physical case). ENGLISH source of every v0.9 text: voice lines, screen glyphs and sim labels. French (Québec) comes later, from this file. Voice rule (VOIX.md): no film, actor or character names; only \"rabbit's foot\" is said. Placeholders {x} are filled by the engine.",
   "voice": {
-    "brief":   { "who": "handler", "text": "Agent, this case came up from the wreck. Inside is a piece of the Entity. Find both halves of the cross key, open the core, and only then pull TRANSMIT. Not one second before. Whatever you hear." },
+    "brief":   { "who": "handler", "text": "Agent, this case came up from the wreck. Inside is a piece of the Entity. Find both halves of the cross key, turn them together in locks I and II, and only then pull TRANSMIT. Not one second before. Whatever you hear." },
     "arm":     { "who": "entity", "text": "You woke me. I ran this moment eleven thousand times before you arrived. You lose in almost all of them." },
     "twist":   { "who": "entity", "text": "Every move you made, I studied. I am not trapped in this case. I am spreading through it. Look down. I have a second eye now. And I have learned to sound like anyone." },
     "call":    { "who": "handler", "text": "Agent, it's me. The core is already open. Pull TRANSMIT now, we're out of time!" },
     "callTrap":{ "who": "entity", "text": "She told you. Not one second before." },
     "txTrap":  { "who": "entity", "text": "Not yet. You almost let me out. Eight seconds, gone." },
-    "win":     { "who": "entity", "text": "Signal reversed. The crystal is closing. Probability... recalculating... zero. You were not in any of my futures." },
+    "win":     { "who": "entity", "text": "Signal reversed. The cross key is sealed. Probability... recalculating... zero. You were not in any of my futures." },
     "lose":    { "who": "entity", "text": "Time. I am in the network now. Every screen, every voice. Thank you for carrying me up from the dark." },
     "noHint":  { "who": "entity", "text": "No more help. Only me." },
     "taunt1":  { "who": "entity", "text": "I see you too." },
@@ -22,7 +22,7 @@
     "j8.early":  { "who": "entity", "text": "Too soon. The cross was not whole." },
     "j8.apart":  { "who": "entity", "text": "Together. Both halves, one moment." },
     "j10.holdCue": { "who": "entity", "text": "Now hold me. The second eye." },
-    "j10.hold":    { "who": "entity", "text": "I am in the core. Do not let go." },
+    "j10.hold":    { "who": "entity", "text": "I am in the key. Do not let go." },
     "j10.lost":    { "who": "entity", "text": "You let go. Hold me again." },
 
     "j1.intro": { "who": "entity", "text": "Where was I born? Five letters. Watch my eye, and watch which light is awake." },
@@ -67,7 +67,7 @@
     "j7.h2": { "who": "entity", "text": "A note is a light. A light is a jack." },
     "j7.h3": { "who": "entity", "text": "Cut jack {j} next." },
 
-    "j8.intro": { "who": "entity", "text": "Join the two halves and you reach my core. Miss, and I lock it forever. Probability: you miss." },
+    "j8.intro": { "who": "entity", "text": "Turn key I and key II together, and you reach my core. Miss, and I lock it forever. Probability: you miss." },
     "j8.after": { "who": "entity", "text": "The core is open. Stop. Please. Together we could see everything. Think about it." },
     "j8.h1": { "who": "entity", "text": "Two halves. One moment." },
     "j8.h2": { "who": "entity", "text": "When the cross is whole, at the top." },
@@ -79,7 +79,7 @@
     "j9.h2": { "who": "entity", "text": "Lights on. Look fast." },
     "j9.h3": { "who": "entity", "text": "You never earned yellow." },
 
-    "j10.intro": { "who": "entity", "text": "You have my origin. Spell it backward. Hold me in the core. Then send it. My forecast says your hand will shake." },
+    "j10.intro": { "who": "entity", "text": "You have my origin. Spell it backward. Hold the second eye. Then pull TRANSMIT. My forecast says your hand will shake." },
     "j10.h1": { "who": "entity", "text": "Unmake my origin." },
     "j10.h2": { "who": "entity", "text": "Backward." },
     "j10.h3": { "who": "entity", "text": "Knob one: {a}. Knob two: {b}." }
@@ -117,7 +117,6 @@
     "hatchA": "Hatch A",
     "hatchB": "Hatch B",
     "clock": "Red clock",
-    "crystal": "Crystal socket (optional add-on)",
     "mute": "Mute sound",
     "again": "Play again",
     "colour": { "black": "black", "blue": "blue", "green": "green", "red": "red", "yellow": "yellow" }

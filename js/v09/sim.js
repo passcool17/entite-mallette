@@ -1,6 +1,6 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
-// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=crystal,lights,vibe (optional add-ons)  ?debug=1  ?fast=1 (voice 0.15 s)
+// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)
 import * as E from './engine.js?v=0.9.2';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
@@ -17,7 +17,7 @@ const CY = 'rgb(58,178,232)';
 let STR = { voice: {}, sim: {}, screen: {} };
 const t = (k, vars) => { let s = k.split('.').reduce((o, p) => o?.[p], STR.sim) ?? k; if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
 
-const engine = E.createEngine({ seed: SEED, flags: { crystal: HW.has('crystal'), lights: HW.has('lights'), vibe: HW.has('vibe') }, startAt: START_AT });
+const engine = E.createEngine({ seed: SEED, flags: { crystal: false, lights: HW.has('lights'), vibe: HW.has('vibe') }, startAt: START_AT });
 const S = engine.state;
 const send = (type, extra = {}) => { audio.unlock(); engine.send({ type, ...extra }, performance.now()); };
 
@@ -89,6 +89,7 @@ const bays = [], ports = [], knobs = [];
 let selPort = -1;
 function build() {
   document.title = t('title');
+  const md = document.querySelector('meta[name="description"]'); if (md && t('description')) md.setAttribute('content', t('description'));
   for (let b = 0; b < 5; b++) {
     const bay = document.createElement('div'); bay.className = 'bay';
     const bar = document.createElement('div'); bar.className = 'bar'; bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', t('bar', { n: b + 1 }));
@@ -146,7 +147,6 @@ function build() {
   $('#hatchA').setAttribute('aria-label', t('hatchA')); $('#hatchB').setAttribute('aria-label', t('hatchB'));
   $('#tm').setAttribute('aria-label', t('clock'));
   $('#cyd1').setAttribute('aria-label', t('cyd1')); $('#cyd2').setAttribute('aria-label', t('cyd2'));
-  if (HW.has('crystal')) { const c = $('#crystal'); c.hidden = false; c.setAttribute('aria-label', t('crystal')); c.addEventListener('click', () => { const on = c.getAttribute('aria-pressed') !== 'true'; c.setAttribute('aria-pressed', String(on)); send('CRYSTAL', { on }); }); }
   if (HW.has('lights')) $('#case').classList.add('flag-lights');
   // chrome (sim only, outside the case)
   const mute = $('#btnMute'); const paintMute = () => { mute.setAttribute('aria-pressed', String(audio.muted)); mute.setAttribute('aria-label', t('mute')); mute.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${audio.muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'}</svg>`; };

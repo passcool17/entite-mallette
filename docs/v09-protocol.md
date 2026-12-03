@@ -133,7 +133,7 @@ C++ must match `js/v09/parity-vectors.json` for seeds **0, 1, 3, 42** (every fie
 
 ## 8. Optional add-ons (not bought; flags, core runs without)
 
-`flags.crystal` (NFC or Hall crystal socket): at the end of J10, TRANSMIT then lift and put back the crystal to seal (event `CRYSTAL {on}`).
+`flags.crystal` is **off** (0) for the planned v0.8 parts: there is no crystal socket and no NFC. “Crystal” in the story is the cross key (I + II) turned in the two Gebildet locks. J10 wins on TRANSMIT while the finger still holds the 2nd-eye pupil. The optional `flags.crystal` seal step (lift and put back, event `CRYSTAL {on}`) stays in the engine but is not used.
 `flags.lights` (lever lights): view `lights.arm` (pulse before ARM), `lights.tx` (fake call, end of J9, J10).
 `flags.vibe` (vibration motor): effect `vibe {ms}` on beats (J5), errors, twist, crosses.
 With all flags off nothing in the engine waits for these parts (tested: `tests/v09-logic.mjs`).
