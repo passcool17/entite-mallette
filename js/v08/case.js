@@ -1,4 +1,4 @@
-// Entité v0.8 on the REAL case (the v0.7.5 case simulator): the 12 v0.8 épreuves are played with the case's own controls.
+// Entité v0.8 on the REAL case (the v0.7.5 case simulator): the 11 v0.8 trials are played with the case's own controls. Liar is out of the default order.
 // This host binds the shared widgets of core.js (keypad, knobs, joystick, keys, jacks, cables, eye, speakers) to the v0.7.5 DOM
 // (case08.html = the v0.7.5 case markup, css/app.css unchanged). Logic + exhaustive solvers: ep-*.js. Text: strings/en.json.
 import { loadStrings, t, h, G, HW, S, audio, say, stopSpeech, wait, speechToken, fmt, sfx, announce, onCleanup } from './core.js';
@@ -6,14 +6,14 @@ import { EPS, VIEWS } from './views.js';
 import { CASE } from './case-views.js';
 import { CASEHW } from './case-hw.js';
 import { hintText, HINT_COST, AUTO_HINT_MS } from './hints.js';
-import { createEye } from '../eye.js?v=0.8.1';
-import { EYE } from '../eye-config.js?v=0.8.1';
+import { createEye } from '../eye.js?v=0.8.2';
+import { EYE } from '../eye-config.js?v=0.8.2';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);
 const DEBUG = q.get('debug') === '1';
 const SEED = q.has('seed') ? Math.max(0, parseInt(q.get('seed'), 10) || 0) : Math.floor(Math.random() * 1e6);
-export const ORDER = ['codebreaker', 'liar', 'nextinline', 'jacklogic', 'wordlock', 'barflip', 'safecracker', 'simon', 'gaze', 'clocklock', 'lastcut', 'handshake'];   // Pascal round 3 (7 Safecracker, 8 Simon)
+export const ORDER = ['codebreaker', 'nextinline', 'jacklogic', 'wordlock', 'barflip', 'safecracker', 'simon', 'gaze', 'clocklock', 'lastcut', 'handshake'];  // 11 trials; Liar kept in code, out of the default order (Pascal 2 Dec 19:55)
 const CHAIN = (q.get('chain') || q.get('ep') || ORDER.join(',')).split(',').filter((e) => VIEWS[e]);
 const TIME_S = 480, TX_TRAP_S = 8, DETENTS = 20;
 const LED = { red: '#ff3b30', green: '#36f08a', blue: '#3d8bff', yellow: '#ffd60a', purple: '#b44aff', teal: '#22d3c5' };
@@ -434,7 +434,7 @@ function end(win) {
   if (win) { eye?.setMood('defused'); sfx.good(); say(t('game.outcomeWin')); } else { eye?.setMood('boom'); sfx.bad(); say(t('game.outcomeBoom')); }
   R.obj = { label: t(win ? 'game.endWinKicker' : 'game.endBoomKicker'), text: t(win ? 'game.endWinTitle' : 'game.endBoomTitle'), long: false }; showObjective(); paintHint();
   $('#prob').textContent = win ? '0.0 %' : '100 %';
-  const step = win ? CHAIN.length : Math.max(1, R.idx + 1);   // 1-based: BOOM on trial 3/12 shows 3/12, not 2/12
+  const step = win ? CHAIN.length : Math.max(1, R.idx + 1);   // 1-based: BOOM on trial 3/11 shows 3/11, not 2/11
   const rows = [
     ['time', t('game.endTime'), `${mm}:${String(ss).padStart(2, '0')}`],
     ['hints', t('game.endHints'), R.hintPen > 0 ? t('game.endHintsVal', { n: R.hintsUsed, s: R.hintPen }) : String(R.hintsUsed), R.hintsUsed ? t('game.endHintsLv', { a: R.hintLv[1], b: R.hintLv[2], c: R.hintLv[3] }) : ''],

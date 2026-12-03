@@ -20,8 +20,8 @@
     ]
   },
   "counts": {
-    "neededFixed": 38,
-    "neededTemplate": 12,
+    "neededFixed": 37,
+    "neededTemplate": 20,
     "optionalNotWired": 2
   },
   "lines": [
@@ -50,15 +50,6 @@
       "file": "voix/en/codebreaker_voice.mp3",
       "section": "needed-fixed",
       "note": "Spoken now (say(), no pan).",
-      "templated": false
-    },
-    {
-      "id": "liar_voice",
-      "sourceKey": "liar.voice",
-      "text": "Two of me speak now. One of us always lies. Choose your door.",
-      "file": "voix/en/liar_voice.mp3",
-      "section": "needed-fixed",
-      "note": "Spoken now (say(), no pan). Center intro only; L/R lines skipped.",
       "templated": false
     },
     {
@@ -125,6 +116,24 @@
       "templated": false
     },
     {
+      "id": "gaze_claimL",
+      "sourceKey": "gaze.claimL",
+      "text": "The left voice says: Trust me.",
+      "file": "voix/en/gaze_claimL.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now in mono (say(), no pan). Was a panned line; now needed.",
+      "templated": false
+    },
+    {
+      "id": "gaze_claimR",
+      "sourceKey": "gaze.claimR",
+      "text": "The right voice says: No. Trust me.",
+      "file": "voix/en/gaze_claimR.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now in mono (say(), no pan). Was a panned line; now needed.",
+      "templated": false
+    },
+    {
       "id": "clocklock_voice",
       "sourceKey": "clocklock.voice",
       "text": "My lock opens on one second only. Count my green lights.",
@@ -136,7 +145,7 @@
     {
       "id": "lastcut_voice",
       "sourceKey": "lastcut.voice",
-      "text": "One cable keeps me alive. My voices will tell you which ones it is not.",
+      "text": "One cable keeps me alive. These clues will tell you which ones it is not.",
       "file": "voix/en/lastcut_voice.mp3",
       "section": "needed-fixed",
       "note": "Spoken now (say(), no pan). Center intro only; L/R lines skipped.",
@@ -165,24 +174,6 @@
       "sourceKey": "hint.codebreaker.2",
       "text": "Start with a try that has no dots: none of its digits are in the code. Then use the ● lines to fix places.",
       "file": "voix/en/hint_codebreaker_2.mp3",
-      "section": "needed-fixed",
-      "note": "Spoken now when the player takes hint 1 or 2 (center).",
-      "templated": false
-    },
-    {
-      "id": "hint_liar_1",
-      "sourceKey": "hint.liar.1",
-      "text": "Listen to both voices; bar 1 glows for the left voice, bar 5 for the right voice. Their words are in the banner.",
-      "file": "voix/en/hint_liar_1.mp3",
-      "section": "needed-fixed",
-      "note": "Spoken now when the player takes hint 1 or 2 (center).",
-      "templated": false
-    },
-    {
-      "id": "hint_liar_2",
-      "sourceKey": "hint.liar.2",
-      "text": "Suppose the left voice lies and check if the right one still makes sense. If it breaks, the other one lies.",
-      "file": "voix/en/hint_liar_2.mp3",
       "section": "needed-fixed",
       "note": "Spoken now when the player takes hint 1 or 2 (center).",
       "templated": false
@@ -307,7 +298,7 @@
     {
       "id": "hint_gaze_2",
       "sourceKey": "hint.gaze.2",
-      "text": "Only the voice on the side the eye looks at counts. Ignore the other one; press the joystick to hear them again.",
+      "text": "Only the numbers on the side the eye looks at count. They are labeled left and right in the banner. Ignore the other side; press the joystick to hear them again.",
       "file": "voix/en/hint_gaze_2.mp3",
       "section": "needed-fixed",
       "note": "Spoken now when the player takes hint 1 or 2 (center).",
@@ -372,15 +363,6 @@
       "sourceKey": "hint.codebreaker.3",
       "text": "The code starts with {d}.",
       "file": "voix/en/hint_codebreaker_3.mp3",
-      "section": "needed-template",
-      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
-      "templated": true
-    },
-    {
-      "id": "hint_liar_3",
-      "sourceKey": "hint.liar.3",
-      "text": "The liar is the {s}.",
-      "file": "voix/en/hint_liar_3.mp3",
       "section": "needed-template",
       "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
       "templated": true
@@ -476,6 +458,87 @@
       "templated": true
     },
     {
+      "id": "gaze_digitL",
+      "sourceKey": "gaze.digitL",
+      "text": "Left: {d}.",
+      "file": "voix/en/gaze_digitL.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono for each of the 4 left digits. Slot {d} is 0–9.",
+      "templated": true
+    },
+    {
+      "id": "gaze_digitR",
+      "sourceKey": "gaze.digitR",
+      "text": "Right: {d}.",
+      "file": "voix/en/gaze_digitR.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono for each of the 4 right digits. Slot {d} is 0–9.",
+      "templated": true
+    },
+    {
+      "id": "lastcut_clue_notColour",
+      "sourceKey": "lastcut.clue.notColour",
+      "text": "It is not the {c} cable.",
+      "file": "voix/en/lastcut_clue_notColour.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono. Slot {c} is a colour name.",
+      "templated": true
+    },
+    {
+      "id": "lastcut_clue_notEnd",
+      "sourceKey": "lastcut.clue.notEnd",
+      "text": "It is not at either end.",
+      "file": "voix/en/lastcut_clue_notEnd.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono. No slot (listed as template with the other clues).",
+      "templated": true
+    },
+    {
+      "id": "lastcut_clue_notNextTo",
+      "sourceKey": "lastcut.clue.notNextTo",
+      "text": "It is not next to the {c} cable.",
+      "file": "voix/en/lastcut_clue_notNextTo.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono. Slot {c} is a colour name.",
+      "templated": true
+    },
+    {
+      "id": "lastcut_clue_notLeftOf",
+      "sourceKey": "lastcut.clue.notLeftOf",
+      "text": "It is not left of the {c} cable.",
+      "file": "voix/en/lastcut_clue_notLeftOf.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono. Slot {c} is a colour name.",
+      "templated": true
+    },
+    {
+      "id": "lastcut_clue_notRightOf",
+      "sourceKey": "lastcut.clue.notRightOf",
+      "text": "It is not right of the {c} cable.",
+      "file": "voix/en/lastcut_clue_notRightOf.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono. Slot {c} is a colour name.",
+      "templated": true
+    },
+    {
+      "id": "lastcut_clue_notEven",
+      "sourceKey": "lastcut.clue.notEven",
+      "text": "It is not in an even-numbered jack.",
+      "file": "voix/en/lastcut_clue_notEven.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono.",
+      "templated": true
+    },
+    {
+      "id": "lastcut_clue_notOdd",
+      "sourceKey": "lastcut.clue.notOdd",
+      "text": "It is not in an odd-numbered jack.",
+      "file": "voix/en/lastcut_clue_notOdd.mp3",
+      "section": "needed-template",
+      "note": "Spoken now in mono.",
+      "templated": true
+    },
+    {
       "id": "game_armVoice",
       "sourceKey": "game.armVoice",
       "text": "Arm the case when you are ready.",
@@ -527,37 +590,8 @@
         "why": "Liar L/R spoken lines. Pascal dropped stereo-sound puzzles. Do not record."
       }
     ],
-    "otherPuzzlesStillInOrder": {
-      "gaze": {
-        "why": "Trust the Gaze still pans LEFT/RIGHT voices (claims + 4 digits per side). Still in the 12-trial order. Not in this recording batch.",
-        "keys": [
-          "gaze.claimL",
-          "gaze.claimR",
-          "digits 0-9 as panned reads"
-        ]
-      },
-      "lastcut": {
-        "why": "Last-Second Cut still pans clues LEFT/RIGHT. Still in the 12-trial order. Not in this recording batch.",
-        "keys": [
-          "lastcut.clue.notColour",
-          "lastcut.clue.notEnd",
-          "lastcut.clue.notNextTo",
-          "lastcut.clue.notLeftOf",
-          "lastcut.clue.notRightOf",
-          "lastcut.clue.notEven",
-          "lastcut.clue.notOdd"
-        ],
-        "texts": {
-          "lastcut.clue.notColour": "It is not the {c} cable.",
-          "lastcut.clue.notEnd": "It is not at either end.",
-          "lastcut.clue.notNextTo": "It is not next to the {c} cable.",
-          "lastcut.clue.notLeftOf": "It is not left of the {c} cable.",
-          "lastcut.clue.notRightOf": "It is not right of the {c} cable.",
-          "lastcut.clue.notEven": "It is not in an even-numbered jack.",
-          "lastcut.clue.notOdd": "It is not in an odd-numbered jack."
-        }
-      }
-    }
+    "note": "Liar is out of the default order (Pascal 2 Dec 19:55). Do not record liar_voice, hint_liar_*, or liar.stmt.*. Gaze and Last Cut are now mono; their spoken lines were moved into the needed list."
   },
-  "flagLiarOrder": "Liar (Two Voices, One Liar) is still trial 2. Its spoken L/R statements are stereo. Pascal dropped stereo-sound games (Dec 2 19:39) and said no other change. FLAG only: should Liar (and Gaze, Last Cut) leave the order? Do not change the order without a new go."
+  "flagLiarOrder": "DONE: Liar removed from the default ORDER (11 trials). Code kept. Gaze and Last Cut speak in mono; clues no longer need a side.",
+  "versionNote": "0.8.2 candidate. English files still go to voix/en/<id>.mp3. Do not overwrite French voix/<id>.mp3."
 }

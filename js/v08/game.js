@@ -14,7 +14,7 @@ export const VERSION = '0.8.0';
 export const TIME_S = 480;                                   // v0.7.5 game.js TIME_S (8 min)
 export const HINT_COST = { 1: 0, 2: 15, 3: 30 }, AUTO_HINT_MS = 45000, TX_TRAP_S = 8, RETRY_S = 10;
 // approved round-3 order (Pascal: "Oui, échange Safecracker et Simon")
-export const ORDER = ['codebreaker', 'liar', 'nextinline', 'jacklogic', 'wordlock', 'barflip', 'safecracker', 'simon', 'gaze', 'clocklock', 'lastcut', 'handshake'];
+export const ORDER = ['codebreaker', 'nextinline', 'jacklogic', 'wordlock', 'barflip', 'safecracker', 'simon', 'gaze', 'clocklock', 'lastcut', 'handshake'];  // 11 trials; Liar kept in code, out of the default order (Pascal 2 Dec 19:55)
 export const NSTEPS = ORDER.length;
 
 const q = new URLSearchParams(location.search);

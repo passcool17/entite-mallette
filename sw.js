@@ -1,6 +1,6 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
-const VERSION = '0.8.1';
-// 0.8.1-case (2 déc. 2026) : ligne « # = enter  * = clear » sur le CYD 2. Nouveau nom : les téléphones en v0.8.0-case passent à cette version.
+const VERSION = '0.8.2';
+// 0.8.2-case candidate (2 déc. 2026) : Liar out of the order; Gaze + Last Cut mono. Not live until Pascal publishes.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
 const V08 = ['case', 'case-views', 'case-hw', 'core', 'views', 'hints', 'rng', 'wordlock-sets',

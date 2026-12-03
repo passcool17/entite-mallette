@@ -266,8 +266,8 @@ export const VIEWS = {
     time: 90,
     answerText: (p) => p.answer,
     intro(p) {
-      const lines = [{ text: t('gaze.voice') }, { text: t('gaze.claimL'), side: 'L' }, { text: t('gaze.claimR'), side: 'R' }, { act: () => gaze(p.gaze), pause: 900 }];
-      for (let i = 0; i < gazeEp.LEN; i++) lines.push({ text: p.left[i], side: 'L' }, { text: p.right[i], side: 'R' });
+      const lines = [{ text: t('gaze.voice') }, { text: t('gaze.claimL') }, { text: t('gaze.claimR') }, { act: () => gaze(p.gaze), pause: 900 }];
+      for (let i = 0; i < gazeEp.LEN; i++) lines.push({ text: t('gaze.digitL', { d: p.left[i] }) }, { text: t('gaze.digitR', { d: p.right[i] }) });
       return lines;
     },
     screen() { return h('div', {}, h('p', { class: 'panel-label' }, t('gaze.panel')), h('p', {}, t('gaze.screen'))); },
@@ -298,9 +298,9 @@ export const VIEWS = {
     time: 90,
     answerText: (p) => t('lastcut.answer', { n: p.answer.jack + 1, c: col(lastcut.COLOURS[p.arr[p.answer.jack]]) }),
     clue: (c) => t('lastcut.clue.' + c.t, { c: c.c != null ? col(lastcut.COLOURS[c.c]) : '' }),
-    intro(p) { return [{ text: t('lastcut.voice') }, ...p.clues.map((c, i) => ({ text: this.clue(c), side: p.sides[i], b: 'c' + i }))]; },
+    intro(p) { return [{ text: t('lastcut.voice') }, ...p.clues.map((c, i) => ({ text: this.clue(c), b: 'c' + i }))]; },
     screen(p) {
-      return h('div', { class: 'bubbles three' }, p.clues.map((c, i) => h('div', { class: 'bubble', 'data-b': 'c' + i }, h('b', {}, t(p.sides[i] === 'L' ? 'liar.left' : 'liar.right')), this.clue(c))));
+      return h('div', { class: 'bubbles three' }, p.clues.map((c, i) => h('div', { class: 'bubble', 'data-b': 'c' + i }, h('b', {}, t('lastcut.clueN', { n: i + 1 })), this.clue(c))));
     },
     controls(p) {
       let level = lastcut.LEDS, draining = false;
