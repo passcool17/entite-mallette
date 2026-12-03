@@ -28,6 +28,30 @@ async function serve() {
   return { base: `http://127.0.0.1:${port}/`, stop() { child.kill(); } };
 }
 
+const HIT_SEL = '.port, .port .plug, .jack, .kb, .face, .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .chrome button, #hintHit, #pupilHit, #digitHits .hit';
+async function assertFit(page, tag) {
+  const r = await page.evaluate((sel) => {
+    const se = document.scrollingElement || document.documentElement;
+    const hits = [...document.querySelectorAll(sel)].map((el) => {
+      const b = el.getBoundingClientRect();
+      const inView = b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1;
+      return { id: el.id || el.className.toString().trim().slice(0, 40), w: +b.width.toFixed(2), h: +b.height.toFixed(2), l: +b.left.toFixed(1), t: +b.top.toFixed(1), r: +b.right.toFixed(1), b: +b.bottom.toFixed(1), ok: b.width + 0.05 >= 44 && b.height + 0.05 >= 44 && inView };
+    });
+    return {
+      inner: [innerWidth, innerHeight],
+      scroll: [se.scrollWidth, se.scrollHeight],
+      body: [document.body.scrollWidth, document.body.scrollHeight],
+      fit: document.documentElement.dataset.fit || '',
+      hits,
+    };
+  }, HIT_SEL);
+  const overX = r.scroll[0] - r.inner[0], overY = r.scroll[1] - r.inner[1];
+  if (overX > 1 || overY > 1) throw new Error(`scroll not 0 on ${tag}: scroll ${r.scroll.join('×')} vs inner ${r.inner.join('×')} (overflow ${overX}×${overY}, fit ${r.fit})`);
+  const bad = r.hits.filter((h) => !h.ok);
+  if (bad.length) throw new Error(`hits < 44 CSS px on ${tag} (fit ${r.fit}): ${JSON.stringify(bad)}`);
+  return r;
+}
+
 async function play(browser, base, seed, [orient, w, h]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: w < h });
   const page = await ctx.newPage(); const errors = [];
@@ -36,70 +60,140 @@ async function play(browser, base, seed, [orient, w, h]) {
   await page.goto(`${base}case09.html?seed=${seed}&debug=1&fast=1`);
   await page.waitForFunction(() => window.__case09);
   const tag = `seed${seed}-${orient}`; let shots = 0, misses = 0;
-  const shot = async (name) => { await page.screenshot({ path: path.join(OUT, `${tag}-${String(++shots).padStart(2, '0')}-${name}.png`), fullPage: true }); };
+  await page.waitForTimeout(200);
+  const fit = await assertFit(page, tag);
+  const sizes = await page.evaluate(() => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return [+r.width.toFixed(1), +r.height.toFixed(1)]; };
+    return {
+      cyd2: box(document.querySelector('#cyd2 .glass')),
+      hint: box(document.getElementById('hintHit')),
+      digit: box(document.querySelector('#digitHits .hit')),
+      pupil: box(document.getElementById('pupilHit')),
+      tm: document.getElementById('tmText')?.textContent,
+      eye: document.getElementById('cyd1')?.dataset.eye,
+    };
+  });
+  if (sizes.tm !== '12:00') throw new Error(`clock shows ${sizes.tm}, expected 12:00`);
+  if (sizes.hint[0] < 44 || sizes.hint[1] < 44) throw new Error(`? hit target ${sizes.hint.join('×')} CSS px < 44 on ${tag} (CYD2 ${sizes.cyd2.join('×')})`);
+  if (sizes.digit[0] < 44 || sizes.digit[1] < 44) throw new Error(`J9 digit ${sizes.digit.join('×')} CSS px < 44 on ${tag}`);
+  if (sizes.pupil[0] < 44 || sizes.pupil[1] < 44) throw new Error(`J10 pupil ${sizes.pupil.join('×')} CSS px < 44 on ${tag}`);
+  console.log(`  fit ${tag}: scale ${fit.fit}, scroll ${fit.scroll.join('×')} vs ${fit.inner.join('×')}, CYD2 ${sizes.cyd2.join('×')}, ? ${sizes.hint.join('×')}, J9 ${sizes.digit.join('×')}, J10 pupil ${sizes.pupil.join('×')}, tm ${sizes.tm}, eye ${sizes.eye}, hits ${fit.hits.length}`);
+  const shot = async (name) => { await page.screenshot({ path: path.join(OUT, `${tag}-${String(++shots).padStart(2, '0')}-${name}.png`) }); };
   const S = (expr) => page.evaluate(`(() => { const { S, E } = window.__case09; return ${expr}; })()`);
   const until = (expr, timeout = 60000) => page.waitForFunction(`(() => { const { S, E } = window.__case09; return ${expr}; })()`, null, { timeout, polling: 'raf' });
   const inPlay = (g) => until(`S.game === '${g}' && S.stage === 'play'`);
   const P = await S('S.P');
   const ALPHA = await S('E.ALPHA');
   const scr2 = async (x, y) => { const b = await page.locator('#scr2').boundingBox(); return { x: b.x + (x / 320) * b.width, y: b.y + (y / 240) * b.height }; };
-  const tap2 = async (x, y) => { await page.locator('#scr2').scrollIntoViewIfNeeded(); const p = await scr2(x, y); await page.mouse.click(p.x, p.y); };
-  const stroke2 = async (x0, y0, x1, y1) => { await page.locator('#scr2').scrollIntoViewIfNeeded(); const a = await scr2(x0, y0), b = await scr2(x1, y1); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 12 }); await page.mouse.up(); };
+  const tap2 = async (x, y) => { const p = await scr2(x, y); await page.mouse.click(p.x, p.y); };
+  const stroke2 = async (x0, y0, x1, y1) => { const a = await scr2(x0, y0), b = await scr2(x1, y1); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 12 }); await page.mouse.up(); };
+  const tapSel = (sel) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) throw new Error('missing ' + s); el.click(); }, sel);
   const knob = (i) => page.locator('.knob').nth(i);
+
   const setWord = async (word) => {
     for (let i = 0; i < 5; i++) {
       const cur = await S(`S.enc[${i}]`), want = ALPHA.indexOf(word[i]); let d = (want - cur + 20) % 20; const sel = d <= 10 ? '.kb.up' : '.kb.dn'; if (d > 10) d = 20 - d;
-      for (let k = 0; k < d; k++) await knob(i).locator(sel).click();
+      for (let k = 0; k < d; k++) await knob(i).locator(sel).evaluate((el) => el.click());
     }
   };
-  const press = (i) => knob(i).locator('.face').click();
-  const keys = async (s) => { for (const k of s) await page.locator('#keypad').getByText(k, { exact: true }).click(); };
+  const press = (i) => knob(i).locator('.face').evaluate((el) => el.click());
+  const keys = async (s) => { for (const k of s) await page.locator('#keypad').getByText(k, { exact: true }).evaluate((el) => el.click()); };
 
   await shot('start');
   await tap2(160, 120);                                     // ▶ = briefing
-  await page.click('#arm .lv-cover'); await page.click('#arm .lv-bat');
+  await tapSel('#arm .lv-cover'); await tapSel('#arm .lv-bat');
   await until(`S.game === 'cal'`); await shot('cal'); await press(4);
   // J1 + one free hint tap (level 1) to prove the '?' icon
   await inPlay('j1'); await page.waitForTimeout(300); await shot('j1');
-  await tap2(290, 30); const hint1 = await S('S.hintsUsed');
+  await page.waitForFunction(() => !document.getElementById('hintHit')?.classList.contains('off'));
+  await page.evaluate(() => document.getElementById('hintHit').click());
+  const hint1 = await S('S.hintsUsed');
+  if (hint1 !== 1) throw new Error('hint tap did not count, hintsUsed=' + hint1);
+
   await setWord(P.j1.word); await press(4);
   await inPlay('j2'); await shot('j2');
-  for (let j = 0; j < 5; j++) { await page.locator('.port').nth(P.j2.counts[j] - 1).click(); await page.locator('.jack').nth(j).click(); }
+  for (let j = 0; j < 5; j++) { await page.locator('.port').nth(P.j2.counts[j] - 1).evaluate((el) => el.click()); await page.locator('.jack').nth(j).evaluate((el) => el.click()); }
   await page.waitForTimeout(150); await shot('j2-done');
   await inPlay('j3');
   for (let r = 0; r < 2; r++) { await until(`S.g.sub === 'input' && S.g.round === ${r}`); if (r === 0) await shot('j3'); for (const n of P.j3.rounds[r]) await press(n); }
   await inPlay('j4'); await shot('j4');
+  let pen = await S('S.penalty');
+  await page.locator('.jp').evaluate((el) => el.click());
+  const j4pen = await S('S.penalty');
+  if (j4pen < pen + 5) throw new Error(`J4 map press did not add 5 s penalty (was ${pen}, now ${j4pen})`);
+  const j4eye = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
+  await shot('j4-map');
   const pathDirs = await S('E.mazePath(S.P.j4)');
-  for (const d of pathDirs) await page.locator(`.jd.${d}`).click();
+  for (const d of pathDirs) await page.locator(`.jd.${d}`).evaluate((el) => el.click());
   await inPlay('j5'); await page.waitForTimeout(800); await shot('j5');
   await keys(await S('E.j5Code(S.P)')); await keys('#');
   await inPlay('j6'); await setWord('ROGUA'); await shot('j6'); await setWord('ROGUE');
   await inPlay('j7'); await until(`S.g.sub === 'input'`); await shot('j7');
-  for (const j of P.j7.order) await page.locator('.jack').nth(j).click();
+  const wrongJack = P.j7.order[1], wrongPort = P.j2.counts[wrongJack] - 1;
+  await page.locator('.jack').nth(wrongJack).evaluate((el) => el.click());
+  const j7red = await S('S.g.red === ' + wrongJack + ' || (S.g.replug && S.g.replug.has && S.g.replug.has(' + wrongJack + ')) || S.g.replug?.size > 0');
+  if (!j7red) throw new Error(`J7 wrong cut of jack ${wrongJack} was not flagged for replug`);
+  await shot('j7-wrong');
+  await page.locator('.port').nth(wrongPort).evaluate((el) => el.click()); await page.locator('.jack').nth(wrongJack).evaluate((el) => el.click());
+  await until(`S.g.sub === 'input' && (!S.g.replug || S.g.replug.size === 0)`);
+  for (const j of P.j7.order) await page.locator('.jack').nth(j).evaluate((el) => el.click());
   await inPlay('call'); await shot('call');
   await inPlay('j8'); await stroke2(160, 24, 160, 220); await page.waitForTimeout(100); await shot('j8-trace'); await stroke2(24, 120, 296, 120);
+  const j8Ready = (aligned) => `S.game !== 'j8' || (S.g.sub === 'turns' && S.g.armed && performance.now() >= (S.g.rearmAt || 0) && ${aligned}E.crossAligned(S, performance.now()))`;
+  await until(j8Ready(''), 20000);
+  if ((await S('S.game')) === 'j8') {
+    await until(j8Ready('!'), 20000);
+    if ((await S('S.game')) === 'j8') {
+      pen = await S('S.penalty');
+      await tapSel('#lock0'); await tapSel('#lock1');
+      const j8pen = await S('S.penalty');
+      if (j8pen < pen + 5) throw new Error(`J8 early/apart keys did not add 5 s penalty (was ${pen}, now ${j8pen})`);
+      misses++;
+      await shot('j8-miss');
+    }
+  }
   for (let k = 0; k < 10 && (await S(`S.game`)) === 'j8'; k++) {
-    await until(`S.game !== 'j8' || (S.g.sub === 'turns' && S.g.armed && !S.keys[0] && !S.keys[1] && E.crossAligned(S, performance.now()))`, 20000);
+    await until(j8Ready(''), 20000);
     if ((await S('S.game')) !== 'j8') break;
     if (k === 0) await shot('j8-cross');
-    const pen = await S('S.penalty');
-    await page.click('#lock0'); await page.click('#lock1');
+    pen = await S('S.penalty');
+    await tapSel('#lock0'); await tapSel('#lock1');
     if ((await S('S.penalty')) > pen) misses++;
   }
   await inPlay('j9'); await shot('j9');
+  const twin = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
+  if (twin !== 'twin') throw new Error(`J9 6th eye state should be twin, got ${twin}`);
+  const trueIdx = P.j9.screen.findIndex((k) => k !== 4);
+  const Rt = await S(`E.C.J9_DIGIT_RECTS[${trueIdx}]`);
+  pen = await S('S.penalty');
+  await tap2(Rt[0] + Rt[2] / 2, Rt[1] + Rt[3] / 2);
+  const j9pen = await S('S.penalty');
+  if (j9pen < pen + 5) throw new Error(`J9 true-digit tap did not add 5 s penalty (was ${pen}, now ${j9pen})`);
+  await shot('j9-wrong');
   const fake = P.j9.screen.indexOf(4), R = await S(`E.C.J9_DIGIT_RECTS[${fake}]`);
   await tap2(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.waitForTimeout(700); await shot('j9-unmasked');
   await keys(await S('E.j9Code(S.P)')); await keys('#');
   await inPlay('j10'); await setWord('EUGOR'); await press(4);
-  await until('S.g.step === 1'); await page.locator('#scr2').scrollIntoViewIfNeeded();
-  const pc = await scr2(160, 132);
-  await page.evaluate(({ x, y }) => { document.querySelector('#scr2').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: false, clientX: x, clientY: y, bubbles: true })); }, pc);
-  await page.waitForTimeout(200); await shot('j10-hold');
-  await page.click('#tx .lv-cover'); await page.click('#tx .lv-bat');
+  await until('S.g.step === 1');
+  await page.evaluate(() => { const el = document.getElementById('pupilHit'); el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true })); });
+  await until('S.g.step === 2', 5000); await shot('j10-hold');
+  await tapSel('#tx .lv-cover'); await tapSel('#tx .lv-bat');
   await until(`S.phase === 'won'`, 10000); await page.waitForTimeout(1500); await shot('end');
+  const defused = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
+  if (defused !== 'defused') throw new Error(`end eye should be defused, got ${defused}`);
   const res = await S('({ phase: S.phase, penalty: S.penalty, hints: S.hintsUsed, elapsed: S.endElapsed })');
+  await assertFit(page, tag + '-end');
+  // Replay from the end screen of a normal run (no ?ep=)
+  await page.evaluate(() => document.getElementById('btnAgain').click());
+  await page.waitForFunction(() => window.__case09 && window.__case09.S.phase !== 'won');
+  const after = await page.evaluate(() => ({ url: location.href, phase: window.__case09.S.phase, game: window.__case09.S.game, tm: document.getElementById('tmText')?.textContent }));
+  if (/[?&]ep=/.test(after.url)) throw new Error(`replay kept ep in URL: ${after.url}`);
+  if (/[?&]seed=\d+/.test(after.url)) throw new Error(`replay kept seed in URL: ${after.url}`);
+  if (after.tm !== '12:00') throw new Error(`replay clock shows ${after.tm}`);
+  if (after.phase === 'won' || after.game === 'j10') throw new Error(`replay did not restart (phase ${after.phase}, game ${after.game})`);
+  await shot('replay');
   await ctx.close();
-  return { tag, ...res, misses, hint1, errors, shots };
+  return { tag, ...res, misses, hint1, errors, shots, j4pen, j4eye, j8misses: misses, eyeEnd: defused, j9twin: twin, replay: after.phase };
 }
 
 const srv = await serve();
@@ -114,6 +208,27 @@ for (const seed of SEEDS) for (const v of VIEWS) {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${r.tag}: ${r.phase}, clock used ${(r.elapsed / 1000).toFixed(1)} s, penalty ${r.penalty} s (J8 key misses ${r.misses}), hints ${r.hints}, console errors ${r.errors.length}${r.errors.length ? ' ' + JSON.stringify(r.errors.slice(0, 3)) : ''}, ${r.shots} shots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   } catch (e) { fails++; console.log(`FAIL seed${seed}-${v[0]}: ${e.message.split('\n')[0]}`); }
 }
+// 6th-state counterpart: boom must be visually distinct (data-eye=boom) after a time-up
+try {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`${srv.base}case09.html?seed=1&debug=1&fast=1`);
+  await page.waitForFunction(() => window.__case09);
+  const ev = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
+  const g2 = await page.locator('#scr2').boundingBox();
+  await page.mouse.click(g2.x + g2.width / 2, g2.y + g2.height / 2);
+  await ev('#arm .lv-cover'); await ev('#arm .lv-bat');
+  await page.waitForFunction(() => window.__case09.S.armAt);
+  await page.evaluate(() => { window.__case09.S.armAt = performance.now() - 721000; });
+  await page.waitForFunction(() => window.__case09.S.phase === 'lost');
+  await page.waitForTimeout(400);
+  const boom = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
+  if (boom !== 'boom') throw new Error(`time-up eye should be boom, got ${boom}`);
+  await page.screenshot({ path: path.join(OUT, 'boom-eye.png') });
+  console.log('PASS boom-eye: data-eye=boom');
+  await ctx.close();
+} catch (e) { fails++; console.log(`FAIL boom-eye: ${e.message.split('\n')[0]}`); }
+
 await browser.close(); srv.stop();
 console.log(`screenshots: ${OUT}`);
 console.log(fails ? `V09-FULLRUN FAIL (${fails})` : 'V09-FULLRUN PASS');

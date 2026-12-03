@@ -4,7 +4,7 @@
 // effects (drain) + view(state, now). Integer PRNG (mulberry32) so C++ gets the same puzzles per seed.
 import { makeRng } from '../v08/rng.js';
 
-export const VERSION = '0.9.0-dev';
+export const VERSION = '0.9.1';
 export const ALPHA = 'ABCDEFGHIJLMNOPRSTUV';            // 20 detents of a KY-040 ring: A..V without K and Q
 export const LINE_COLOURS = ['black', 'blue', 'green', 'red', 'yellow'];   // cable of port B1..B5 (spec J2/J5)
 export const BAR_OF_LINE = ['violet', 'blue', 'green', 'red', 'yellow'];   // a bar cannot show black: violet
@@ -15,10 +15,13 @@ export const GAMES = ORDER.filter((g) => g !== 'call');
 
 // Logical screen coordinates: both CYDs are used in LANDSCAPE, 320 x 240 (spec: 70 x 50 mm windows).
 export const C = {
-  CLOCK_S: 600, TX_TRAP_S: 8, CALL_TRAP_S: 8, CALL_WAIT_MS: 8000, MISS_S: 5, MAP_S: 5, MAP_MS: 1000, MAP_MAX: 2, HINT3_MAP_MS: 2000,
+  CLOCK_S: 720,  /* Pascal 3 Dec 15:45: 12:00, narration included, no pause */ TX_TRAP_S: 8, CALL_TRAP_S: 8, CALL_WAIT_MS: 8000, MISS_S: 5, MAP_S: 5, MAP_MS: 1000, MAP_MAX: 2, HINT3_MAP_MS: 2000,
   HINT_COST: [0, 15, 30], TAUNT_GAP_MS: 20000, FRAG_MS: 4000, VOICE_SAFETY_MS: 20000,
+  J8_MISS_SHAKE: false,  /* if true, a J8 miss wiggles the already-open hatches (never a full shake: that would close the servos) */
+  J8_REARM_MS: 150,      /* debounce / ignore edges this long after a J8 hit or miss (latching keys do not spring back) */
   SCREEN: { w: 320, h: 240 },
-  HINT_RECT: [264, 4, 52, 52],                          // CYD2 '?' icon (48 px + margin), top-right corner
+  CYD_ROTATION: 3,       /* TFT rotation 3: USB west, both CYDs, landscape 320×240 */
+  HINT_RECT: [256, 0, 64, 64],                          // CYD2 '?' icon (logical landscape)
   PUPIL1: { x: 160, y: 120, r: 50 },                    // CYD1 optional tap target
   PUPIL2: { x: 160, y: 132, r: 40 },                    // CYD2 J10 hold target (80 px)
   J9_DIGIT_RECTS: [0, 1, 2, 3, 4].map((i) => [2 + i * 64, 70, 60, 100]),   // 5 tap targets, 60 x 100
@@ -28,13 +31,16 @@ export const C = {
   BEAT_ON_MS: 400, BEAT_OFF_MS: 350, BEAT_BAR_GAP_MS: 1200, BEAT_CYCLE_GAP_MS: 2200, KEYPAD_LOCK_MS: 3000,
   J7_PING_GAP_MS: 1000,
   STROKE_MIN_V: 140, STROKE_MIN_H: 180, STROKE_SLANT: 0.35,
-  CROSS_PERIODS_MS: [4000, 3200, 2500], CROSS_WINDOW_MS: 300, KEYS_SYNC_MS: 1000, HINT3_SLOW: 1.5, KEY_RETURN_MS: 600,
+  CROSS_PERIODS_MS: [4000, 3200, 2500], CROSS_WINDOW_MS: 300, KEYS_SYNC_MS: 1000, HINT3_SLOW: 1.5,
   BAR_DIE_MS: 6000,
   WIN_TEAL_MS: 3000,
 };
 
 // ---------------- puzzles ----------------
-const dirs = { up: [0, -1, 1, 4], right: [1, 0, 2, 8], down: [0, 1, 4, 1], left: [-1, 0, 8, 2] };   // dx, dy, wall bit here, wall bit there
+// Neighbour order MUST stay up, right, down, left (object insertion order). C++ uses this same sequence.
+export const MAZE_DIRS = { up: [0, -1, 1, 4], right: [1, 0, 2, 8], down: [0, 1, 4, 1], left: [-1, 0, 8, 2] }; // dx, dy, wall bit here, wall bit there
+export const PUZZLE_SALTS = { j1: 0x9101, j2: 0x9102, j3: 0x9103, j4: 0x9104, j5: 0x9105, j7: 0x9107, frags: 0x9109, j9: 0x910a };
+const dirs = MAZE_DIRS;
 function genMaze(g) {
   const W = C.MAZE_W, H = C.MAZE_H, cells = new Array(W * H).fill(0), seen = new Array(W * H).fill(false);
   const start = (H - 1) * W;                              // bottom-left
@@ -99,24 +105,77 @@ export const j9Check = (P, s) => s === j9Code(P);
 const wordAt = (enc) => enc.map((i) => ALPHA[i]).join('');
 
 // Every voice id the engine can emit (strings/v09-en.json must define each).
-export const VOICE_IDS = ['brief', 'arm', 'twist', 'call', 'callTrap', 'txTrap', 'win', 'lose', 'noHint', 'taunt1', 'taunt2', 'taunt3',
+export const VOICE_IDS = ['brief', 'armCue', 'arm', 'calib', 'twist', 'call', 'callTrap', 'txTrap', 'win', 'lose', 'noHint', 'eyeTap', 'taunt1', 'taunt2', 'taunt3',
+  'j3.round2', 'j7.wrong', 'j8.core', 'j8.early', 'j8.apart', 'j10.holdCue', 'j10.hold', 'j10.lost',
   ...GAMES.flatMap((g) => [`${g}.intro`, ...(g === 'j10' ? [] : [`${g}.after`]), `${g}.h1`, `${g}.h2`, `${g}.h3`])];
+// Hub I2S path: /v/<id>.mp3, or with vars /v/<id>-<v1>[-<v2>].mp3 in sorted key order (e.g. j2.h3-3-5). Fallback: /v/<id>.mp3.
+export function voiceFile(id, vars) {
+  const keys = vars && typeof vars === 'object' ? Object.keys(vars).sort() : [];
+  if (keys.length) return `/v/${id}-${keys.map((k) => vars[k]).join('-')}.mp3`;
+  return `/v/${id}.mp3`;
+}
+export const VOICE_FILE = voiceFile;
+
+// Firmware ids (EntiteV09 proposal) → engine ids. Engine ids are the protocol names.
+export const VOICE_ALIAS = {
+  v9_brief: 'brief', v9_arm_cue: 'armCue', v9_arm: 'arm', v9_calib: 'calib', v9_twist: 'twist',
+  v9_fakecall: 'call', v9_fakecall_pulled: 'callTrap', v9_tx_early: 'txTrap', v9_lose: 'lose', v9_eye_tap: 'eyeTap',
+  v9_j3_round2: 'j3.round2', v9_j7_wrong: 'j7.wrong', v9_j8_core: 'j8.core', v9_j8_early: 'j8.early', v9_j8_apart: 'j8.apart',
+  v9_j10_hold_cue: 'j10.holdCue', v9_j10_hold: 'j10.hold', v9_j10_lost: 'j10.lost',
+};
+for (const g of GAMES) {
+  VOICE_ALIAS[`v9_${g}_intro`] = `${g}.intro`;
+  if (g !== 'j10') VOICE_ALIAS[`v9_${g}_after`] = `${g}.after`;
+  for (const n of [1, 2, 3]) VOICE_ALIAS[`v9_${g}_h${n}`] = `${g}.h${n}`;
+}
+
+/** Placeholder-TTS duration estimate (sim rates: entity 0.86, handler 1.05). 400 ms pad + 400 ms/word at rate 1.0. Real mp3 length replaces this once recorded. */
+export function estimateVoiceMs(text, who = 'entity') {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  const rate = who === 'handler' ? 1.05 : 0.86;
+  return Math.round(400 + words * (400 / rate));
+}
+
+/** Frozen puzzle fields for a seed, for a web-vs-firmware parity test. */
+export function parityVector(seed) {
+  const P = generate(seed);
+  return {
+    seed: P.seed, tries: P.tries,
+    j1: { word: P.j1.word, order: P.j1.order },
+    j2: { counts: P.j2.counts },
+    j3: { rounds: P.j3.rounds },
+    j4: { w: P.j4.w, h: P.j4.h, start: P.j4.start, exit: P.j4.exit, pathLen: mazeDist(P.j4, P.j4.start)[P.j4.exit], cells: P.j4.cells },
+    j5: { missing: P.j5.missing, bars: P.j5.bars, counts: P.j5.counts, code: j5Code(P) },
+    j6: { word: P.j6.word, targets: P.j6.targets },
+    j7: { order: P.j7.order },
+    j8: { periods: P.j8.periods },
+    frags: P.frags,
+    j9: { fake: P.j9.fake, barCols: P.j9.barCols, screen: P.j9.screen, dieOrder: P.j9.dieOrder, code: j9Code(P) },
+    j10: { word: P.j10.word },
+  };
+}
 
 // ---------------- engine ----------------
 export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
   const P = generate(seed);
   const S = {
-    P, seed: P.seed, flags: { crystal: !!flags.crystal, lights: !!flags.lights, vibe: !!flags.vibe },
+    P, seed: P.seed, flags: { crystal: !!flags.crystal, lights: !!flags.lights, vibe: !!flags.vibe, j8MissShake: !!flags.j8MissShake || flags.j8EarlyFeedback === 'wiggle' },
     phase: 'idle', game: null, stage: null, stepIdx: -1, g: {}, stageT: 0,
     armAt: 0, penalty: 0, hintsUsed: 0, hintLv: {}, endElapsed: 0, endAt: 0,
     enc: [0, 0, 0, 0, 0], jacks: [null, null, null, null, null], keys: [false, false], tx: false, arm: false, crystal: false,
     hatch: { A: 'closed', B: 'closed' }, shakeUntil: { A: 0, B: 0 }, eye2: false, briefed: false,
-    voicePending: 0, lastSayAt: 0, tauntAt: -1e9, tauntN: 0, angryUntil: 0, blink1At: -1e9,
+    voiceQueue: [], voicePending: 0, lastSayAt: 0, tauntAt: -1e9, tauntN: 0, angryUntil: 0, blink1At: -1e9, armCued: false,
     touch: null, fragShow: null, mood: 'idle', startAt,
   };
   const fx = [];
   const emit = (f) => fx.push(f);
-  const say = (id, vars, now) => { S.voicePending++; S.lastSayAt = now; emit({ t: 'say', id, vars: vars || null }); };
+  const clearVoice = () => { S.voiceQueue.length = 0; S.voicePending = 0; };
+  const say = (id, vars, now) => { S.voiceQueue.push(id); S.voicePending = S.voiceQueue.length; S.lastSayAt = now; emit({ t: 'say', id, vars: vars || null, file: voiceFile(id, vars) }); };
+  const voiceDone = (id) => {
+    if (!id) { clearVoice(); return; }   // hub: VOICE_DONE with no id = its play queue is empty
+    const i = S.voiceQueue.lastIndexOf(id); if (i >= 0) S.voiceQueue.splice(i, 1); else if (S.voiceQueue.length) S.voiceQueue.shift();
+    S.voicePending = S.voiceQueue.length;
+  };
   const tone = (k) => emit({ t: 'tone', k });
   const vibe = (ms) => { if (S.flags.vibe) emit({ t: 'vibe', ms }); };
   const penal = (s) => { if (s > 0) { S.penalty += s; emit({ t: 'penalty', s }); } };
@@ -146,7 +205,7 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
   function next(now) { if (S.stepIdx + 1 < ORDER.length) enter(S.stepIdx + 1, now); }
   function finish(won, now) {
     S.phase = won ? 'won' : 'lost'; S.stage = 'end'; S.endAt = now; S.endElapsed = Math.min(C.CLOCK_S * 1000, now - S.armAt + S.penalty * 1000);
-    S.voicePending = 0; emit({ t: 'stopVoice' }); say(won ? 'win' : 'lose', null, now); vibe(won ? 600 : 1500);
+    clearVoice(); emit({ t: 'stopVoice' }); say(won ? 'win' : 'lose', null, now); vibe(won ? 600 : 1500);
   }
   function hint(now) {
     const id = S.game; if (!GAMES_IMPL[id]?.hint) return;
@@ -184,7 +243,7 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
     },
     j3: {
       start(now) { S.g = { round: 0, sub: 'demo', pos: 0, demoT0: now + C.PING_LEAD_MS, pinged: 0, lights: true, lit: [0, 0, 0, 0, 0], blips: [] }; },
-      demo(now, lights) { Object.assign(S.g, { sub: 'demo', pos: 0, demoT0: now + C.PING_LEAD_MS, pinged: 0, lights }); },
+      demo(now, lights) { if (!lights) say('j3.round2', null, now); Object.assign(S.g, { sub: 'demo', pos: 0, demoT0: now + C.PING_LEAD_MS, pinged: 0, lights }); },
       tick(now) {
         const g = S.g; if (g.sub !== 'demo') return;
         const seq = P.j3.rounds[g.round];
@@ -215,7 +274,7 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
     },
     j5: {
       start(now) { S.g = { t0: now, entry: '', lockUntil: 0, lastBeat: -1 }; },
-      key(k, now) {
+      keypad(k, now) {
         const g = S.g; if (now < g.lockUntil) return;
         if (/^[0-9]$/.test(k)) { if (g.entry.length < 4) { g.entry += k; tone('key'); } }
         else if (k === '*') { g.entry = ''; tone('key'); }
@@ -249,7 +308,7 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
       jackOut(j, now) {
         const g = S.g; if (g.sub === 'restore') return;
         if (g.cut[j]) return;
-        if (g.replug.size || g.sub !== 'input' || P.j7.order[g.pos] !== j) { g.replug.add(j); g.redUntil = now + 1200; g.red = j; tone('ko'); vibe(200); angry(now); return; }
+        if (g.replug.size || g.sub !== 'input' || P.j7.order[g.pos] !== j) { g.replug.add(j); g.redUntil = now + 1200; g.red = j; tone('ko'); vibe(200); angry(now); say('j7.wrong', null, now); return; }
         g.cut[j] = true; g.pos++; emit({ t: 'blink', scr: 1 }); S.blink1At = now; tone('cut');
         if (g.pos === 5) win(now);
       },
@@ -277,23 +336,27 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
         else if (dx >= C.STROKE_MIN_H && dy <= C.STROKE_SLANT * dx) g.got.h = true;
         else { tone('bump'); return; }
         tone('ok');
-        if (g.got.v && g.got.h) { g.sub = 'turns'; GAMES_IMPL.j8.rephase(now); S.g.armed = !S.keys[0] && !S.keys[1]; }
+        if (g.got.v && g.got.h) { g.sub = 'turns'; GAMES_IMPL.j8.rephase(now); g.armed = true; g.rearmAt = now; g.first = -1; g.edgeK = -1; say('j8.core', null, now); }
       },
       rephase(now) { const g = S.g; g.period = Math.round(P.j8.periods[Math.min(g.turn, 2)] * g.slow); g.phase0 = now; },
+      // Real key switches latch: any edge (on or off) counts. Do not wait for a spring-back.
       key(k, on, now) {
         const g = S.g; if (g.sub !== 'turns') return;
-        if (!on) { if (!S.keys[0] && !S.keys[1]) { g.armed = true; g.first = -1; } return; }
-        if (!g.armed) return;
-        if (g.first < 0) { g.first = now; if (!S.keys[1 - k]) return; }
-        if (S.keys[0] && S.keys[1]) {
-          const ok = now - g.first <= C.KEYS_SYNC_MS && crossAligned(S, now);
-          g.armed = false; g.first = -1;
-          if (ok) { g.turn++; tone('cross'); vibe(200); emit({ t: 'keysBack' }); if (g.turn === 3) return win(now); GAMES_IMPL.j8.rephase(now); }
-          else GAMES_IMPL.j8.miss(now);
-        }
+        if (!g.armed || now < (g.rearmAt || 0)) return;
+        if (g.first < 0) { g.first = now; g.edgeK = k; return; }
+        if (k === g.edgeK) { g.first = now; return; }
+        const ok = now - g.first <= C.KEYS_SYNC_MS && crossAligned(S, now);
+        g.armed = false; g.first = -1; g.edgeK = -1;
+        if (ok) { g.turn++; tone('cross'); vibe(200); if (g.turn === 3) return win(now); GAMES_IMPL.j8.rephase(now); g.armed = true; g.rearmAt = now + C.J8_REARM_MS; }
+        else GAMES_IMPL.j8.miss(now, 'early');
       },
-      miss(now) { penal(C.MISS_S); tone('ko'); vibe(300); angry(now); S.shakeUntil.A = S.shakeUntil.B = now + 1000; emit({ t: 'hatch', h: 'A', act: 'shake' }); emit({ t: 'hatch', h: 'B', act: 'shake' }); emit({ t: 'keysBack' }); S.g.armed = false; S.g.first = -1; },
-      tick(now) { const g = S.g; if (g.sub === 'turns' && g.armed && g.first >= 0 && now - g.first > C.KEYS_SYNC_MS) GAMES_IMPL.j8.miss(now); },
+      miss(now, kind = 'early') {
+        penal(C.MISS_S); tone('ko'); vibe(300); angry(now); say(kind === 'apart' ? 'j8.apart' : 'j8.early', null, now);
+        // Hatches A and B are already OPEN at J8. A full shake would close the servos. J8_MISS_SHAKE (default false) = wiggle around open only.
+        if (C.J8_MISS_SHAKE || S.flags.j8MissShake || S.flags.j8EarlyFeedback === 'wiggle') { emit({ t: 'hatch', h: 'A', act: 'wiggle' }); emit({ t: 'hatch', h: 'B', act: 'wiggle' }); }
+        const g = S.g; g.armed = true; g.first = -1; g.edgeK = -1; g.rearmAt = now + C.J8_REARM_MS;
+      },
+      tick(now) { const g = S.g; if (g.sub === 'turns' && g.armed && now >= (g.rearmAt || 0) && g.first >= 0 && now - g.first > C.KEYS_SYNC_MS) GAMES_IMPL.j8.miss(now, 'apart'); },
       reward() { S.fragShow = 3; },
       hint(lv, now) { if (lv === 3) { S.g.slow = C.HINT3_SLOW; if (S.g.sub === 'turns') GAMES_IMPL.j8.rephase(now); } },
     },
@@ -305,7 +368,7 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
         if (P.j9.screen[i] === 4) { g.sub = 'code'; g.shatterAt = now; g.dieT0 = now; tone('shatter'); vibe(150); }
         else { g.redIdx = i; g.redUntil = now + 800; penal(C.MISS_S); tone('ko'); vibe(150); angry(now); }
       },
-      key(k, now) {
+      keypad(k, now) {
         const g = S.g; if (g.sub !== 'code') return;
         if (/^[0-9]$/.test(k)) { if (g.entry.length < 4) { g.entry += k; tone('key'); } }
         else if (k === '*') { g.entry = ''; tone('key'); }
@@ -316,9 +379,9 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
     },
     j10: {
       start() { S.g = { step: 0, holding: false, sealWait: false }; },
-      press(i, now) { if (i !== 4 || S.g.step !== 0) return; if (wordAt(S.enc) === P.j10.word) { S.g.step = 1; tone('ok'); } else { tone('ko'); vibe(150); } },
-      down(x, y, now) { const g = S.g; if (g.step === 1 && Math.hypot(x - C.PUPIL2.x, y - C.PUPIL2.y) <= C.PUPIL2.r) { g.step = 2; g.holding = true; tone('hold'); vibe(100); } },
-      up() { const g = S.g; if (g.step === 2 && !g.sealWait) { g.step = 1; g.holding = false; } },
+      press(i, now) { if (i !== 4 || S.g.step !== 0) return; if (wordAt(S.enc) === P.j10.word) { S.g.step = 1; tone('ok'); say('j10.holdCue', null, now); } else { tone('ko'); vibe(150); } },
+      down(x, y, now) { const g = S.g; if (g.step === 1 && Math.hypot(x - C.PUPIL2.x, y - C.PUPIL2.y) <= C.PUPIL2.r) { g.step = 2; g.holding = true; tone('hold'); vibe(100); say('j10.hold', null, now); } },
+      up(now) { const g = S.g; if (g.step === 2 && !g.sealWait) { g.step = 1; g.holding = false; say('j10.lost', null, now); } },
       tx(now) {
         const g = S.g;
         if (g.step === 2 && g.holding) { g.step = 3; if (S.flags.crystal) { g.sealWait = true; tone('ok'); } else win(now); return true; }
@@ -335,13 +398,13 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
     if (S.startAt && !S.armAt) debugStart(now);
     const G = GAMES_IMPL[S.game] || {};
     switch (ev.type) {
-      case 'VOICE_DONE': S.voicePending = Math.max(0, S.voicePending - 1); return;
+      case 'VOICE_DONE': voiceDone(ev.id); return;
       case 'START': if (S.phase === 'idle' && !S.briefed) { S.briefed = true; say('brief', null, now); } return;
       case 'CRYSTAL': S.crystal = !!ev.on; if (S.game === 'j10' && inPlay()) G.crystal?.(S.crystal, now); return;
       case 'ARM_ON':
         if (S.phase !== 'idle') return;
-        S.voicePending = 0; emit({ t: 'stopVoice' });
-        begin(now); S.game = 'cal'; S.stage = 'play'; S.stepIdx = -1; say('arm', null, now); vibe(300); return;
+        clearVoice(); emit({ t: 'stopVoice' });
+        begin(now); S.game = 'cal'; S.stage = 'play'; S.stepIdx = -1; say('arm', null, now); say('calib', null, now); vibe(300); return;
       case 'TX_ON':
         if (S.tx) return; S.tx = true;
         if (S.phase !== 'play') return;
@@ -356,27 +419,25 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
         if (inPlay()) G.press?.(ev.i, now); return;
       case 'JACK_IN': S.jacks[ev.jack] = ev.port; if (inPlay()) G.jackIn?.(ev.jack, ev.port, now); return;
       case 'JACK_OUT': S.jacks[ev.jack] = null; if (inPlay()) G.jackOut?.(ev.jack, now); return;
-      case 'KEY': if (S.keys[ev.k] === !!ev.on) return; S.keys[ev.k] = !!ev.on; if (inPlay()) G.key?.(ev.k, !!ev.on, now); return;
-      case 'KEYPAD': if (inPlay()) G.key?.(String(ev.key), now); return;
+      case 'KEY': if (S.keys[ev.k] === !!ev.on) return; S.keys[ev.k] = !!ev.on; if (inPlay()) G.key?.(ev.k, !!ev.on, now); return;   // J8 only
+      case 'KEYPAD': if (inPlay()) G.keypad?.(String(ev.key), now); return;   // J5 / J9 digit input only
       case 'JOY_DIR': if (inPlay()) G.dir?.(ev.dir, now); return;
       case 'JOY_PRESS': if (inPlay()) G.joyPress?.(now); return;
-      case 'TOUCH1_TAP':
-        if (S.phase !== 'play' || Math.hypot(ev.x - C.PUPIL1.x, ev.y - C.PUPIL1.y) > C.PUPIL1.r || view(S, now).cyd1.mode !== 'eye') return;
-        if (now - S.tauntAt < C.TAUNT_GAP_MS || S.voicePending > 0) return;
-        S.tauntAt = now; S.blink1At = now; emit({ t: 'blink', scr: 1 }); say(`taunt${(S.tauntN++ % 3) + 1}`, null, now); return;
-      case 'TOUCH2_DOWN': {
-        if (S.phase === 'idle') { if (!S.briefed) { S.briefed = true; say('brief', null, now); } return; }   // CYD2 '▶' = START
-        S.touch = { x0: ev.x, y0: ev.y, pts: [{ x: ev.x, y: ev.y }], hintTap: inRect(ev.x, ev.y, C.HINT_RECT) };
-        if (S.touch.hintTap) return;
-        if (inPlay()) G.down?.(ev.x, ev.y, now); return;
-      }
-      case 'TOUCH2_MOVE': if (S.touch) S.touch.pts.push({ x: ev.x, y: ev.y }); return;
-      case 'TOUCH2_UP': {
-        const t = S.touch; S.touch = null; if (!t) return;
-        t.pts.push({ x: ev.x, y: ev.y });
-        if (t.hintTap && Math.hypot(ev.x - t.x0, ev.y - t.y0) < 16 && inRect(ev.x, ev.y, C.HINT_RECT)) { if (inPlay() && hintable()) hint(now); return; }
-        if (inPlay()) { G.up?.(now); if (t.pts.length > 1) G.stroke?.(t.pts, now); }
-        return;
+      // One packet per CYD2 gesture (logical 320×240 landscape, rotation 3, USB west). Hit tests + thresholds stay in the engine.
+      case 'HINT': if (inPlay() && hintable()) hint(now); return;
+      case 'STROKE': if (inPlay()) G.stroke?.([{ x: ev.x0, y: ev.y0 }, { x: ev.x1, y: ev.y1 }], now); return;
+      case 'HOLD_START': if (inPlay()) G.down?.(ev.x, ev.y, now); return;
+      case 'HOLD_END': if (inPlay()) G.up?.(now); return;
+      case 'TAP': {
+        const scr = ev.scr ?? 2, x = ev.x, y = ev.y;
+        if (scr === 1) {
+          if (S.phase !== 'play' || Math.hypot(x - C.PUPIL1.x, y - C.PUPIL1.y) > C.PUPIL1.r || view(S, now).cyd1.mode !== 'eye') return;
+          if (now - S.tauntAt < C.TAUNT_GAP_MS || S.voicePending > 0) return;
+          S.tauntAt = now; S.blink1At = now; emit({ t: 'blink', scr: 1 }); say((['eyeTap', 'taunt2', 'taunt3'][S.tauntN++ % 3]), null, now); return;
+        }
+        if (S.phase === 'idle') { if (!S.briefed) { S.briefed = true; say('brief', null, now); } return; }   // CYD2 '▶' = START (brief), then armCue after it ends
+        if (inRect(x, y, C.HINT_RECT)) { if (inPlay() && hintable()) hint(now); return; }
+        if (inPlay()) G.down?.(x, y, now); return;
       }
       default: return;
     }
@@ -396,7 +457,8 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
 
   function tick(now) {
     if (S.startAt && !S.armAt) debugStart(now);
-    if (S.voicePending > 0 && now - S.lastSayAt > C.VOICE_SAFETY_MS) S.voicePending = 0;
+    if (S.voicePending > 0 && now - S.lastSayAt > C.VOICE_SAFETY_MS) clearVoice();
+    if (S.phase === 'idle' && S.briefed && !S.armCued && S.voicePending === 0) { S.armCued = true; say('armCue', null, now); }
     if (S.phase !== 'play') return;
     if (timeLeftMs(now) <= 0) return finish(false, now);
     if (S.game === 'cal') { if (S.g.calDone && S.voicePending === 0) enter(0, now); return; }
@@ -543,5 +605,6 @@ export function view(S, now) {
     bars, cyd1, cyd2, tm, lights,
     hatch: { A: S.hatch.A, B: S.hatch.B, shakeA: now < S.shakeUntil.A, shakeB: now < S.shakeUntil.B },
     phase: S.phase, game: S.game, stage: S.stage,
+    needMove: S.phase === 'play' && S.stage === 'play' && ((S.game === 'j8' && S.g.sub === 'trace') || (S.game === 'j10' && (S.g.step === 1 || S.g.holding))),
   };
 }

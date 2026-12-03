@@ -10,10 +10,11 @@
 <meta name="description" content="v0.9 preview: ten games on the physical case, simulated. Not a release.">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/case09.css?v=0.9.0">
-<script type="module" src="js/v09/sim.js?v=0.9.0"></script>
+<link rel="stylesheet" href="css/case09.css?v=0.9.1">
+<script type="module" src="js/v09/sim.js?v=0.9.1"></script>
 </head>
 <body>
+<div id="fit"><div id="stage">
 <main class="case" id="case">
   <h1 class="sr-only" id="title">The Entity’s Case</h1>
   <section class="half lid" aria-label="Lid">
@@ -36,7 +37,7 @@
           <div class="lever blue" id="arm"><button class="lv-cover" type="button" aria-expanded="false"><span>ARM</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
           <div class="lever red" id="tx"><button class="lv-cover" type="button" aria-expanded="false"><span>TRANSMIT</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
         </div>
-        <div class="tm" id="tm" role="timer"><span class="tm-ghost" aria-hidden="true">88:88</span><span class="tm-on" id="tmText">10:00</span></div>
+        <div class="tm" id="tm" role="timer"><span class="tm-ghost" aria-hidden="true">88:88</span><span class="tm-on" id="tmText">12:00</span></div>
         <div class="locks">
           <button class="lock" id="lock0" type="button" aria-pressed="false" disabled><i></i><span class="silk">I</span></button>
           <button class="lock" id="lock1" type="button" aria-pressed="false" disabled><i></i><span class="silk">II</span></button>
@@ -59,6 +60,12 @@
   </section>
 </main>
 <svg class="wires" id="wires" aria-hidden="true"></svg>
+</div></div>
+<div id="hits">
+  <button type="button" id="hintHit" class="hit off" aria-label="Hint"></button>
+  <button type="button" id="pupilHit" class="hit off" aria-label="Hold the pupil"></button>
+  <div id="digitHits"></div>
+</div>
 <div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnAgain"></button></div>
 <div id="live" class="sr-only" aria-live="polite"></div>
 </body>

@@ -1,7 +1,7 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
 // URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=crystal,lights,vibe (optional add-ons)  ?debug=1  ?fast=1 (voice 0.15 s)
-import * as E from './engine.js?v=0.9.0';
+import * as E from './engine.js?v=0.9.1';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
 
@@ -64,7 +64,7 @@ const voice = (() => {
   };
   const textOf = (id, vars) => { let s = STR.voice[id]?.text || ''; if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
   const estimate = (s) => (FAST ? 150 : 400 + s.split(/\s+/).length * 360);
-  function done(g) { if (g !== gen) return; busy = false; cur = null; document.body.classList.remove('talk'); $('#case').classList.remove('talk'); engine.send({ type: 'VOICE_DONE' }, performance.now()); pump(); }
+  function done(g) { if (g !== gen) return; const id = cur?.id; busy = false; cur = null; document.body.classList.remove('talk'); $('#case').classList.remove('talk'); engine.send({ type: 'VOICE_DONE', id }, performance.now()); pump(); }
   function pump() {
     if (busy || !queue.length) return;
     const { id, vars } = queue.shift(), text = textOf(id, vars), who = STR.voice[id]?.who || 'entity', g = gen;
@@ -115,6 +115,18 @@ function build() {
     b.addEventListener('click', () => send('KEYPAD', { key })); $('#keypad').append(b);
   }
   $('#keypad').setAttribute('aria-label', t('keypad'));
+  const dh = $('#digitHits');
+  E.C.J9_DIGIT_RECTS.forEach((rect, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hit off'; b.dataset.i = i;
+    b.addEventListener('click', () => { const [x, y, w, h] = E.C.J9_DIGIT_RECTS[i]; send('TAP', { scr: 2, x: Math.round(x + w / 2), y: Math.round(y + h / 2) }); });
+    dh.append(b);
+  });
+  $('#hintHit').addEventListener('click', () => send('HINT'));
+  const pup = $('#pupilHit');
+  pup.addEventListener('pointerdown', (e) => { e.preventDefault(); send('HOLD_START', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); });
+  pup.addEventListener('pointerup', () => send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }));
+  pup.addEventListener('pointercancel', () => send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }));
+
   document.querySelectorAll('.jd').forEach((b) => { b.setAttribute('aria-label', t(b.dataset.dir)); b.addEventListener('click', () => send('JOY_DIR', { dir: b.dataset.dir })); });
   $('#joyPress').setAttribute('aria-label', t('joyPress')); $('#joyPress').addEventListener('click', () => send('JOY_PRESS'));
   $('#joy').setAttribute('aria-label', t('joystick'));
@@ -140,24 +152,35 @@ function build() {
   const mute = $('#btnMute'); const paintMute = () => { mute.setAttribute('aria-pressed', String(audio.muted)); mute.setAttribute('aria-label', t('mute')); mute.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${audio.muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'}</svg>`; };
   mute.addEventListener('click', () => { audio.setMuted(!audio.muted); paintMute(); }); paintMute();
   const again = $('#btnAgain'); again.setAttribute('aria-label', t('again')); again.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>';
-  again.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('seed'); location.href = u.toString(); });
-  // touch screens: CYD2 = protocol touches (logical 320 x 240), CYD1 = optional tap
-  const scr2 = $('#scr2'); let tid = null;
+  again.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('seed'); u.searchParams.delete('ep'); u.searchParams.delete('arm'); location.href = u.toString(); });
+  // touch screens: one packet per CYD2 gesture (logical 320 x 240 landscape, rot 3 USB west)
+  const scr2 = $('#scr2'); let tid = null, g0 = null, gLast = null, holdT = 0, holding = false;
+  const HOLD_MS = 350, STROKE_PX = 48;
   const xy = (e, el) => { const r = el.getBoundingClientRect(); return { x: Math.round(((e.clientX - r.left) / r.width) * 320), y: Math.round(((e.clientY - r.top) / r.height) * 240) }; };
-  scr2.addEventListener('pointerdown', (e) => { if (tid != null) return; tid = e.pointerId; try { scr2.setPointerCapture(e.pointerId); } catch { /* synthetic */ } e.preventDefault(); send('TOUCH2_DOWN', xy(e, scr2)); });
-  scr2.addEventListener('pointermove', (e) => { if (e.pointerId === tid) send('TOUCH2_MOVE', xy(e, scr2)); });
-  const up = (e) => { if (e.pointerId !== tid) return; tid = null; send('TOUCH2_UP', xy(e, scr2)); };
+  const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  scr2.addEventListener('pointerdown', (e) => {
+    if (tid != null) return; tid = e.pointerId; holding = false; g0 = gLast = xy(e, scr2);
+    try { scr2.setPointerCapture(e.pointerId); } catch { /* synthetic */ } e.preventDefault();
+    holdT = setTimeout(() => { if (tid === e.pointerId && dist(g0, gLast) < STROKE_PX) { holding = true; send('HOLD_START', { x: g0.x, y: g0.y }); } }, HOLD_MS);
+  });
+  scr2.addEventListener('pointermove', (e) => { if (e.pointerId === tid) gLast = xy(e, scr2); });
+  const up = (e) => {
+    if (e.pointerId !== tid) return; clearTimeout(holdT); const p = xy(e, scr2); tid = null;
+    if (holding) { send('HOLD_END', { x: p.x, y: p.y }); holding = false; return; }
+    if (g0 && dist(g0, p) >= STROKE_PX) { send('STROKE', { x0: g0.x, y0: g0.y, x1: p.x, y1: p.y }); return; }
+    send('TAP', { scr: 2, ...(g0 || p) });
+  };
   scr2.addEventListener('pointerup', up); scr2.addEventListener('pointercancel', up);
-  $('#scr1').addEventListener('pointerdown', (e) => send('TOUCH1_TAP', xy(e, $('#scr1'))));
+  $('#scr1').addEventListener('pointerdown', (e) => send('TAP', { scr: 1, ...xy(e, $('#scr1')) }));
   // keyboard (desktop): digits # * = keypad, arrows = joystick, Enter = joystick press, H held = finger on the 2nd eye's pupil
   addEventListener('keydown', (e) => {
     if (e.repeat && e.key.toLowerCase() !== 'h') return;
     if (/^[0-9#*]$/.test(e.key)) send('KEYPAD', { key: e.key });
     else if (e.key.startsWith('Arrow')) { e.preventDefault(); send('JOY_DIR', { dir: e.key.slice(5).toLowerCase() }); }
     else if (e.key === 'Enter' && e.target === document.body) send('JOY_PRESS');
-    else if (e.key.toLowerCase() === 'h' && !e.repeat && tid == null) { tid = 'kbd'; send('TOUCH2_DOWN', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); }
+    else if (e.key.toLowerCase() === 'h' && !e.repeat && tid == null) { tid = 'kbd'; send('HOLD_START', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); }
   });
-  addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'h' && tid === 'kbd') { tid = null; send('TOUCH2_UP', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); } });
+  addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'h' && tid === 'kbd') { tid = null; send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); } });
   addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 }
 function onPort(p) { if (S.jacks.includes(p)) return; selPort = selPort === p ? -1 : p; audio.tone('key'); }
@@ -179,14 +202,36 @@ const FONT = (px) => `700 ${px}px 'Chakra Petch', system-ui, sans-serif`;
 function bg(g) { const r = g.createRadialGradient(160, 120, 10, 160, 120, 200); r.addColorStop(0, '#0b2438'); r.addColorStop(1, '#02070d'); g.fillStyle = r; g.fillRect(0, 0, 320, 240); }
 function glowText(g, s, x, y, px, col) { g.font = FONT(px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = col; g.shadowBlur = 18; g.fillStyle = col; g.fillText(s, x, y); g.shadowBlur = 0; }
 function hintIcon(g) { const [x, y, w, h] = E.C.HINT_RECT, cx = x + w / 2, cy = y + h / 2; g.lineWidth = 3; g.strokeStyle = CY; g.fillStyle = 'rgba(2,7,13,.75)'; g.beginPath(); g.arc(cx, cy, 22, 0, 7); g.fill(); g.stroke(); glowText(g, STR.screen.hintIcon || '?', cx, cy + 1, 28, '#cfeeff'); }
+function drawMiniEye(g, x, y, r, mood) {
+  g.save(); g.translate(x, y);
+  const iris = mood === 'angry' || mood === 'boom' ? '#3d8bff' : mood === 'defused' ? '#7fdcff' : '#1a6a8a';
+  const glow = mood === 'angry' || mood === 'boom' ? '#4fd8ff' : '#3ab2e8';
+  g.fillStyle = '#041018'; g.beginPath(); g.ellipse(0, 0, r * 1.15, r * 0.85, 0, 0, 7); g.fill();
+  g.strokeStyle = glow; g.lineWidth = 3; g.shadowColor = glow; g.shadowBlur = 14;
+  g.beginPath(); g.ellipse(0, 0, r * 1.15, r * 0.85, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
+  g.fillStyle = iris; g.beginPath(); g.arc(0, 0, r * 0.55, 0, 7); g.fill();
+  g.fillStyle = '#02070d'; g.beginPath(); g.arc(0, 2, r * (mood === 'angry' ? 0.38 : 0.28), 0, 7); g.fill();
+  g.fillStyle = '#e8fbff'; g.beginPath(); g.arc(-r * 0.15, -r * 0.15, r * 0.1, 0, 7); g.fill();
+  g.restore();
+}
 const slotX = (i) => 32 + i * 64;
 
 function drawScreen1(v, now) {
   const c = v.cyd1, g = g1; g.clearRect(0, 0, 320, 240);
-  $('#cyd1 .glass').classList.toggle('hide-eye', c.mode !== 'eye');
+  $('#cyd1 .glass').classList.toggle('hide-eye', c.mode !== 'eye' || !!c.twin);
   $('#cyd1').classList.toggle('tremble', !!c.tremble && !reduced);
+  $('#cyd1').dataset.eye = c.twin ? 'twin' : (c.mood || c.mode || 'idle');
   if (c.mode === 'off') { g.fillStyle = '#000'; g.fillRect(0, 0, 320, 240); return; }
   if (c.mode === 'eye') {
+    if (c.twin) {
+      bg(g);
+      const merge = c.tremble ? 0.82 : 0.38;
+      const gap = 90 * (1 - merge);
+      const r = c.tremble ? 58 : 46;
+      drawMiniEye(g, 160 - gap, 120, r, c.mood);
+      drawMiniEye(g, 160 + gap, 120, r, c.mood);
+      if (c.tremble) { g.strokeStyle = 'rgba(127,220,255,.55)'; g.lineWidth = 4; g.shadowColor = CY; g.shadowBlur = 18; g.beginPath(); g.moveTo(160 - 10, 120); g.lineTo(160 + 10, 120); g.stroke(); g.shadowBlur = 0; }
+    }
     const b = now - (c.blinkAt || -1e9); if (b < 260) { const k = Math.sin((b / 260) * Math.PI); g.fillStyle = '#000'; g.fillRect(0, 0, 320, 120 * k); g.fillRect(0, 240 - 120 * k, 320, 120 * k); }
     return;
   }
@@ -276,12 +321,15 @@ function drawMaze(g, c) {
 // ---------------- DOM parts ----------------
 let wiresDirty = true, lastJacks = '';
 function drawWires() {
-  const svg = $('#wires'), de = document.documentElement; svg.setAttribute('width', de.scrollWidth); svg.setAttribute('height', de.scrollHeight); svg.replaceChildren();
-  const ns = 'http://www.w3.org/2000/svg', sx = scrollX, sy = scrollY;
+  const svg = $('#wires'), stage = $('#stage'); if (!stage) return;
+  const sr = stage.getBoundingClientRect(), s = fitScale || 1;
+  const W = stage.offsetWidth, H = stage.offsetHeight;
+  svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
+  const ns = 'http://www.w3.org/2000/svg';
+  const loc = (r, which) => ({ x: (r.left + r.width / 2 - sr.left) / s, y: (which === 'plug' ? r.top - sr.top : r.top + r.height / 2 - sr.top) / s });
   S.jacks.forEach((p, j) => {
     if (p == null) return;
-    const P = ports[p].querySelector('.plug').getBoundingClientRect(), J = bays[j].jack.getBoundingClientRect();
-    const a = { x: P.left + P.width / 2 + sx, y: P.top + sy }, b = { x: J.left + J.width / 2 + sx, y: J.top + J.height / 2 + sy };
+    const a = loc(ports[p].querySelector('.plug').getBoundingClientRect(), 'plug'), b = loc(bays[j].jack.getBoundingClientRect(), 'jack');
     const k = Math.max(30, Math.abs(a.y - b.y) * 0.5), d = `M ${a.x} ${a.y} C ${a.x} ${a.y - k} ${b.x} ${b.y + k} ${b.x} ${b.y}`;
     for (const [w, col, op] of [[10, '#000', 0.6], [6, WIRE[E.LINE_COLOURS[p]], 0.95]]) { const path = document.createElementNS(ns, 'path'); path.setAttribute('d', d); path.setAttribute('stroke', col); path.setAttribute('stroke-width', w); path.setAttribute('stroke-opacity', op); svg.append(path); }
   });
@@ -296,12 +344,55 @@ function renderDom(v, now) {
   ports.forEach((el, p) => { const out = S.jacks.includes(p); el.classList.toggle('out', out); el.classList.toggle('sel', selPort === p); el.setAttribute('aria-label', out ? t('portOut', { n: p + 1 }) : t('port', { n: p + 1, c: t(`colour.${E.LINE_COLOURS[p]}`) })); });
   knobs.forEach((f, i) => { const l = E.ALPHA[S.enc[i]]; if (f.textContent !== l) { f.textContent = l; f.style.setProperty('--rot', `${S.enc[i] * 18}deg`); f.setAttribute('aria-label', t('knob', { n: i + 1, l })); } });
   const tm = $('#tmText'); const txt = v.tm.colon ? v.tm.text : v.tm.text.replace(':', ' '); if (tm.textContent !== txt) tm.textContent = txt; $('#tm').classList.toggle('blink', v.tm.blink);
-  for (const h of ['A', 'B']) { const el = $(`#hatch${h}`); el.classList.toggle('open', v.hatch[h] === 'open'); el.classList.toggle('shake', h === 'A' ? v.hatch.shakeA : v.hatch.shakeB); }
+  for (const h of ['A', 'B']) { const el = $(`#hatch${h}`); el.classList.toggle('open', v.hatch[h] === 'open'); el.classList.toggle('shake', h === 'A' ? v.hatch.shakeA : v.hatch.shakeB); el.classList.toggle('wiggle', h === 'A' ? v.hatch.wiggleA : v.hatch.wiggleB); }
   [0, 1].forEach((k) => { const b = $(`#lock${k}`), has = v.hatch[k ? 'B' : 'A'] === 'open'; b.disabled = !has; b.classList.toggle('has-key', has); $(`#hatch${k ? 'B' : 'A'}`).classList.toggle('taken', has); if (b.getAttribute('aria-pressed') !== String(S.keys[k])) b.setAttribute('aria-pressed', String(S.keys[k])); });
   $('#keypad').classList.toggle('locked', v.cyd2.mode === 'boxes' && v.cyd2.locked);
   if (v.lights) { $('#arm').classList.toggle('lit', v.lights.arm); $('#tx').classList.toggle('lit', v.lights.tx); }
   if (S.arm) { const b = $('#arm .lv-bat'); if (b.getAttribute('aria-checked') !== 'true') b.setAttribute('aria-checked', 'true'); }
   if (wiresDirty) { wiresDirty = false; drawWires(); }
+}
+
+
+// ---------------- fit-to-viewport (no page scroll) + 44 CSS px screen hits ----------------
+let fitScale = 1, fitLock = false;
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+function layoutHits() {
+  const glass = $('#cyd2 .glass') || $('#scr2'); if (!glass) return;
+  const r = glass.getBoundingClientRect();
+  const sx = r.width / 320, sy = r.height / 240;
+  const place = (el, x, y, w, h, on) => {
+    if (!el) return;
+    const W = Math.max(44, w * sx), H = Math.max(44, h * sy);
+    el.style.left = `${r.left + x * sx + (w * sx - W) / 2}px`;
+    el.style.top = `${r.top + y * sy + (h * sy - H) / 2}px`;
+    el.style.width = `${W}px`; el.style.height = `${H}px`;
+    el.classList.toggle('off', !on); el.classList.toggle('on', !!on);
+  };
+  const v = E.view(S, performance.now());
+  const [hx, hy, hw, hh] = E.C.HINT_RECT;
+  place($('#hintHit'), hx, hy, hw, hh, !!v.cyd2.hint);
+  const pup = E.C.PUPIL2;
+  place($('#pupilHit'), pup.x - pup.r, pup.y - pup.r, pup.r * 2, pup.r * 2, v.cyd2.mode === 'eye2' && !!v.cyd2.pupil);
+  $$('#digitHits .hit').forEach((el, i) => { const d = E.C.J9_DIGIT_RECTS[i]; place(el, d[0], d[1], d[2], d[3], v.cyd2.mode === 'digits'); });
+}
+function fitStage() {
+  if (fitLock) return; const stage = $('#stage'), fit = $('#fit'); if (!stage || !fit) return;
+  fitLock = true;
+  stage.style.transform = 'none';
+  fit.style.width = ''; fit.style.height = '';
+  const sw = Math.max(stage.scrollWidth, stage.offsetWidth), sh = Math.max(stage.scrollHeight, stage.offsetHeight);
+  let s = Math.min(1, (innerWidth - 2) / Math.max(1, sw), (innerHeight - 2) / Math.max(1, sh));
+  if (s > 0.98) s = 1;   /* don't shrink hits by a rounding pixel */
+  fitScale = s;
+  fit.style.width = `${Math.ceil(sw * s)}px`;
+  fit.style.height = `${Math.ceil(sh * s)}px`;
+  stage.style.transformOrigin = '0 0';
+  stage.style.transform = s < 0.999 ? `scale(${s})` : 'none';
+  document.documentElement.style.setProperty('--fit-s', String(s));
+  document.documentElement.dataset.fit = s.toFixed(3);
+  wiresDirty = true;
+  layoutHits();
+  requestAnimationFrame(() => { fitLock = false; });
 }
 
 // ---------------- effects + loop ----------------
@@ -313,7 +404,7 @@ function onEffect(f) {
     case 'note': audio.note(f.n); eye1?.pulse(); break;
     case 'pulse': eye1?.pulse(); break;
     case 'vibe': try { navigator.vibrate?.(f.ms); } catch { /* none */ } $('#case').classList.remove('vibe'); void $('#case').offsetWidth; $('#case').classList.add('vibe'); break;
-    case 'keysBack': setTimeout(() => { [0, 1].forEach((k) => { if (S.keys[k]) send('KEY', { k, on: false }); }); }, E.C.KEY_RETURN_MS); break;   // sim: keys spring back straight
+    case 'hatch': if (f.act === 'wiggle') { const el = $(`#hatch${f.h}`); el.classList.remove('wiggle'); void el.offsetWidth; el.classList.add('wiggle'); setTimeout(() => el.classList.remove('wiggle'), 600); } break;
     default: break;
   }
 }
@@ -324,19 +415,21 @@ function frame() {
   const v = E.view(S, now);
   if (eye1) { eye1.setMood(v.cyd1.mood || 'idle'); eye1.lookAt(v.cyd1.look?.x || 0, v.cyd1.look?.y || 0); const vc = voice.cur; eye1.setVoice(vc && vc.who === 'entity' && v.cyd1.mode === 'eye' ? 0.35 + 0.3 * Math.abs(Math.sin((now - vc.t0) / 90)) : 0); }
   if (eye2) eye2.setMood(v.game === 'call' || v.cyd2.holding ? 'angry' : 'watching');
-  drawScreen1(v, now); drawScreen2(v, now); renderDom(v, now);
+  drawScreen1(v, now); drawScreen2(v, now); renderDom(v, now); layoutHits();
   requestAnimationFrame(frame);
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.0')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.1')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();
   eye2 = createEye($('#eye2'), { config: eye2Cfg, reducedMotion: reduced, fpsCap: 24 }); eye2.start();
-  addEventListener('resize', () => { wiresDirty = true; });
-  new ResizeObserver(() => { wiresDirty = true; }).observe($('#case'));
-  if (DEBUG) window.__case09 = { E, engine, S, SEED, view: () => E.view(S, performance.now()), send: (type, extra) => send(type, extra), voice };
-  requestAnimationFrame(frame);
+  const refit = () => { fitStage(); };
+  addEventListener('resize', refit);
+  new ResizeObserver(refit).observe($('#case'));
+  fitStage();
+  if (DEBUG) window.__case09 = { E, engine, S, SEED, view: () => E.view(S, performance.now()), send: (type, extra) => send(type, extra), voice, fitScale: () => fitScale };
+  requestAnimationFrame(() => { fitStage(); frame(); });
 }
 main();

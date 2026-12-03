@@ -68,7 +68,7 @@ function checkPuzzles(s) {
 function makeDriver(seed, opts = {}) {
   const eng = E.createEngine({ seed, flags: opts.flags || {}, startAt: opts.startAt });
   let now = 1000; const log = [];
-  const pump = () => { let fx; let guard = 0; while ((fx = eng.drain()).length && guard++ < 50) for (const f of fx) { log.push(f); if (f.t === 'say') eng.send({ type: 'VOICE_DONE' }, now); } };
+  const pump = () => { let fx; let guard = 0; while ((fx = eng.drain()).length && guard++ < 50) for (const f of fx) { log.push(f); if (f.t === 'say') eng.send({ type: 'VOICE_DONE', id: f.id }, now); } };
   const send = (type, extra = {}) => { eng.send({ type, ...extra }, now); pump(); };
   const wait = (ms, step = 50) => { const end = now + ms; while (now < end) { now = Math.min(end, now + step); eng.tick(now); pump(); } };
   const until = (pred, max = 60000, step = 50) => { const end = now + max; while (!pred() && now < end) { now += step; eng.tick(now); pump(); } return pred(); };
@@ -76,8 +76,8 @@ function makeDriver(seed, opts = {}) {
 }
 const setKnobs = (D, word) => { for (let i = 0; i < 5; i++) { const cur = D.S.enc[i], want = ALPHA.indexOf(word[i]); let d = (want - cur + 20) % 20; while (d--) D.send('ENC_TURN', { i, d: 1 }); } };
 const inPlay = (D, g) => () => D.S.game === g && D.S.stage === 'play';
-const touchTap = (D, x, y) => { D.send('TOUCH2_DOWN', { x, y }); D.send('TOUCH2_UP', { x, y }); };
-const stroke = (D, x0, y0, x1, y1) => { D.send('TOUCH2_DOWN', { x: x0, y: y0 }); for (let k = 1; k <= 8; k++) D.send('TOUCH2_MOVE', { x: x0 + (x1 - x0) * k / 8, y: y0 + (y1 - y0) * k / 8 }); D.send('TOUCH2_UP', { x: x1, y: y1 }); };
+const touchTap = (D, x, y) => { D.send('TAP', { scr: 2, x, y }); };
+const stroke = (D, x0, y0, x1, y1) => { D.send('STROKE', { x0, y0, x1, y1 }); };
 
 export function playPerfect(seed, opts = {}) {
   const D = makeDriver(seed, opts); const P = D.S.P; const S = D.S;
@@ -98,10 +98,11 @@ export function playPerfect(seed, opts = {}) {
     if (!D.until(() => S.game === 'j8')) throw new Error('call never ended');
     step('j8', () => {
       stroke(D, 160, 20, 160, 225); stroke(D, 20, 120, 300, 120);
+      let on = false;
       for (let k = 0; k < 3; k++) {
-        if (!D.until(() => S.g.sub === 'turns' && S.g.armed && E.crossAligned(S, D.now))) throw new Error('j8 no window');
-        D.send('KEY', { k: 0, on: true }); D.wait(120); D.send('KEY', { k: 1, on: true }); D.wait(300);
-        D.send('KEY', { k: 0, on: false }); D.send('KEY', { k: 1, on: false });
+        if (!D.until(() => S.g.sub === 'turns' && S.g.armed && D.now >= (S.g.rearmAt || 0) && E.crossAligned(S, D.now))) throw new Error('j8 no window');
+        on = !on;
+        D.send('KEY', { k: 0, on }); D.wait(120); D.send('KEY', { k: 1, on }); D.wait(300);
         if (S.game !== 'j8') break;
       }
     });
@@ -111,7 +112,7 @@ export function playPerfect(seed, opts = {}) {
     });
     step('j10', () => {
       setKnobs(D, 'EUGOR'); D.send('ENC_PRESS', { i: 4 });
-      D.send('TOUCH2_DOWN', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); D.wait(400); D.send('TX_ON');
+      D.send('HOLD_START', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); D.wait(400); D.send('TX_ON');
       if (opts.flags?.crystal) { D.send('CRYSTAL', { on: false }); D.send('CRYSTAL', { on: true }); }
     });
   } catch (e) { return { D, err: e.message }; }
@@ -170,12 +171,20 @@ function trapTests() {
     D.until(() => !E.crossAligned(D.S, D.now) && D.S.g.armed && (D.now - D.S.g.phase0) > 500);
     D.send('KEY', { k: 0, on: true }); D.send('KEY', { k: 1, on: true });
     t.push(['J8 miss -5 s', D.S.penalty === 5]);
-    D.send('KEY', { k: 0, on: true });
-    const p = D.S.penalty; D.send('KEY', { k: 0, on: false }); D.send('KEY', { k: 1, on: false });
-    // one key alone for > 1 s = miss
-    D.until(() => !E.crossAligned(D.S, D.now)); D.send('KEY', { k: 0, on: true }); D.wait(1200);
-    t.push(['J8 lone key > 1 s = miss', D.S.penalty === p + 5]);
+    t.push(['J8 early voice, no hatch shake (default)', D.log.some((f) => f.id === 'j8.early') && !D.log.some((f) => f.t === 'hatch')]);
+    const p = D.S.penalty;
+    // latching keys: next edges are off (no spring-back). one key alone for > 1 s = miss
+    D.until(() => !E.crossAligned(D.S, D.now) && D.S.g.armed && D.now >= (D.S.g.rearmAt || 0));
+    D.send('KEY', { k: 0, on: false }); D.wait(1200);
+    t.push(['J8 lone key > 1 s = miss + apart', D.S.penalty === p + 5 && D.log.some((f) => f.id === 'j8.apart')]);
     t.push(['J8 vertical-only does not start turns', (() => { const D2 = makeDriver(10, { startAt: 'j8' }); D2.until(inPlay(D2, 'j8')); stroke(D2, 160, 20, 160, 225); return D2.S.g.sub === 'trace'; })()]);
+    t.push(['J8 wiggle flag emits wiggle, not shake', (() => {
+      const D2 = makeDriver(10, { startAt: 'j8', flags: { j8MissShake: true } }); D2.until(inPlay(D2, 'j8'));
+      stroke(D2, 160, 20, 160, 225); stroke(D2, 20, 120, 300, 120);
+      D2.until(() => !E.crossAligned(D2.S, D2.now) && D2.S.g.armed && (D2.now - D2.S.g.phase0) > 500);
+      D2.send('KEY', { k: 0, on: true }); D2.send('KEY', { k: 1, on: true });
+      return D2.log.some((f) => f.t === 'hatch' && f.act === 'wiggle') && !D2.log.some((f) => f.t === 'hatch' && f.act === 'shake');
+    })()]);
   }
   { // J9 tapping a true digit: -5 s, no unmask
     const D = makeDriver(11, { startAt: 'j9' }); D.until(inPlay(D, 'j9')); const P = D.S.P;
@@ -184,7 +193,7 @@ function trapTests() {
     // bars die every 6 s after unmasking, hint 2 relights them
     const f = P.j9.screen.indexOf(4), rf = E.C.J9_DIGIT_RECTS[f]; touchTap(D, rf[0] + 30, rf[1] + 30);
     D.wait(6000 * 4 + 200); t.push(['J9 all bars dead after 24 s', E.view(D.S, D.now).bars.slice(0, 4).every((b) => b.n === 0)]);
-    touchTap(D, E.C.HINT_RECT[0] + 20, E.C.HINT_RECT[1] + 20); touchTap(D, E.C.HINT_RECT[0] + 20, E.C.HINT_RECT[1] + 20);
+    D.send('HINT'); D.send('HINT');
     t.push(['J9 hint 2 relights', E.view(D.S, D.now).bars.slice(0, 4).every((b) => b.n === 8)]);
   }
   { // J10: TRANSMIT before holding = trap; lifting finger goes back to gesture 2
@@ -192,13 +201,42 @@ function trapTests() {
     setKnobs(D, 'ROGUE'); D.send('ENC_PRESS', { i: 4 }); t.push(['J10 ROGUE (not backward) refused', D.S.g.step === 0]);
     setKnobs(D, 'EUGOR'); D.send('ENC_PRESS', { i: 4 }); t.push(['J10 EUGOR accepted', D.S.g.step === 1]);
     D.send('TX_ON'); D.send('TX_OFF'); t.push(['J10 TRANSMIT without finger = trap', D.S.penalty === 8 && D.S.phase === 'play']);
-    D.send('TOUCH2_DOWN', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); t.push(['J10 hold', D.S.g.step === 2]);
-    D.send('TOUCH2_UP', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); t.push(['J10 lift = back to gesture 2', D.S.g.step === 1]);
-    D.send('TOUCH2_DOWN', { x: E.C.PUPIL2.x + 30, y: E.C.PUPIL2.y }); D.send('TX_ON'); t.push(['J10 win', D.S.phase === 'won']);
+    D.send('HOLD_START', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); t.push(['J10 hold', D.S.g.step === 2]);
+    D.send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); t.push(['J10 lift = back to gesture 2', D.S.g.step === 1]);
+    D.send('HOLD_START', { x: E.C.PUPIL2.x + 30, y: E.C.PUPIL2.y }); D.send('TX_ON'); t.push(['J10 win', D.S.phase === 'won']);
   }
-  { // clock: 10:00 then lose
-    const D = makeDriver(13, { startAt: 'j1' }); D.until(inPlay(D, 'j1')); D.wait(E.C.CLOCK_S * 1000 + 500, 500);
-    t.push(['clock 10:00 ends in loss', D.S.phase === 'lost' && D.log.some((f) => f.id === 'lose')]);
+  { // KEY vs KEYPAD must not cross: J5/J9 = KEYPAD only, J8 = KEY only
+    const D5 = makeDriver(1, { startAt: 'j5' }); D5.until(inPlay(D5, 'j5'));
+    D5.send('KEY', { k: 0, on: true }); D5.send('KEY', { k: 1, on: true });
+    t.push(['J5 KEY does not type digits', D5.S.g.entry === '']);
+    D5.send('KEYPAD', { key: '1' }); t.push(['J5 KEYPAD types a digit', D5.S.g.entry === '1']);
+    const D8 = makeDriver(10, { startAt: 'j8' }); D8.until(inPlay(D8, 'j8'));
+    stroke(D8, 160, 20, 160, 225); stroke(D8, 20, 120, 300, 120);
+    D8.until(() => D8.S.g.sub === 'turns' && D8.S.g.armed && E.crossAligned(D8.S, D8.now));
+    const pen = D8.S.penalty, first = D8.S.g.first, turn = D8.S.g.turn;
+    D8.send('KEYPAD', { key: '1' }); D8.send('KEYPAD', { key: '#' });
+    t.push(['J8 KEYPAD does not turn the keys', D8.S.penalty === pen && D8.S.g.first === first && D8.S.g.turn === turn && !D8.S.keys[0] && !D8.S.keys[1]]);
+    const D9 = makeDriver(11, { startAt: 'j9' }); D9.until(inPlay(D9, 'j9'));
+    const f = D9.S.P.j9.screen.indexOf(4), rf = E.C.J9_DIGIT_RECTS[f]; touchTap(D9, rf[0] + 30, rf[1] + 30);
+    D9.send('KEY', { k: 0, on: true }); t.push(['J9 KEY does not type digits', D9.S.g.entry === '']);
+    D9.send('KEYPAD', { key: '1' }); t.push(['J9 KEYPAD types a digit', D9.S.g.entry === '1']);
+  }
+  { // J8 latching keys: a turn-off edge also counts (no spring-back)
+    const D = makeDriver(10, { startAt: 'j8' }); D.until(inPlay(D, 'j8'));
+    stroke(D, 160, 20, 160, 225); stroke(D, 20, 120, 300, 120);
+    D.until(() => D.S.g.sub === 'turns' && D.S.g.armed && E.crossAligned(D.S, D.now));
+    D.send('KEY', { k: 0, on: true }); D.wait(120); D.send('KEY', { k: 1, on: true }); D.wait(E.C.J8_REARM_MS + 50);
+    t.push(['J8 first turn with on-edges', D.S.g.turn === 1]);
+    D.until(() => D.S.g.armed && D.now >= (D.S.g.rearmAt || 0) && E.crossAligned(D.S, D.now));
+    D.send('KEY', { k: 0, on: false }); D.wait(120); D.send('KEY', { k: 1, on: false }); D.wait(E.C.J8_REARM_MS + 50);
+    t.push(['J8 second turn with off-edges (latching)', D.S.g.turn === 2]);
+  }
+    { // clock: 12:00 then lose (Pascal 3 Dec 15:45)
+    if (E.C.CLOCK_S !== 720) fail('clock not 12:00', E.C.CLOCK_S);
+    const D = makeDriver(13, { startAt: 'j1' }); D.until(inPlay(D, 'j1'));
+    t.push(['idle/play clock starts at 12:00', E.view(D.S, D.now).tm.text === '12:00']);
+    D.wait(E.C.CLOCK_S * 1000 + 500, 500);
+    t.push(['clock 12:00 ends in loss', D.S.phase === 'lost' && D.log.some((f) => f.id === 'lose')]);
   }
   { // hints: 3 levels, costs 0/15/30, 4th = noHint
     const D = makeDriver(14, { startAt: 'j1' }); D.until(inPlay(D, 'j1'));
@@ -207,8 +245,8 @@ function trapTests() {
   }
   { // CYD1 pupil tap: taunt at most once per 20 s
     const D = makeDriver(15, { startAt: 'j2' }); D.until(inPlay(D, 'j2'));
-    D.send('TOUCH1_TAP', { x: 160, y: 120 }); D.send('TOUCH1_TAP', { x: 160, y: 120 });
-    const n = D.log.filter((f) => f.t === 'say' && /^taunt/.test(f.id)).length;
+    D.send('TAP', { scr: 1, x: 160, y: 120 }); D.send('TAP', { scr: 1, x: 160, y: 120 });
+    const n = D.log.filter((f) => f.t === 'say' && (f.id === 'eyeTap' || /^taunt/.test(f.id))).length;
     t.push(['CYD1 taunt rate-limited', n === 1]);
   }
   { // optional flags off: no vibe / lights effects; on: present, game still winnable
@@ -245,7 +283,15 @@ for (let s = FROM; s < FROM + N; s++) {
 }
 console.log(`perfect player: ${wins}/${N} wins, avg ${(sumT / Math.max(1, wins) / 1000).toFixed(1)} s, worst ${(worst / 1000).toFixed(1)} s on the clock (voice = 0 s), ${Date.now() - t1} ms`);
 trapTests(); stringTests();
-try { execFileSync('node', [path.join(ROOT, 'tools/v09-protocol.mjs'), '--check'], { stdio: 'pipe' }); console.log('protocol.json: up to date'); }
-catch (e) { fail('protocol.json out of date: run node tools/v09-protocol.mjs', String(e.stdout || e.message).trim()); }
+try { execFileSync('node', [path.join(ROOT, 'tools/v09-protocol.mjs'), '--check'], { stdio: 'pipe' }); console.log('protocol.json + parity-vectors.json + voice-time: up to date'); }
+catch (e) { fail('generated files stale: run node tools/v09-protocol.mjs', String(e.stdout || e.message).trim()); }
+try {
+  const vec = JSON.parse(readFileSync(path.join(ROOT, 'js/v09/parity-vectors.json'), 'utf8'));
+  for (const seed of [0, 1, 3, 42]) {
+    const got = E.parityVector(seed), exp = vec.seeds[String(seed)] || vec.seeds[seed];
+    if (!eq(got, exp)) fail('parity vector mismatch', seed);
+  }
+  console.log(`parity vectors: seeds ${(vec.seeds ? Object.keys(vec.seeds) : []).join(',')} match generate()`);
+} catch (e) { fail('parity-vectors.json', e.message); }
 console.log(fails ? `V09-LOGIC FAIL (${fails})` : 'V09-LOGIC PASS');
 process.exit(fails ? 1 : 0);

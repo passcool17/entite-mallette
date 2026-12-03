@@ -8,7 +8,7 @@ Lien : https://passcool17.github.io/entite-mallette/
 
 ## v0.9 (branche `v09-case`, aperçu, pas une version publiée)
 
-Nouveaux jeux pour la **vraie valise** (go de Pascal, 3 déc. 2026 15 h 06) : 10 jeux J1–J10 + le faux appel, chrono 10:00,
+Nouveaux jeux pour la **vraie valise** (go de Pascal, 3 déc. 2026 15 h 06) : 10 jeux J1–J10 + le faux appel, chrono 12:00 (Pascal, 3 déc. 15 h 45 ; les voix comptent, l’horloge ne s’arrête pas),
 textes en anglais seulement (`strings/v09-en.json`, le français viendra plus tard). Spécification approuvée : la Page de Chef de cabinet
 (copie sur la box, hors du dépôt public : `/workspace/apps/entite-mallette-case/docs/v09-proposition-pascal-go-2026-12-03.md`).
 
