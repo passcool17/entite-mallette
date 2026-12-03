@@ -30,6 +30,10 @@ Archive figée de la v0.8.0 (commit 0e8377e, les 12 épreuves sur la valise 2D, 
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.8.3 (candidate, 2 déc. 2026) — répliques anglaises de base (MP3)
+
+État : sur la branche `v083-voices` seulement, **pas encore en ligne**. Les 15 fichiers `voix/en/<id>.mp3` sont branchés (`voix/en/manifest.json`, `js/v08/voice-en.js`, `VOICE_VER` 0.8.3-en1). `say()` joue le MP3 s’il est prêt, sinon la synthèse. Indices, chiffres de Gaze, indices de Last Cut et les deux lignes optionnelles restent en synthèse. Les MP3 français ne sont pas touchés. Cache prévu : `entite-mallette-v0.8.3-case`.
+
 ## Version 0.8.2 (candidate, 2 déc. 2026) — plus de Menteur, Regard et Dernière coupe en mono
 
 État : sur la branche `v08-case` seulement, **pas encore en ligne**. Go de Pascal le 2 déc. à 19 h 55 (« Retire le Menteur et mets le Regard et la Dernière coupe en mono »). La v0.8.1 reste en ligne (cache `entite-mallette-v0.8.1-case`).

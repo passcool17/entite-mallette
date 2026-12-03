@@ -1,5 +1,7 @@
 // Entité v0.8 sandbox core: strings, DOM helper, strict L / R audio, eye, timer, result, shared mallette widgets.
 // All player text comes from strings/en.json (t()). Side cues: whole LEFT or whole RIGHT channel (pan −1 / +1).
+import { cueOfText, fileOf, loadEnVoices } from './voice-en.js';
+export { loadEnVoices };
 export let S = {};
 export async function loadStrings() { S = await (await fetch('strings/en.json')).json(); }
 export const t = (k, v = {}) => (S[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => (v[n] ?? ''));
@@ -77,9 +79,22 @@ export function pulse(side, on) {
 }
 export function blip(side, ms = 350) { pulse(side, true); setTimeout(() => pulse(side, false), ms); }
 let speakToken = 0;
-export function stopSpeech() { speakToken++; HW.caption?.(''); try { speechSynthesis.cancel(); } catch {} pulse(null, false); G.view?.speak?.(null, false); document.querySelectorAll('.bubble').forEach((b) => b.classList.remove('on')); }
+let voiceEl = null;
+function stopVoiceEl() {
+  if (!voiceEl) return;
+  const a = voiceEl; voiceEl = null;
+  try { a.onended = null; a.onerror = null; a.pause(); a.removeAttribute('src'); a.load(); } catch {}
+}
+export function stopSpeech() {
+  speakToken++;
+  stopVoiceEl();
+  HW.caption?.('');
+  try { speechSynthesis.cancel(); } catch {}
+  pulse(null, false); G.view?.speak?.(null, false);
+  document.querySelectorAll('.bubble').forEach((b) => b.classList.remove('on'));
+}
+// English mp3 when the exact line is in voix/en/manifest.json with mp3Ready; else speechSynthesis.
 // TTS cannot be panned: a side line gets a whole-channel chirp on that side + the speaker pulse + its bubble.
-// On the real case the voice clip itself goes to that amp only (Électronique's L-only / R-only hooks).
 export function say(text, side = null, bubbleKey = side) {
   const my = speakToken;
   return new Promise((done) => {
@@ -88,10 +103,10 @@ export function say(text, side = null, bubbleKey = side) {
     pulse(side, true); G.view?.speak?.(side, true);
     const bubble = bubbleKey && document.querySelector(`.bubble[data-b="${bubbleKey}"]`); if (bubble) bubble.classList.add('on');
     let ended = false;
-    const end = () => { if (ended) return; ended = true; if (my === speakToken) { HW.caption?.(''); pulse(side, false); G.view?.speak?.(side, false); if (bubble) bubble.classList.remove('on'); } done(); };
-    const fallback = Math.min(9000, 500 + text.length * 60);
-    setTimeout(() => {
+    const end = () => { if (ended) return; ended = true; if (my === speakToken) { stopVoiceEl(); HW.caption?.(''); pulse(side, false); G.view?.speak?.(side, false); if (bubble) bubble.classList.remove('on'); } done(); };
+    const tts = () => {
       if (my !== speakToken) return end();
+      const fallback = Math.min(9000, 500 + text.length * 60);
       try {
         if ('speechSynthesis' in window) {
           const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1.0;
@@ -99,7 +114,27 @@ export function say(text, side = null, bubbleKey = side) {
           setTimeout(end, fallback + 4000);
         } else setTimeout(end, fallback);
       } catch { setTimeout(end, fallback); }
-    }, side ? 260 : 0);
+    };
+    const start = () => {
+      if (my !== speakToken) return end();
+      const cue = cueOfText(text);
+      const src = cue?.mp3Ready ? fileOf(cue.id) : null;
+      if (typeof window !== 'undefined') window.__voiceEnLast = src ? { mode: 'mp3', id: cue.id, src } : { mode: 'tts', id: null, src: null };
+      if (!src) return tts();
+      stopVoiceEl();
+      const a = new Audio(src);
+      a.preload = 'auto';
+      voiceEl = a;
+      a.onended = end;
+      a.onerror = () => { if (my === speakToken) tts(); };
+      const safety = setTimeout(end, 25000);
+      const clear = () => clearTimeout(safety);
+      a.addEventListener('ended', clear, { once: true });
+      a.addEventListener('error', clear, { once: true });
+      const p = a.play();
+      if (p && p.catch) p.catch(() => { if (my === speakToken) tts(); });
+    };
+    setTimeout(start, side ? 260 : 0);
   });
 }
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));

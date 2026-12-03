@@ -1,9 +1,13 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
-const VERSION = '0.8.2';
-// 0.8.2-case candidate (2 déc. 2026) : Liar out of the order; Gaze + Last Cut mono. Not live until Pascal publishes.
+const VERSION = '0.8.3';
+// 0.8.3-case candidate (2 déc. 2026) : English placeholder mp3s in voix/en/. Not live until Pascal publishes.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
-const V08 = ['case', 'case-views', 'case-hw', 'core', 'views', 'hints', 'rng', 'wordlock-sets',
+// Keep VOICE_EN_VER in sync with js/v08/voice-en.js VOICE_VER.
+const VOICE_EN_VER = '0.8.3-en1';
+const VOICE_EN_IDS = ['game_outcomeWin', 'game_outcomeBoom', 'codebreaker_voice', 'nextinline_voice', 'jacklogic_voice', 'wordlock_voice', 'barflip_voice', 'safecracker_voice', 'simon_voice', 'gaze_voice', 'clocklock_voice', 'lastcut_voice', 'handshake_voice', 'gaze_claimL', 'gaze_claimR'];
+const VOICE_EN = [`./voix/en/manifest.json?v=${VOICE_EN_VER}`, ...VOICE_EN_IDS.map((id) => `./voix/en/${id}.mp3?v=${VOICE_EN_VER}`)];
+const V08 = ['case', 'case-views', 'case-hw', 'core', 'voice-en', 'views', 'hints', 'rng', 'wordlock-sets',
   'ep-codebreaker', 'ep-liar', 'ep-nextinline', 'ep-jacklogic', 'ep-wordlock', 'ep-barflip',
   'ep-safecracker', 'ep-simon', 'ep-gaze', 'ep-clocklock', 'ep-lastcut', 'ep-handshake'];
 const ASSETS = [
@@ -21,6 +25,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all([
     c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))),
     c.addAll(MEDIA),
+    c.addAll(VOICE_EN.map((u) => new Request(u, { cache: 'reload' }))),
   ])));
 });
 self.addEventListener('message', (e) => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });

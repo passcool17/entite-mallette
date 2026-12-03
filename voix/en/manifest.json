@@ -1,0 +1,113 @@
+{
+  "title": "Entité v0.8 English placeholder voices",
+  "version": "0.8.2-en1",
+  "pathConvention": "voix/en/<id>.mp3 — do not write to voix/<id>.mp3 (French files).",
+  "notes": "15 core lines recorded by Voix, 2 Dec 2026. Hints, gaze_digit*, lastcut_clue*, game_armVoice and game_depart stay on speechSynthesis. Liar is not recorded.",
+  "cues": [
+    {
+      "id": "game_outcomeWin",
+      "sourceKey": "game.outcomeWin",
+      "file": "voix/en/game_outcomeWin.mp3",
+      "text": "Impossible. You disarmed me.",
+      "mp3Ready": true
+    },
+    {
+      "id": "game_outcomeBoom",
+      "sourceKey": "game.outcomeBoom",
+      "file": "voix/en/game_outcomeBoom.mp3",
+      "text": "Too slow.",
+      "mp3Ready": true
+    },
+    {
+      "id": "codebreaker_voice",
+      "sourceKey": "codebreaker.voice",
+      "file": "voix/en/codebreaker_voice.mp3",
+      "text": "Someone tried to open my lock three times. Read their attempts. Then type the code. Once.",
+      "mp3Ready": true
+    },
+    {
+      "id": "nextinline_voice",
+      "sourceKey": "nextinline.voice",
+      "file": "voix/en/nextinline_voice.mp3",
+      "text": "My bars follow a rule. Bar five is missing. Build it.",
+      "mp3Ready": true
+    },
+    {
+      "id": "jacklogic_voice",
+      "sourceKey": "jacklogic.voice",
+      "file": "voix/en/jacklogic_voice.mp3",
+      "text": "Five cables. Five jacks. My rules. Obey all of them.",
+      "mp3Ready": true
+    },
+    {
+      "id": "wordlock_voice",
+      "sourceKey": "wordlock.voice",
+      "file": "voix/en/wordlock_voice.mp3",
+      "text": "One of my ten words opens me. Three tries. Guess wisely: a word that cannot be right may tell you more.",
+      "mp3Ready": true
+    },
+    {
+      "id": "barflip_voice",
+      "sourceKey": "barflip.voice",
+      "file": "voix/en/barflip_voice.mp3",
+      "text": "My bars are the wrong colours. Make them all green. Read my wiring first.",
+      "mp3Ready": true
+    },
+    {
+      "id": "safecracker_voice",
+      "sourceKey": "safecracker.voice",
+      "file": "voix/en/safecracker_voice.mp3",
+      "text": "Three dials. Listen to my lock. It tells you which way.",
+      "mp3Ready": true
+    },
+    {
+      "id": "simon_voice",
+      "sourceKey": "simon.voice",
+      "file": "voix/en/simon_voice.mp3",
+      "text": "Watch my lights. Then watch my eye.",
+      "mp3Ready": true
+    },
+    {
+      "id": "gaze_voice",
+      "sourceKey": "gaze.voice",
+      "file": "voix/en/gaze_voice.mp3",
+      "text": "Two of us will read you numbers. Trust the one I look at.",
+      "mp3Ready": true
+    },
+    {
+      "id": "clocklock_voice",
+      "sourceKey": "clocklock.voice",
+      "file": "voix/en/clocklock_voice.mp3",
+      "text": "My lock opens on one second only. Count my green lights.",
+      "mp3Ready": true
+    },
+    {
+      "id": "lastcut_voice",
+      "sourceKey": "lastcut.voice",
+      "file": "voix/en/lastcut_voice.mp3",
+      "text": "One cable keeps me alive. These clues will tell you which ones it is not.",
+      "mp3Ready": true
+    },
+    {
+      "id": "handshake_voice",
+      "sourceKey": "handshake.voice",
+      "file": "voix/en/handshake_voice.mp3",
+      "text": "Five moves to shut me down. In my order.",
+      "mp3Ready": true
+    },
+    {
+      "id": "gaze_claimL",
+      "sourceKey": "gaze.claimL",
+      "file": "voix/en/gaze_claimL.mp3",
+      "text": "The left voice says: Trust me.",
+      "mp3Ready": true
+    },
+    {
+      "id": "gaze_claimR",
+      "sourceKey": "gaze.claimR",
+      "file": "voix/en/gaze_claimR.mp3",
+      "text": "The right voice says: No. Trust me.",
+      "mp3Ready": true
+    }
+  ]
+}
