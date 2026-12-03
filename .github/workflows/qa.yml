@@ -11,7 +11,7 @@ jobs:
   fullrun:
     name: v0.8 case QA
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,10 +36,20 @@ jobs:
           mkdir -p qa-out
           npm run qa 2>&1 | tee qa-out/fullrun.log
 
+      - name: v0.9 check (logic seeds 0..999 + browser full runs seeds 1, 3)
+        env:
+          CI: 'true'
+        run: |
+          set -o pipefail
+          mkdir -p qa-out
+          npm run check:v09 2>&1 | tee qa-out/v09.log
+
       - name: Upload log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: fullrun-log
-          path: qa-out/fullrun.log
+          path: |
+            qa-out/fullrun.log
+            qa-out/v09.log
           if-no-files-found: warn

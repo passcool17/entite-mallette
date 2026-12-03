@@ -6,6 +6,20 @@ presse pendant que tu choisis. Aucune réponse calculée n’est écrite (sauf `
 
 Lien : https://passcool17.github.io/entite-mallette/
 
+## v0.9 (branche `v09-case`, aperçu, pas une version publiée)
+
+Nouveaux jeux pour la **vraie valise** (go de Pascal, 3 déc. 2026 15 h 06) : 10 jeux J1–J10 + le faux appel, chrono 10:00,
+textes en anglais seulement (`strings/v09-en.json`, le français viendra plus tard). Spécification approuvée : la Page de Chef de cabinet
+(copie sur la box, hors du dépôt public : `/workspace/apps/entite-mallette-case/docs/v09-proposition-pascal-go-2026-12-03.md`).
+
+- Simulateur : `case09.html` (n’enregistre aucun service worker ; la version en ligne reste la 0.8.3).
+  Paramètres : `?seed=N`, `?ep=j1…j10|call` (départ direct), `?hw=crystal,lights,vibe` (ajouts non achetés), `?fast=1`, `?debug=1`.
+- Moteur de jeu pur (même logique pour le firmware) : `js/v09/engine.js`. Protocole partagé : `docs/v09-protocol.md` + `js/v09/protocol.json`
+  (généré par `npm run protocol:v09`).
+- Contrôle : `npm run check:v09` (logique graines 0..999 + parties complètes graines 1 et 3 en 412×915 et 915×412) ;
+  `npm run check:v09:final` (graines 0..9999, une seule fois sur le candidat final).
+- Aperçu pour la QA : https://passcool17.github.io/entite-mallette-v09-preview/ (dépôt séparé, copie de la branche).
+
 Archive figée de la v0.1.5 (commit db2b57ad) : https://passcool17.github.io/entite-mallette-v015/
 (dépôt passcool17/entite-mallette-v015, cache séparé `entite-mallette-v015-0.1.5`).
 

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Entity’s Case · v0.9 preview</title>
+<meta name="theme-color" content="#06080a">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<meta name="description" content="v0.9 preview: ten games on the physical case, simulated. Not a release.">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/case09.css?v=0.9.0">
+<script type="module" src="js/v09/sim.js?v=0.9.0"></script>
+</head>
+<body>
+<main class="case" id="case">
+  <h1 class="sr-only" id="title">The Entity’s Case</h1>
+  <section class="half lid" aria-label="Lid">
+    <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
+    <div class="lid-top">
+      <div class="spk" aria-hidden="true"><i></i></div>
+      <div class="cyd" id="cyd1"><div class="glass"><canvas id="eye1" aria-hidden="true"></canvas><canvas id="scr1" class="scr" width="320" height="240"></canvas></div><span class="silk">CYD 1</span></div>
+      <div class="spk" aria-hidden="true"><i></i></div>
+    </div>
+    <div class="bays" id="bays"></div>
+  </section>
+
+  <section class="half base" aria-label="Base">
+    <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
+    <div class="ports" id="ports" role="group" aria-label="Cable ports B1 to B5"></div>
+    <div class="knobs" id="knobs" role="group" aria-label="Knobs E1 to E5"></div>
+    <div class="deck">
+      <div class="mod m-left">
+        <div class="levers">
+          <div class="lever blue" id="arm"><button class="lv-cover" type="button" aria-expanded="false"><span>ARM</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
+          <div class="lever red" id="tx"><button class="lv-cover" type="button" aria-expanded="false"><span>TRANSMIT</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
+        </div>
+        <div class="tm" id="tm" role="timer"><span class="tm-ghost" aria-hidden="true">88:88</span><span class="tm-on" id="tmText">10:00</span></div>
+        <div class="locks">
+          <button class="lock" id="lock0" type="button" aria-pressed="false" disabled><i></i><span class="silk">I</span></button>
+          <button class="lock" id="lock1" type="button" aria-pressed="false" disabled><i></i><span class="silk">II</span></button>
+        </div>
+      </div>
+      <div class="mod m-mid">
+        <div class="hatches"><div class="hatch" id="hatchA"><i class="h-key" aria-hidden="true"></i><span class="h-door">A</span></div><div class="hatch" id="hatchB"><i class="h-key" aria-hidden="true"></i><span class="h-door">B</span></div></div>
+        <div class="cyd cyd2" id="cyd2"><div class="glass"><canvas id="eye2" aria-hidden="true"></canvas><canvas id="scr2" class="scr" width="320" height="240"></canvas></div><span class="silk">CYD 2</span></div>
+        <button class="crystal" id="crystal" type="button" aria-pressed="false" hidden><i></i></button>
+      </div>
+      <div class="mod m-right">
+        <div class="keypad" id="keypad" role="group" aria-label="Keypad"></div>
+        <div class="joy" id="joy" role="group" aria-label="Joystick">
+          <button type="button" data-dir="up" class="jd up"></button><button type="button" data-dir="left" class="jd left"></button>
+          <button type="button" class="jp" id="joyPress"></button>
+          <button type="button" data-dir="right" class="jd right"></button><button type="button" data-dir="down" class="jd down"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<svg class="wires" id="wires" aria-hidden="true"></svg>
+<div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnAgain"></button></div>
+<div id="live" class="sr-only" aria-live="polite"></div>
+</body>
+</html>
