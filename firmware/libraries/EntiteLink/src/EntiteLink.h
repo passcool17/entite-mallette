@@ -9,7 +9,29 @@
 namespace enl {
 
 static const uint32_t MAGIC = 0x35544E45;  // "ENT5"
-static const uint8_t LINK_VER = 2, LINK_CHANNEL = 1;   // v2 (Nov 30): S3bIn.bootId, Cyd2 help/arg — flash all 4 boards together
+// v3 (Dec 3, Entité v0.9 case games): new EYE9 / CYD2_V9 / TOUCH9 messages. v2 structs unchanged. Flash all 4 boards together.
+static const uint8_t LINK_VER = 3, LINK_CHANNEL = 1;
+// ENTITE_V09 = 1 : the 4 boards run the v0.9 games (EntiteV09.h). 0 = the v0.6.2/v0.7.6 game (game.h). Same value on all 4 boards.
+#ifndef ENTITE_V09
+#define ENTITE_V09 1
+#endif
+// v0.9 hardware add-ons from the spec (NOT approved, Nov 27 decisions stand: no RC522, no MCP23017). All OFF.
+// No add-on code exists yet: turning one on stops the build on purpose. Review: docs/v09-firmware-report.md §Part 2.
+#ifndef ENTITE_ADDON_I2C      // CYD 2: I2C on IO22 (SDA) / IO27 (SCL) for PN532 NFC + MCP23017
+#define ENTITE_ADDON_I2C 0
+#endif
+#ifndef ENTITE_ADDON_HALL     // hall sensors (A3144 or a 3.3 V part) on the crystal / mask
+#define ENTITE_ADDON_HALL 0
+#endif
+#ifndef ENTITE_ADDON_VIBRO    // vibration motor through a transistor
+#define ENTITE_ADDON_VIBRO 0
+#endif
+#ifndef ENTITE_ADDON_LEVER_LIGHTS
+#define ENTITE_ADDON_LEVER_LIGHTS 0
+#endif
+#if ENTITE_ADDON_I2C || ENTITE_ADDON_HALL || ENTITE_ADDON_VIBRO || ENTITE_ADDON_LEVER_LIGHTS
+#error "v0.9 add-ons are not approved and not written yet (EntiteLink.h)"
+#endif
 enum Role : uint8_t { ALL = 0xFF, HUB = 1, S3B = 2, CYD1 = 3, CYD2 = 4 };
 inline const char *roleName(uint8_t r) { return r == HUB ? "HUB" : r == S3B ? "S3B" : r == CYD1 ? "CYD1" : r == CYD2 ? "CYD2" : "?"; }
 
@@ -21,7 +43,10 @@ enum Type : uint8_t {
   CYD2_STATE = 30, // hub -> CYD 2 : écran du bas
   TOUCH = 40,      // CYD -> hub : appui tactile
   BENCH = 50,      // hub -> tous : démarrer / arrêter le banc
-  LOG = 60         // n'importe qui -> hub : ligne de rapport de banc (texte)
+  LOG = 60,        // n'importe qui -> hub : ligne de rapport de banc (texte)
+  EYE9 = 21,       // v0.9 hub -> CYD 1 : état de l'œil + forme de jeu (Eye9)
+  CYD2_V9 = 31,    // v0.9 hub -> CYD 2 : vue du bas (Cyd2v9)
+  TOUCH9 = 41      // v0.9 CYD -> hub : geste reconnu (Touch9), envoyé 3 fois avec le même seq
 };
 
 struct __attribute__((packed)) Hdr { uint32_t magic; uint8_t ver, src, dst, type; uint16_t seq; };
@@ -65,6 +90,35 @@ struct __attribute__((packed)) Cyd2 {
 };
 struct __attribute__((packed)) Touch { uint16_t x, y; uint8_t zone; uint8_t z; };   // zone : 1 = RÉÉCOUTER, 2 = INDICE
 struct __attribute__((packed)) Bench { uint8_t on; };
+
+// ---------------- v0.9 (docs/v09-firmware-protocol.md). Enums: v09::Phase, v09::EyeState, v09::EyeShape (EntiteV09.h)
+// hub -> CYD 1, every 50 ms
+enum Eye9Flag : uint8_t { EF_HEART = 1, EF_BLINK = 2, EF_TREMBLE = 4, EF_TWIN = 8, EF_APPROACH = 16, EF_ARROW = 32, EF_FUSED = 64, EF_PING = 128 };
+struct __attribute__((packed)) Eye9 {
+  uint8_t state, shape, flags, level;   // v09::EyeState, v09::EyeShape, Eye9Flag, voice level 0..255
+  int8_t gazeX, gazeY;                  // -100..100 (J4: toward the hatch)
+  char letter; uint8_t letterCol;       // J1 giant letter, colour (v09::Col)
+  uint8_t col[5], colTarget[5];         // J6 columns 0..8 ; target 0..8, 0xFF = no target (noise)
+  uint16_t crossPeriodMs, crossPhaseMs; // J8: half-cross rotation period ; ms since the last full cross (0xFFFF = not spinning)
+  uint8_t sonarDots, sonarTotal;        // J3 dots found / total
+};
+// hub -> CYD 2, every 100 ms
+enum Cyd2View : uint8_t { V_BLANK = 0, V_ARM, V_CALIB, V_LETTERS, V_RINGS, V_DOTS, V_MAZE, V_CODE, V_EYE2, V_TRACE, V_DIGITS, V_FRAG, V_END, V_LOSE, V_TEST };
+enum Cyd2Flag : uint8_t { DF_HINT_ICON = 1, DF_LOCKED = 2, DF_ERR = 4, DF_OK = 8, DF_HOLDING = 16, DF_TRACE_CLEAR = 32 };
+struct __attribute__((packed)) Cyd2v9 {
+  uint8_t view, phase, flags, eyeState;
+  char letters[6];                      // knob letters (V_CALIB / V_LETTERS)
+  uint8_t marks[5];                     // per slot: 0 none, 1 good (green), 2 wrong ; V_RINGS: colour+1 of the filled ring (0 = empty)
+  uint8_t digit[5], digitCol[5];        // V_DIGITS: digit per slot, colour (v09::Col), 0xFF = gone ; V_FRAG: digit[0]/digitCol[0]
+  char typed[5]; uint8_t nTyped;        // V_CODE / V_DIGITS phase 2
+  uint8_t dots, dotsTotal;              // V_DOTS (J3 notes, J8 turns)
+  uint8_t mazeN; int8_t px, py, gx, gy; uint8_t fog; uint8_t walls[49];   // V_MAZE: bits N1 E2 S4 W8 ; fog 1 = only the cells around
+  uint8_t hints; uint16_t timeUsed;     // V_END: hints used, seconds used
+  uint16_t timeLeft;                    // never drawn (spec: the clock is only on the TM1637), for the bench
+};
+enum TouchKind : uint8_t { T_TAP = 1, T_HOLD_START = 2, T_HOLD_END = 3, T_STROKE = 4, T_HINT = 5 };   // = v09::Gesture::Kind
+struct __attribute__((packed)) Touch9 { uint8_t kind, vertical, seq, pad; int16_t x, y; uint16_t len; };
+static_assert(sizeof(Eye9) <= 232 && sizeof(Cyd2v9) <= 232 && sizeof(Touch9) <= 232, "ESP-NOW payload max 232 bytes (Msg.data)");
 struct __attribute__((packed)) LogLine { char txt[180]; };
 
 struct Msg { Hdr h; uint8_t data[232]; int len; uint8_t mac[6]; int8_t rssi; };

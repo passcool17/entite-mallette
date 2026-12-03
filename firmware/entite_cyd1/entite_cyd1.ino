@@ -1,7 +1,11 @@
 // La mallette de l'Entité — CYD 1 (couvercle) : l'ŒIL. Reçoit l'humeur du hub en ESP-NOW.
-// Couleurs (web v0.5.4) : bleu = consigne / vérité, rouge = mensonge, vert = bien, blanc = repos.
+// ENTITE_V09 = 1 (EntiteLink.h): v0.9 eye, eye09.h (6 states, game shapes, ~20 fps, optional pupil tap). 0 = v0.6/0.7 eye below.
 #define CYD_ROLE 1
 #include <EntiteCyd.h>
+#if ENTITE_V09
+#include "eye09.h"
+#else
+// Couleurs (web v0.5.4) : bleu = consigne / vérité, rouge = mensonge, vert = bien, blanc = repos.
 
 enl::Eye eye = {enl::M_IDLE, 0, 0, 0};
 uint8_t drawnMood = 255; int lastPx = -999, lastPy = -999, lastR = -1; uint32_t blinkAt = 0, flashUntil = 0;
@@ -53,3 +57,4 @@ void loop() {
   }
   static uint32_t fr = 0; if (millis() - fr > 40) { fr = millis(); drawPupil(); }
 }
+#endif

@@ -1,7 +1,12 @@
 // bench.h — banc d'essai du hub : TEST au moniteur série (115200) ou SW du joystick tenu au démarrage.
 // TESTALL : lance aussi le banc du 2e S3 et des 2 CYD (leurs lignes arrivent ici en ESP-NOW, préfixées).
 #pragma once
+#include <EntiteLink.h>
+#if ENTITE_V09
+#include "game09.h"
+#else
 #include "game.h"
+#endif
 
 int benchFails = 0; String benchSummary;
 void bres(const String &name, bool pass, const String &detail = "") {

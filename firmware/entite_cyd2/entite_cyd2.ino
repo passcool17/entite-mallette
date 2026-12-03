@@ -1,9 +1,13 @@
 // La mallette de l'Entité — CYD 2 (base) : n° de série, lettres des molettes (étapes 1 et 8), points du code (6 et 11),
 // Simon (3), labyrinthe (5 et 9), couleurs des trappes (2), prises de la baie (4 et 10), et une aide courte par étape.
 // Deux boutons tactiles : RÉÉCOUTER et INDICE. Ne montre jamais le chrono ni une réponse.
+// ENTITE_V09 = 1 : v0.9 screen in screen09.h instead (no sentences, gestures, "?" hint icon).
 // Tous les textes : libraries/EntiteText (anglais d'abord, puis français du Québec ; -DENTITE_LANG_EN pour l'anglais).
 #define CYD_ROLE 2
 #include <EntiteCyd.h>
+#if ENTITE_V09
+#include "screen09.h"   // v0.9: symbols only, touch gestures (EntiteLink.h ENTITE_V09)
+#else
 using etx::tx;
 
 enl::Cyd2 S = {}; bool dirtyAll = true; uint32_t lastDraw = 0; enl::Cyd2 shown = {};
@@ -108,3 +112,4 @@ void loop() {
   }
   rgb(0, 0, lastHub && millis() - lastHub < 3000 ? 0 : (millis() / 500) % 2);   // bleu clignotant = pas de hub
 }
+#endif

@@ -3,16 +3,29 @@
 // Moniteur série 115200 : TEST (banc hub), TESTALL (banc des 4 cartes), SEED n (partie de la graine n), STATE, VOIX, AIDE.
 #include "config.h"
 #include "hw.h"
-#include "game.h"
+#include <EntiteLink.h>
+#if ENTITE_V09
+#include "game09.h"   // v0.9 vraie valise (10 jeux)
+#else
+#include "game.h"     // v0.6.2 / v0.7.6 (12 étapes)
+#endif
 #include "bench.h"
 
 enl::Link L;
+#if ENTITE_V09
+#define ENTITE_V09_HELP ", SKIP j (v0.9)"
+#else
+#define ENTITE_V09_HELP ""
+#endif
 
 void handleMsg(const enl::Msg &m) {
   switch (m.h.type) {
     case enl::PING: { enl::Ping p; memcpy(&p, m.data, sizeof p); p.from = enl::HUB; L.send(m.h.src, enl::PONG, &p, sizeof p); break; }
     case enl::S3B_IN: if (m.len >= (int)sizeof(enl::S3bIn)) { enl::S3bIn in; memcpy(&in, m.data, sizeof in); if (g.phase != PH_BENCH) onS3bIn(in); else s3b.in = in; } break;
     case enl::TOUCH: if (m.len >= (int)sizeof(enl::Touch)) { enl::Touch t; memcpy(&t, m.data, sizeof t); onTouch(m.h.src, t); } break;
+#if ENTITE_V09
+    case enl::TOUCH9: if (m.len >= (int)sizeof(enl::Touch9) && g.phase != PH_BENCH) { enl::Touch9 t; memcpy(&t, m.data, sizeof t); onTouch9(m.h.src, t); } break;
+#endif
     case enl::LOG: { char buf[181] = {}; memcpy(buf, m.data, min(m.len, 180)); Serial.printf("[%s] %s\n", enl::roleName(m.h.src), buf); break; }
   }
 }
@@ -25,11 +38,18 @@ void serialCmd() {
     line.trim(); String u = line; u.toUpperCase(); line = "";
     if (u == "TEST") runBench();
     else if (u == "TESTALL") benchAll();
+#if ENTITE_V09
+    else if (u.startsWith("SEED ")) { uint32_t s = strtoul(u.c_str() + 5, nullptr, 10); startRun(); g.run = makeRun(s); Serial.printf("[v09] graine %lu, J5 %s, J9 %s\n", (unsigned long)s, g.run.code5, g.run.code9); }
+    else if (u == "STATE") Serial.printf("v09 phase %d (J%d) reste %.0f s, erreurs %d, indices %d, s3b %s (%lu ms), plug %d %d %d %d %d, cles %d, leviers %d, ESP-NOW rx %lu tx %lu err %lu\n",
+      g.phase, gameOf(g.phase), g.remaining, g.errors, g.hintsUsed, s3b.init ? "ok" : "absent", (unsigned long)(millis() - s3b.at), s3b.in.plug[0], s3b.in.plug[1], s3b.in.plug[2], s3b.in.plug[3], s3b.in.plug[4], s3b.in.locks, s3b.in.levers, (unsigned long)L.rx, (unsigned long)L.tx, (unsigned long)L.txErr);
+    else if (u.startsWith("SKIP ")) { int j = atoi(u.c_str() + 5); if (j >= 1 && j <= 10) { if (g.phase < P_CALIB) armUp(); g.kn.calibrateAllA(); startGame(j); } }   // bench only: jump to Jn
+#else
     else if (u.startsWith("SEED ")) { uint32_t s = strtoul(u.c_str() + 5, nullptr, 10); startRun(); g.run = makeRun(s, PORT_WIRE); Serial.printf("[jeu] graine %u, %s, serie %s\n", s, g.run.sig.c_str(), g.run.serial); }
     else if (u == "STATE") Serial.printf("phase %d etape %d reste %.0f s, erreurs %d, palier %s, s3b %s (%lu ms), plug %d %d %d %d %d, cles %d, leviers %d, ESP-NOW rx %lu tx %lu err %lu\n",
       g.phase, g.step, g.remaining, g.errors, g.run.tier.c_str(), s3b.init ? "ok" : "absent", (unsigned long)(millis() - s3b.at), s3b.in.plug[0], s3b.in.plug[1], s3b.in.plug[2], s3b.in.plug[3], s3b.in.plug[4], s3b.in.locks, s3b.in.levers, (unsigned long)L.rx, (unsigned long)L.tx, (unsigned long)L.txErr);
+#endif
     else if (u == "VOIX") Serial.printf("LittleFS %s, voix manquantes jouees : %lu (derniere : %s)\n", fsOk ? "ok" : "ABSENT", (unsigned long)voicesMissing, lastMissing.c_str());
-    else if (u.length()) Serial.println("Commandes : TEST, TESTALL, SEED n, STATE, VOIX");
+    else if (u.length()) Serial.println("Commandes : TEST, TESTALL, SEED n, STATE, VOIX" ENTITE_V09_HELP);
   }
 }
 
@@ -50,7 +70,7 @@ void loop() {
   gameTick();
   static uint32_t tl = 0, te = 0, tc = 0; uint32_t now = millis();
   if (now - tl >= 33) { tl = now; renderLeds(); renderTm(); }
-  if (now - te >= 66) { te = now; sendEye(); }
+  if (now - te >= 50) { te = now; sendEye(); }   // 20 Hz (v0.9 eye ~20 fps)
   if (now - tc >= 100) { tc = now; sendCyd2(); }
   serialCmd();
   delay(1);

@@ -13,8 +13,11 @@
 #include <Preferences.h>
 #include <EntiteLink.h>
 #include <EntiteText.h>
+#if ENTITE_V09
+#include <EntiteV09.h>
+#endif
 
-#define CYD_FW_VERSION "cyd-1.1.0"
+#define CYD_FW_VERSION "cyd-1.2.0-v09"
 // ---- broches de la carte (fixes, ne pas réutiliser)
 static const int TFT_MISO = 12, TFT_MOSI = 13, TFT_SCK = 14, TFT_CS = 15, TFT_DC = 2, TFT_BL = 21;
 static const int T_CLK = 25, T_MISO = 39, T_MOSI = 32, T_CS = 33, T_IRQ = 36;
@@ -28,6 +31,17 @@ enl::Link L;
 static const uint8_t MY_ROLE = CYD_ROLE == 1 ? enl::CYD1 : enl::CYD2;
 int calX0 = 300, calX1 = 3800, calY0 = 300, calY1 = 3800;   // calibration par défaut, À CONFIRMER (banc : CAL)
 uint32_t lastHub = 0;
+uint8_t cydRot = 1;   // 1 = landscape (USB on the right) ; 3 = landscape turned 180° (serial FLIP, saved). The lid / base mounting is not known yet.
+#if ENTITE_V09
+// v0.9: 3-point touch calibration (serial CAL3), detects swapped / inverted axes. Without CAL3 the 2-point CAL map is used.
+v09::TouchMap tmap; bool tmapOk = false;
+bool touchXY9(int &x, int &y) {
+  if (!ts.touched()) return false;
+  TS_Point p = ts.getPoint(); if (p.z < 200) return false;   // light / ghost touch
+  if (tmapOk) { tmap.map(p.x, p.y, x, y); return true; }
+  x = constrain(map(p.x, calX0, calX1, 0, 320), 0, 319); y = constrain(map(p.y, calY0, calY1, 0, 240), 0, 239); return true;
+}
+#endif
 
 void rgb(bool r, bool g, bool b) { digitalWrite(LED_R, !r); digitalWrite(LED_G, !g); digitalWrite(LED_B, !b); }
 bool touchXY(int &x, int &y, int &z) {
@@ -73,6 +87,30 @@ void calibrate() {
   prefs.putInt("x0", calX0); prefs.putInt("x1", calX1); prefs.putInt("y0", calY0); prefs.putInt("y1", calY1);
   blog(String("  calibration enregistree : x ") + calX0 + ".." + calX1 + "  y " + calY0 + ".." + calY1);
 }
+#if ENTITE_V09
+// average of 8 raw readings while the finger stays down (resistive noise)
+bool rawAvg(int &rx, int &ry) {
+  long sx = 0, sy = 0; int n = 0; uint32_t t0 = millis();
+  while (n < 8 && millis() - t0 < 1500) { int a, b; if (touchRaw(a, b)) { sx += a; sy += b; n++; } delay(15); }
+  if (n < 6) return false; rx = sx / n; ry = sy / n; return true;
+}
+void calibrate3() {
+  const int PX[3] = {20, 300, 20}, PY[3] = {20, 20, 220}; int rx[3], ry[3];
+  for (int k = 0; k < 3; k++) {
+    tft.fillScreen(ILI9341_BLACK); tft.drawFastHLine(PX[k] - 12, PY[k], 25, ILI9341_WHITE); tft.drawFastVLine(PX[k], PY[k] - 12, 25, ILI9341_WHITE); tft.drawCircle(PX[k], PY[k], 6, ILI9341_CYAN);
+    while (ts.touched()) delay(10);
+    uint32_t t0 = millis(); bool got = false;
+    while (millis() - t0 < 20000 && !got) { if (ts.touched()) got = rawAvg(rx[k], ry[k]); delay(10); }
+    if (!got) { blog("  CAL3 : no touch, kept"); tft.fillScreen(ILI9341_BLACK); return; }
+    blog(String("  CAL3 point ") + (k + 1) + " raw " + rx[k] + "," + ry[k]);
+  }
+  v09::TouchMap m;
+  if (!m.solve3(rx[0], ry[0], rx[1], ry[1], rx[2], ry[2])) { blog("  CAL3 : points too close, FAIL (kept)"); tft.fillScreen(ILI9341_BLACK); return; }
+  tmap = m; tmapOk = true; prefs.putBytes("tmap", &tmap, sizeof tmap);
+  blog(String("  CAL3 saved") + (tmap.swapped() ? " (axes SWAPPED on this board: handled)" : "") + ", tap the 4 corners to check (TEST)");
+  tft.fillScreen(ILI9341_BLACK);
+}
+#endif
 void runBench() {
   int fails = 0;
   blog(String("=== BANC CYD") + CYD_ROLE + " " CYD_FW_VERSION " — MAC " + L.mac() + " ===");
@@ -86,12 +124,22 @@ void runBench() {
   tft.fillScreen(ILI9341_BLACK); centerText(etx::tx(etx::TOUCH_CORNERS), 100, 2, ILI9341_YELLOW);
   bool q[4] = {}; uint32_t t0 = millis(), lastP = 0; String line;
   while (millis() - t0 < 30000) {
-    int x, y, z; if (touchXY(x, y, z) && millis() - lastP > 120) {
+    int x, y, z;
+#if ENTITE_V09
+    bool tch = touchXY9(x, y); z = 0;
+#else
+    bool tch = touchXY(x, y, z);
+#endif
+    if (tch && millis() - lastP > 120) {
       lastP = millis(); TS_Point p = ts.getPoint(); tft.fillCircle(x, y, 3, ILI9341_CYAN);
       int qi = (x >= tft.width() / 2) + 2 * (y >= tft.height() / 2); if (!q[qi]) { q[qi] = true; }
       Serial.printf("  touch x=%d y=%d (brut %d,%d z=%d) quart %d\n", x, y, p.x, p.y, z, qi + 1);
     }
-    while (Serial.available()) { char ch = Serial.read(); if (ch == '\n' || ch == '\r') { line.trim(); line.toUpperCase(); if (line == "CAL") { calibrate(); tft.fillScreen(ILI9341_BLACK); t0 = millis(); } line = ""; } else line += ch; }
+    while (Serial.available()) { char ch = Serial.read(); if (ch == '\n' || ch == '\r') { line.trim(); line.toUpperCase(); if (line == "CAL") { calibrate(); tft.fillScreen(ILI9341_BLACK); t0 = millis(); }
+#if ENTITE_V09
+      if (line == "CAL3") { calibrate3(); t0 = millis(); }
+#endif
+      line = ""; } else line += ch; }
     delay(5);
   }
   int nq = q[0] + q[1] + q[2] + q[3];
@@ -109,18 +157,25 @@ void cydCommonSetup() {
   Serial.begin(115200); delay(200);
   pinMode(LED_R, OUTPUT); pinMode(LED_G, OUTPUT); pinMode(LED_B, OUTPUT); rgb(0, 0, 0);
   pinMode(TFT_BL, OUTPUT); digitalWrite(TFT_BL, HIGH);
-  hspi.begin(TFT_SCK, TFT_MISO, TFT_MOSI, TFT_CS); tft.begin(40000000); tft.setRotation(1); tft.fillScreen(ILI9341_BLACK); tft.cp437(true);
-  tspi.begin(T_CLK, T_MISO, T_MOSI, T_CS); ts.begin(tspi); ts.setRotation(1);
-  prefs.begin("entite-cyd", false);
+  hspi.begin(TFT_SCK, TFT_MISO, TFT_MOSI, TFT_CS); tft.begin(40000000); prefs.begin("entite-cyd", false); cydRot = prefs.getUChar("rot", 1) == 3 ? 3 : 1; tft.setRotation(cydRot); tft.fillScreen(ILI9341_BLACK); tft.cp437(true);
+  tspi.begin(T_CLK, T_MISO, T_MOSI, T_CS); ts.begin(tspi); ts.setRotation(cydRot);
   calX0 = prefs.getInt("x0", calX0); calX1 = prefs.getInt("x1", calX1); calY0 = prefs.getInt("y0", calY0); calY1 = prefs.getInt("y1", calY1);
-  Serial.printf("\nEntite CYD%d %s\n", CYD_ROLE, CYD_FW_VERSION);
+#if ENTITE_V09
+  if (prefs.getBytesLength("tmap") == sizeof tmap) { prefs.getBytes("tmap", &tmap, sizeof tmap); tmapOk = true; }
+#endif
+  Serial.printf("\nEntite CYD%d %s, rotation %d, link v%d\n", CYD_ROLE, CYD_FW_VERSION, cydRot, enl::LINK_VER);
   if (!L.begin(MY_ROLE)) Serial.println("ESP-NOW init FAIL");
   Serial.println("MAC " + L.mac() + " — tape TEST pour le banc, CAL pour calibrer le tactile");
   if (ts.touched()) { Serial.println("doigt sur l'ecran au demarrage : banc"); runBench(); }
 }
 String serLine;
 void cydSerial() {
-  while (Serial.available()) { char ch = Serial.read(); if (ch == '\n' || ch == '\r') { serLine.trim(); serLine.toUpperCase(); if (serLine == "TEST") runBench(); else if (serLine == "CAL") calibrate(); serLine = ""; } else serLine += ch; }
+  while (Serial.available()) { char ch = Serial.read(); if (ch == '\n' || ch == '\r') { serLine.trim(); serLine.toUpperCase(); if (serLine == "TEST") runBench(); else if (serLine == "CAL") calibrate();
+#if ENTITE_V09
+    else if (serLine == "CAL3") calibrate3();
+#endif
+    else if (serLine == "FLIP") { cydRot = cydRot == 1 ? 3 : 1; prefs.putUChar("rot", cydRot); tft.setRotation(cydRot); ts.setRotation(cydRot); tft.fillScreen(ILI9341_BLACK); Serial.printf("rotation %d saved: redo CAL3\n", cydRot); }
+    serLine = ""; } else serLine += ch; }
 }
 // renvoie vrai si le message a été traité (ping / banc)
 bool cydCommonMsg(const enl::Msg &m) {

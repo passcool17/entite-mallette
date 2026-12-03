@@ -1,6 +1,6 @@
 // config.h — hub ESP32-S3 N16R8 (DORHEA). Broches FINAL (ASSEMBLAGE-CABLAGE.md §4.3, Pascal 09:16 / 09:54) : NE PAS CHANGER.
 #pragma once
-#define FW_VERSION "hub-1.1.0"
+#define FW_VERSION "hub-1.2.0-v09"
 
 // Joystick KY-023
 static const uint8_t PIN_JOY_X = 4, PIN_JOY_Y = 5, PIN_JOY_SW = 6;   // X/Y = ADC1, SW actif bas
