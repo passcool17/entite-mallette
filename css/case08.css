@@ -172,3 +172,26 @@ body.obj-long .obj-text { -webkit-line-clamp: 7; }
 }
 /* Code Breaker legend: keep it on one or two short lines in the tiny CYD 2 */
 .cyd2-v8 .c2-codebreaker .legend { font-size: 8px; line-height: 1.2; letter-spacing: 0; }
+
+/* Keypad hint under the CYD 2 entry digits (# sends, * clears). Kept compact so
+   Code Breaker's legend and Gaze's note still fit in 412×915 and 915×412. */
+.cyd2-v8 { padding: 10px 5px 3px; gap: 2px; }
+.cyd2-v8 .c2-entry-wrap {
+  flex: none;
+  border-top: 1px solid #12394c;
+  padding: 1px 2px 0;
+  text-align: center;
+}
+.cyd2-v8 .c2-entry-wrap .c2-entry { border-top: 0; padding: 1px 0 0; font-size: 16px; }
+.cyd2-v8 .c2-kp-hint {
+  margin: 0;
+  font: 700 7px/1.15 var(--f-tech, "Chakra Petch", sans-serif);
+  letter-spacing: .04em;
+  color: #8aa3b3;
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .cyd2-v8 .c2-body { gap: 1px; }
+  .cyd2-v8 .line { font-size: 13px; }
+  .cyd2-v8 .c2-codebreaker .legend { font-size: 7px; line-height: 1.15; }
+}

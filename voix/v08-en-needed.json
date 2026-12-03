@@ -1,0 +1,563 @@
+{
+  "title": "Entité v0.8 English voice lines for Voix",
+  "pathConvention": "voix/en/<id>.mp3  — do NOT write to voix/<id>.mp3 (those are the 252 French files, leave them alone).",
+  "format": {
+    "container": "mp3",
+    "channels": "mono",
+    "sampleRateHz": 44100,
+    "bitrateKbps": 80,
+    "loudness": "about −18 LUFS (same as voix/depart.mp3, −18.0 LUFS; patch_cote was about −17.7 LUFS)",
+    "lang": "en-US / English"
+  },
+  "loaderLater": {
+    "playFrom": "voix/en/<id>.mp3",
+    "manifest": "voix/en/manifest.json (new) or a lang=en block; do not overwrite voix/manifest.json French cues",
+    "code": "js/v08/core.js say() + a small js/v08/voice-en.js with VOICE_VER; fallback speechSynthesis if mp3Ready is false",
+    "flags": "mp3Ready on each English cue; bump VOICE_VER and the game SW cache when the files land and are published",
+    "doNotTouch": [
+      "voix/*.mp3 (French)",
+      "voix/manifest.json cues already marked French"
+    ]
+  },
+  "counts": {
+    "neededFixed": 38,
+    "neededTemplate": 12,
+    "optionalNotWired": 2
+  },
+  "lines": [
+    {
+      "id": "game_outcomeWin",
+      "sourceKey": "game.outcomeWin",
+      "text": "Impossible. You disarmed me.",
+      "file": "voix/en/game_outcomeWin.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "game_outcomeBoom",
+      "sourceKey": "game.outcomeBoom",
+      "text": "Too slow.",
+      "file": "voix/en/game_outcomeBoom.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "codebreaker_voice",
+      "sourceKey": "codebreaker.voice",
+      "text": "Someone tried to open my lock three times. Read their attempts. Then type the code. Once.",
+      "file": "voix/en/codebreaker_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "liar_voice",
+      "sourceKey": "liar.voice",
+      "text": "Two of me speak now. One of us always lies. Choose your door.",
+      "file": "voix/en/liar_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan). Center intro only; L/R lines skipped.",
+      "templated": false
+    },
+    {
+      "id": "nextinline_voice",
+      "sourceKey": "nextinline.voice",
+      "text": "My bars follow a rule. Bar five is missing. Build it.",
+      "file": "voix/en/nextinline_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "jacklogic_voice",
+      "sourceKey": "jacklogic.voice",
+      "text": "Five cables. Five jacks. My rules. Obey all of them.",
+      "file": "voix/en/jacklogic_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "wordlock_voice",
+      "sourceKey": "wordlock.voice",
+      "text": "One of my ten words opens me. Three tries. Guess wisely: a word that cannot be right may tell you more.",
+      "file": "voix/en/wordlock_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "barflip_voice",
+      "sourceKey": "barflip.voice",
+      "text": "My bars are the wrong colours. Make them all green. Read my wiring first.",
+      "file": "voix/en/barflip_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "safecracker_voice",
+      "sourceKey": "safecracker.voice",
+      "text": "Three dials. Listen to my lock. It tells you which way.",
+      "file": "voix/en/safecracker_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "simon_voice",
+      "sourceKey": "simon.voice",
+      "text": "Watch my lights. Then watch my eye.",
+      "file": "voix/en/simon_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "gaze_voice",
+      "sourceKey": "gaze.voice",
+      "text": "Two of us will read you numbers. Trust the one I look at.",
+      "file": "voix/en/gaze_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan). Center intro only; L/R lines skipped.",
+      "templated": false
+    },
+    {
+      "id": "clocklock_voice",
+      "sourceKey": "clocklock.voice",
+      "text": "My lock opens on one second only. Count my green lights.",
+      "file": "voix/en/clocklock_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "lastcut_voice",
+      "sourceKey": "lastcut.voice",
+      "text": "One cable keeps me alive. My voices will tell you which ones it is not.",
+      "file": "voix/en/lastcut_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan). Center intro only; L/R lines skipped.",
+      "templated": false
+    },
+    {
+      "id": "handshake_voice",
+      "sourceKey": "handshake.voice",
+      "text": "Five moves to shut me down. In my order.",
+      "file": "voix/en/handshake_voice.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now (say(), no pan).",
+      "templated": false
+    },
+    {
+      "id": "hint_codebreaker_1",
+      "sourceKey": "hint.codebreaker.1",
+      "text": "Look at CYD 2: the earlier tries and their dots.",
+      "file": "voix/en/hint_codebreaker_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_codebreaker_2",
+      "sourceKey": "hint.codebreaker.2",
+      "text": "Start with a try that has no dots: none of its digits are in the code. Then use the ● lines to fix places.",
+      "file": "voix/en/hint_codebreaker_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_liar_1",
+      "sourceKey": "hint.liar.1",
+      "text": "Listen to both voices; bar 1 glows for the left voice, bar 5 for the right voice. Their words are in the banner.",
+      "file": "voix/en/hint_liar_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_liar_2",
+      "sourceKey": "hint.liar.2",
+      "text": "Suppose the left voice lies and check if the right one still makes sense. If it breaks, the other one lies.",
+      "file": "voix/en/hint_liar_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_nextinline_1",
+      "sourceKey": "hint.nextinline.1",
+      "text": "Look at bars 1 to 4: how many lights each one has, and their colours.",
+      "file": "voix/en/hint_nextinline_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_nextinline_2",
+      "sourceKey": "hint.nextinline.2",
+      "text": "The number of lights and the colour each follow their own rule. Find each rule separately, then apply it once more for bar 5.",
+      "file": "voix/en/hint_nextinline_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_jacklogic_1",
+      "sourceKey": "hint.jacklogic.1",
+      "text": "Read the rules in the banner: each one ties a cable colour to a jack.",
+      "file": "voix/en/hint_jacklogic_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_jacklogic_2",
+      "sourceKey": "hint.jacklogic.2",
+      "text": "Place the cables the rules fix for sure first, then the ones with only one jack left.",
+      "file": "voix/en/hint_jacklogic_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_wordlock_1",
+      "sourceKey": "hint.wordlock.1",
+      "text": "Look at the 10 words in the banner and the bars after each try.",
+      "file": "voix/en/hint_wordlock_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_wordlock_2",
+      "sourceKey": "hint.wordlock.2",
+      "text": "After a try, cross out every word that would not give the same colours. Pick a next try that splits what is left.",
+      "file": "voix/en/hint_wordlock_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_barflip_1",
+      "sourceKey": "hint.barflip.1",
+      "text": "Look at the wiring map on CYD 2: which bars each jack moves.",
+      "file": "voix/en/hint_barflip_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_barflip_2",
+      "sourceKey": "hint.barflip.2",
+      "text": "Order does not matter. Each jack is touched 0, 1 or 2 times (3 is a full loop). Work out the count per jack.",
+      "file": "voix/en/hint_barflip_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_safecracker_1",
+      "sourceKey": "hint.safecracker.1",
+      "text": "Listen to which speaker clicks after you press a dial.",
+      "file": "voix/en/hint_safecracker_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_safecracker_2",
+      "sourceKey": "hint.safecracker.2",
+      "text": "Halve the range each time: jump to the middle of what is left, listen, and go left or right.",
+      "file": "voix/en/hint_safecracker_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_simon_1",
+      "sourceKey": "hint.simon.1",
+      "text": "Watch the eye colour before each sequence.",
+      "file": "voix/en/hint_simon_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_simon_2",
+      "sourceKey": "hint.simon.2",
+      "text": "Green eye: same order. Red eye: start from the last bar that flashed.",
+      "file": "voix/en/hint_simon_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_gaze_1",
+      "sourceKey": "hint.gaze.1",
+      "text": "Watch the eye before the voices start.",
+      "file": "voix/en/hint_gaze_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_gaze_2",
+      "sourceKey": "hint.gaze.2",
+      "text": "Only the voice on the side the eye looks at counts. Ignore the other one; press the joystick to hear them again.",
+      "file": "voix/en/hint_gaze_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_clocklock_1",
+      "sourceKey": "hint.clocklock.1",
+      "text": "Count the green lights on the bars, then watch the timer's last digit.",
+      "file": "voix/en/hint_clocklock_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_clocklock_2",
+      "sourceKey": "hint.clocklock.2",
+      "text": "Count lights, not bars. When the last digit of the timer equals your count, turn both keys within 1 second.",
+      "file": "voix/en/hint_clocklock_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_lastcut_1",
+      "sourceKey": "hint.lastcut.1",
+      "text": "Read the clues in the banner; each one rules cables out.",
+      "file": "voix/en/hint_lastcut_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_lastcut_2",
+      "sourceKey": "hint.lastcut.2",
+      "text": "Cross out every cable a clue names. Then wait for the last 2 lights of the bars before pulling.",
+      "file": "voix/en/hint_lastcut_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_handshake_1",
+      "sourceKey": "hint.handshake.1",
+      "text": "Read the clues in the banner: they order the 5 moves.",
+      "file": "voix/en/hint_handshake_1.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_handshake_2",
+      "sourceKey": "hint.handshake.2",
+      "text": "Write the 5 moves in a row and move them until every clue holds. Only one order works.",
+      "file": "voix/en/hint_handshake_2.mp3",
+      "section": "needed-fixed",
+      "note": "Spoken now when the player takes hint 1 or 2 (center).",
+      "templated": false
+    },
+    {
+      "id": "hint_codebreaker_3",
+      "sourceKey": "hint.codebreaker.3",
+      "text": "The code starts with {d}.",
+      "file": "voix/en/hint_codebreaker_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_liar_3",
+      "sourceKey": "hint.liar.3",
+      "text": "The liar is the {s}.",
+      "file": "voix/en/hint_liar_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_nextinline_3",
+      "sourceKey": "hint.nextinline.3",
+      "text": "Bar 5 is {c}.",
+      "file": "voix/en/hint_nextinline_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_jacklogic_3",
+      "sourceKey": "hint.jacklogic.3",
+      "text": "Jack 1 takes the {c} cable.",
+      "file": "voix/en/hint_jacklogic_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_wordlock_3",
+      "sourceKey": "hint.wordlock.3",
+      "text": "The word starts with {l}.",
+      "file": "voix/en/hint_wordlock_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_barflip_3",
+      "sourceKey": "hint.barflip.3",
+      "text": "Touch jack {j} exactly {n} time(s).",
+      "file": "voix/en/hint_barflip_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_safecracker_3",
+      "sourceKey": "hint.safecracker.3",
+      "text": "Dial 1 opens at {n}.",
+      "file": "voix/en/hint_safecracker_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_simon_3",
+      "sourceKey": "hint.simon.3",
+      "text": "Round 1 starts with jack {j}.",
+      "file": "voix/en/hint_simon_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_gaze_3",
+      "sourceKey": "hint.gaze.3",
+      "text": "The code starts with {d}.",
+      "file": "voix/en/hint_gaze_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_clocklock_3",
+      "sourceKey": "hint.clocklock.3",
+      "text": "There are {n} green lights.",
+      "file": "voix/en/hint_clocklock_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_lastcut_3",
+      "sourceKey": "hint.lastcut.3",
+      "text": "Pull the cable on jack {j}, during the last 2 lights.",
+      "file": "voix/en/hint_lastcut_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "hint_handshake_3",
+      "sourceKey": "hint.handshake.3",
+      "text": "The first move is: {a}.",
+      "file": "voix/en/hint_handshake_3.mp3",
+      "section": "needed-template",
+      "note": "Spoken now as hint 3. Templated: record the English sentence, leave a short gap for the slot, or keep TTS for this line until slots are decided.",
+      "templated": true
+    },
+    {
+      "id": "game_armVoice",
+      "sourceKey": "game.armVoice",
+      "text": "Arm the case when you are ready.",
+      "file": "voix/en/game_armVoice.mp3",
+      "section": "optional-not-wired",
+      "note": "String exists; case.js does not call say() on it today. Record if you want it for ARM / start later.",
+      "templated": false
+    },
+    {
+      "id": "game_depart",
+      "sourceKey": "game.depart",
+      "text": "Go.",
+      "file": "voix/en/game_depart.mp3",
+      "section": "optional-not-wired",
+      "note": "String exists; case.js does not call say() on it today. Record if you want it for ARM / start later.",
+      "templated": false
+    }
+  ],
+  "skippedStereo": {
+    "liarStatements": [
+      {
+        "sourceKey": "liar.stmt.safe",
+        "text": "Door {d} is safe.",
+        "why": "Liar L/R spoken lines. Pascal dropped stereo-sound puzzles. Do not record."
+      },
+      {
+        "sourceKey": "liar.stmt.trap",
+        "text": "Door {d} is a trap.",
+        "why": "Liar L/R spoken lines. Pascal dropped stereo-sound puzzles. Do not record."
+      },
+      {
+        "sourceKey": "liar.stmt.otherLiesOrSafe",
+        "text": "Either the other voice is lying, or door {d} is safe.",
+        "why": "Liar L/R spoken lines. Pascal dropped stereo-sound puzzles. Do not record."
+      },
+      {
+        "sourceKey": "liar.stmt.otherLiesAndSafe",
+        "text": "The other voice is lying, and door {d} is safe.",
+        "why": "Liar L/R spoken lines. Pascal dropped stereo-sound puzzles. Do not record."
+      },
+      {
+        "sourceKey": "liar.stmt.otherLiesOrTrap",
+        "text": "Either the other voice is lying, or door {d} is a trap.",
+        "why": "Liar L/R spoken lines. Pascal dropped stereo-sound puzzles. Do not record."
+      },
+      {
+        "sourceKey": "liar.stmt.otherLiesAndTrap",
+        "text": "The other voice is lying, and door {d} is a trap.",
+        "why": "Liar L/R spoken lines. Pascal dropped stereo-sound puzzles. Do not record."
+      }
+    ],
+    "otherPuzzlesStillInOrder": {
+      "gaze": {
+        "why": "Trust the Gaze still pans LEFT/RIGHT voices (claims + 4 digits per side). Still in the 12-trial order. Not in this recording batch.",
+        "keys": [
+          "gaze.claimL",
+          "gaze.claimR",
+          "digits 0-9 as panned reads"
+        ]
+      },
+      "lastcut": {
+        "why": "Last-Second Cut still pans clues LEFT/RIGHT. Still in the 12-trial order. Not in this recording batch.",
+        "keys": [
+          "lastcut.clue.notColour",
+          "lastcut.clue.notEnd",
+          "lastcut.clue.notNextTo",
+          "lastcut.clue.notLeftOf",
+          "lastcut.clue.notRightOf",
+          "lastcut.clue.notEven",
+          "lastcut.clue.notOdd"
+        ],
+        "texts": {
+          "lastcut.clue.notColour": "It is not the {c} cable.",
+          "lastcut.clue.notEnd": "It is not at either end.",
+          "lastcut.clue.notNextTo": "It is not next to the {c} cable.",
+          "lastcut.clue.notLeftOf": "It is not left of the {c} cable.",
+          "lastcut.clue.notRightOf": "It is not right of the {c} cable.",
+          "lastcut.clue.notEven": "It is not in an even-numbered jack.",
+          "lastcut.clue.notOdd": "It is not in an odd-numbered jack."
+        }
+      }
+    }
+  },
+  "flagLiarOrder": "Liar (Two Voices, One Liar) is still trial 2. Its spoken L/R statements are stereo. Pascal dropped stereo-sound games (Dec 2 19:39) and said no other change. FLAG only: should Liar (and Gaze, Last Cut) leave the order? Do not change the order without a new go."
+}

@@ -6,8 +6,8 @@ import { EPS, VIEWS } from './views.js';
 import { CASE } from './case-views.js';
 import { CASEHW } from './case-hw.js';
 import { hintText, HINT_COST, AUTO_HINT_MS } from './hints.js';
-import { createEye } from '../eye.js?v=0.8.0';
-import { EYE } from '../eye-config.js?v=0.8.0';
+import { createEye } from '../eye.js?v=0.8.1';
+import { EYE } from '../eye-config.js?v=0.8.1';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const q = new URLSearchParams(location.search);
@@ -297,7 +297,10 @@ function wireKeys() {
 const DUMMY = () => h('div', { class: 'hw-bound', hidden: true });
 HW.keypad = (len, onSubmit, lockMs = 3000) => {
   let entry = '', locked = false;
-  const disp = h('div', { class: 'c2-entry', 'aria-live': 'polite' }); $('#cyd2v8').append(disp);
+  const disp = h('div', { class: 'c2-entry', 'aria-live': 'polite' });
+  const hint = h('p', { class: 'c2-kp-hint' }, t('keypad.hint'));
+  const wrap = h('div', { class: 'c2-entry-wrap' }, disp, hint);
+  $('#cyd2v8').append(wrap);
   const show = () => { disp.textContent = locked ? t('keypad.locked') : (entry + '_'.repeat(len)).slice(0, len).split('').join(' '); disp.classList.toggle('locked', locked); };
   K.cb.keypad = (k) => {
     if (G.done || locked) return; sfx.key();

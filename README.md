@@ -24,12 +24,23 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.7.5 (commit ec1cf1b, dernier parcours en 12 étapes de l’ancienne série, en français) : https://passcool17.github.io/entite-mallette-v075/
 (dépôt passcool17/entite-mallette-v075, cache séparé `entite-mallette-v075-0.7.5`).
 
+Archive figée de la v0.8.0 (commit 0e8377e, les 12 épreuves sur la valise 2D, avant la ligne du clavier sur le CYD 2) : https://passcool17.github.io/entite-mallette-v080/
+(dépôt passcool17/entite-mallette-v080, cache séparé `entite-mallette-v080-0.8.0`).
+
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Version 0.8.1 (2 déc. 2026) — « # = enter  * = clear » sur le CYD 2
+
+État : en ligne (cache `entite-mallette-v0.8.1-case`, imports `?v=0.8.1`). Go de Pascal le 2 déc. à 19 h 55 (« Publie l'indice maintenant »). La v0.8.0 est gardée telle quelle dans Prototypes (archive `entite-mallette-v080`). Le service worker garde les caches des archives `v015-` à `v080-`.
+
+- Sous les chiffres du clavier, le CYD 2 affiche « # = enter  * = clear » (`keypad.hint`). Ça tient en portrait 412×915 et en paysage 915×412, sans chevauchement ni défilement.
+- Sur Trust the Gaze, la courte note « Listen. Watch the eye. » a été retirée du CYD 2 (elle était coupée en portrait une fois la ligne ajoutée) ; le bandeau garde la consigne complète.
+- Liste des répliques anglaises pour Voix : `voix/v08-en-needed.md`. Fichiers prévus dans `voix/en/<id>.mp3` (les MP3 français dans `voix/<id>.mp3` ne sont pas touchés). Pas encore branchés dans le jeu.
+
 ## Version 0.8.0 (2 déc. 2026) — les 12 nouvelles épreuves sur la valise 2D
 
-État : en ligne (cache `entite-mallette-v0.8.0-case`, imports `?v=0.8.0`). Go de Pascal le 2 déc. à 16 h 12 (« go en ligne »), après « Oui, bonne direction, go pour les 10 autres épreuves ». La v0.7.5 est gardée telle quelle dans Prototypes (archive `entite-mallette-v075`). Le service worker garde les caches des archives `v015-` à `v075-`.
+État : remplacée par la 0.8.1, archive figée à https://passcool17.github.io/entite-mallette-v080/ (cache `entite-mallette-v080-0.8.0`). Go de Pascal le 2 déc. à 16 h 12 (« go en ligne »), après « Oui, bonne direction, go pour les 10 autres épreuves ». La v0.7.5 reste à https://passcool17.github.io/entite-mallette-v075/.
 
 - Le jeu (`index.html`, `js/v08/case.js`) se joue **sur le simulateur 2D de la vraie valise** (même plan que la v0.7.5 : œil, câbles, prises, barrettes, molettes, clavier, joystick, trappes A/B, clés I/II, ARM / TRANSMIT, CYD 2). Ce n’est plus un bac à sable à cartes.
 - Les 12 épreuves, dans l’ordre de la ronde 3 : 1 Code Breaker, 2 Liar, 3 Next in Line, 4 Jack Logic, 5 Word Lock, 6 Bar Flip, 7 Safecracker, 8 Simon, 9 Gaze, 10 Clock Lock, 11 Last-Second Cut, 12 Final Handshake. Difficulté moyenne seulement.
@@ -41,7 +52,6 @@ Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et
 - Halo des barrettes 1 et 5 avec la voix (go de Pascal) : déjà en place pour Liar. Pour l’intro, les pauses et les épreuves sans barrettes, le miroir est côté Électronique (`bot/v08-bars-glow`, c850775). Pas de modification du micrologiciel ici. Notes : `docs/v08-case-hardware.md`.
 - Prochaines étapes : traduction française, enregistrements Voix, et le halo web hors Liar.
 
-## Version 0.7.5 (1er déc. 2026) — voix `patch_cote` réenregistrée
 ## Version 0.7.5 (1er déc. 2026) — voix `patch_cote` réenregistrée
 
 État : remplacée par la 0.8.0, archive figée à https://passcool17.github.io/entite-mallette-v075/ (cache `entite-mallette-v075-0.7.5`). Go de Pascal le 1er déc. à 14 h 20 (« go version A pour côte à côte »).

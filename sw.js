@@ -1,6 +1,6 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
-const VERSION = '0.8.0';
-// 0.8.0-case (2 déc. 2026) : les 12 épreuves v0.8 sur la valise 2D. Nouveau nom : les téléphones en v0.7.5-r1 (et l’ancien bac à sable 0.8.0) passent à cette version.
+const VERSION = '0.8.1';
+// 0.8.1-case (2 déc. 2026) : ligne « # = enter  * = clear » sur le CYD 2. Nouveau nom : les téléphones en v0.8.0-case passent à cette version.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
 const V08 = ['case', 'case-views', 'case-hw', 'core', 'views', 'hints', 'rng', 'wordlock-sets',
@@ -28,7 +28,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
     // anciens caches de l'app principale seulement ; jamais les archives Prototypes (même origine)
-    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-'];
+    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-', 'entite-mallette-v080-'];
     await Promise.all(keys.filter((k) => k.startsWith('entite-mallette-') && !keep.some((p) => k.startsWith(p)) && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
