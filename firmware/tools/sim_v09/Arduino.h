@@ -9,6 +9,7 @@
 #include <vector>
 #include <algorithm>
 #include <new>
+#include <functional>
 extern uint32_t fakeNow; inline uint32_t millis() { return fakeNow; }
 inline uint32_t esp_random() { static uint32_t s = 12345; s = s * 1664525u + 1013904223u; return s; }
 struct String : std::string { String(const char *s = "") : std::string(s) {} const char *c_str() const { return std::string::c_str(); } };

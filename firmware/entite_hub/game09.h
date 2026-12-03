@@ -1,341 +1,233 @@
-// game09.h — Entité v0.9 « vraie valise » on the hub (ENTITE_V09 = 1, EntiteLink.h). 10 games J1..J10, medium only.
-// Rules: libraries/EntiteV09 (pure, tested by tools/test_v09.sh). Spec: docs/v09-proposition-pascal-go-2026-12-03.md.
-// Protocol + voice ids: docs/v09-firmware-protocol.md. Built BEFORE APP's v09-case logic is frozen: align when it is.
-// No stereo puzzle (Pascal Dec 2), no Liar trial, every voice mono. Untested on the real case.
+// game09.h — Entité v0.9 « vraie valise » on the hub (ENTITE_V09 = 1, EntiteLink.h).
+// The rules are APP's engine, ported 1:1 to C++ (libraries/EntiteV09/src/EntiteV09Engine.h, parity-tested against
+// js/v09/engine.js by tools/test_parity_v09.sh). This file is only the glue: hardware -> engine events, engine effects ->
+// voice / tones / servos, engine view -> LED bars, TM1637, CYD 1 (Eye9) and CYD 2 (Cyd2v9).
+// Clock 12:00, narration included (Pascal Dec 3 3:45 PM): the engine clock never pauses for a voice.
+// Voices: mp3 from LittleFS over I2S (no DFPlayer). File = /v/<id>.mp3, or /v/<id>-<v1>[-<v2>].mp3 when the line has {vars}
+// (docs/v09-firmware-protocol.md §5). The hub tells the engine VOICE_DONE when the voice queue is empty.
+// Add-ons (crystal, lever lights, vibration) are OFF: their flags stay false, their effects are ignored. Untested on the case.
 #pragma once
+#include <new>
 #include <EntiteV09.h>
 #include <EntiteLink.h>
-#include <EntitePuzzles.h>   // RingRx, RING_EMPTY
+#include <EntitePuzzles.h>   // RingRx
 #include "hw.h"
-using namespace v09;
-using entite::DIR_NAMES;   // bench.h
+using entite::DIR_NAMES;     // bench.h
 
-static const Phase PH_BENCH = P_BENCH, PH_ARM = P_ARM;   // bench.h saves / restores g.phase
+typedef uint8_t Phase;                                     // hub mode (bench.h saves / restores it)
+static const Phase PH_RUN = 0, PH_ARM = 0, PH_BENCH = 200;
 struct S3bView { enl::S3bIn in = {}; uint32_t at = 0; bool init = false; entite::RingRx keys, touches; };
 
+struct ToneStep { uint16_t hz, ms; };
 struct Game {
-  Run run; Phase phase = P_IDLE; bool armWaitDown = false;
-  float remaining = TIME_S; uint32_t lastTick = 0; int errors = 0, hintsUsed = 0, hint = 0; int timeUsed = 0;
-  Knobs kn;
-  CradleCore cradle; LinesCore lines; SonarCore sonar; bool sonarLitHint = false; int sonarFirstHint = -1;
-  WreckCore wreck; ReactorCore reactor; Code4 code; SilenceCore silence; uint32_t j7PlayT0 = 0; bool j7Playing = false;
-  CrossCore cross; TrueCore tru; TransmitCore tx;
-  bool trapOpen[2] = {false, false};
-  uint32_t okUntil = 0, koUntil = 0, redUntil = 0, noteUntil = 0; int noteBar = -1;
-  uint32_t fragUntil = 0; int fragIdx = -1;
-  uint32_t greenMaskUntil = 0; uint8_t greenMask = 0;
-  uint32_t fakeT0 = 0; bool fakePulled = false;
-  uint32_t eyeTapAt = 0, blinkUntil = 0, shakeUntil = 0;   // shakeUntil: LEDs capped at 30 % while a servo moves (3 A budget)
-  uint8_t prevLevers = 0, prevLocks = 0; uint32_t endAt = 0;
-  bool waitCue = false; uint8_t afterCue = 0;   // phase / action to start when the voice queue is empty
-  uint8_t lastTouchSeq[5] = {0, 0, 0, 0, 0}; bool touchSeqInit[5] = {false, false, false, false, false};
+  Phase phase = PH_RUN; uint32_t seed = 0; bool armWaitDown = false;
+  int8_t jackPort[5] = {-1, -1, -1, -1, -1};               // what the engine was told: port plugged into jack j
+  uint8_t lastTouchSeq[5] = {}; bool touchSeqInit[5] = {};
+  uint32_t shakeUntil = 0;                                  // LEDs capped while a servo moves (3 A budget)
+  ToneStep tones[8]; uint8_t nTones = 0; uint32_t toneAt = 0;
+  uint32_t voices = 0, endSeenAt = 0;
 };
-Game g; S3bView s3b;
+Game g; S3bView s3b; v09e::Engine E;
 extern enl::Link L;
+static inline long nowMs() { return (long)millis(); }
 
-// game that takes input now: 0 while the "after" line of a solved game plays (no double solve)
-int activeGame() { return g.waitCue && g.afterCue < 100 ? 0 : gameOf(g.phase); }
-
-// ---------------- voice ids (docs/v09-firmware-protocol.md §5). Missing mp3 = counted by VOIX, the game goes on.
-void vsay(const char *id, bool now = false) { if (now) sayClear(); say(id); }
-void vsayf(bool now, const char *fmt, int a, int b = 0) { char id[32]; snprintf(id, sizeof id, fmt, a, b); vsay(id, now); }
+// ---------------- outputs
 uint8_t svSeq = 0;
 void servo(uint8_t trap, uint8_t act) { g.shakeUntil = millis() + 1500; enl::S3bCmd c = {trap, act, ++svSeq}; for (int i = 0; i < 2; i++) L.send(enl::S3B, enl::S3B_CMD, &c, sizeof c); }
-
-void bad(int sec, const char *line = nullptr) {
-  audioTone(110, 300); g.koUntil = millis() + 600; g.errors++; g.remaining -= sec;
-  if (line) vsay(line);
-  Serial.printf("[v09] erreur -%d s (phase %d)\n", sec, g.phase);
+void toneSeq(std::initializer_list<ToneStep> s) { g.nTones = 0; for (auto &t : s) if (g.nTones < 8) g.tones[g.nTones++] = t; g.toneAt = 0; }
+void toneTick() {
+  if (!g.nTones || millis() < g.toneAt) return;
+  ToneStep t = g.tones[0]; memmove(g.tones, g.tones + 1, (--g.nTones) * sizeof(ToneStep));
+  if (t.hz) audioTone(t.hz, t.ms); g.toneAt = millis() + t.ms;
 }
-void lose() { g.phase = P_LOSE; g.endAt = millis(); g.timeUsed = TIME_S; sayClear(); vsay("v9_lose"); servo(0, enl::SV_CLOSE); Serial.println("[v09] FIN : echappee (chrono a zero)"); }
-void win() { g.phase = P_WIN; g.endAt = millis(); g.timeUsed = TIME_S - (int)g.remaining; sayClear(); vsay("v9_j10_after"); Serial.printf("[v09] FIN : victoire en %d s, %d indices, %d erreurs\n", g.timeUsed, g.hintsUsed, g.errors); }
-
-void startGame(int j);
-void afterCueDone(uint8_t what);
-// solved: "after" line, optional fragment on CYD 2 (4 s), then the next game / beat when the voice is done
-void solved(int j) {
-  sayClear(); g.okUntil = millis() + 900; audioTone(880, 120); g.hint = 0;
-  vsayf(false, "v9_j%d_after", j);
-  static const int FRAG_OF[11] = {-1, -1, 0, -1, 1, -1, 2, -1, 3, -1, -1};   // J2 violet, J4 blue, J6 green, J8 red
-  if (FRAG_OF[j] >= 0) { g.fragIdx = FRAG_OF[j]; g.fragUntil = millis() + 4000; }
-  if (j == 5) { servo(0, enl::SV_OPEN); g.trapOpen[0] = true; }   // trap A: key I
-  if (j == 7) { servo(1, enl::SV_OPEN); g.trapOpen[1] = true; }   // trap B: key II
-  if (j == 10) { win(); return; }
-  g.waitCue = true; g.afterCue = j == 6 ? P_TWIST : j == 7 ? P_FAKECALL : phaseOfGame(j + 1);
-  Serial.printf("[v09] J%d resolu, reste %.0f s\n", j, g.remaining);
+// APP sim.js TONES, squeezed to one square-wave voice
+void toneOf(const char *k) {
+  if (!strcmp(k, "ok")) toneSeq({{660, 100}, {990, 180}});
+  else if (!strcmp(k, "ko")) toneSeq({{110, 320}});
+  else if (!strcmp(k, "win")) toneSeq({{523, 90}, {659, 90}, {784, 90}, {1047, 350}});
+  else if (!strcmp(k, "bump")) toneSeq({{90, 120}});
+  else if (!strcmp(k, "step")) toneSeq({{1400, 30}});
+  else if (!strcmp(k, "key")) toneSeq({{1800, 25}});
+  else if (!strcmp(k, "cut")) toneSeq({{2500, 60}, {1800, 60}});
+  else if (!strcmp(k, "cross")) toneSeq({{392, 160}, {494, 160}, {587, 200}});
+  else if (!strcmp(k, "shatter")) toneSeq({{2200, 80}, {3000, 60}, {1500, 60}});
+  else if (!strcmp(k, "hold")) toneSeq({{70, 600}});
 }
-
-void startGame(int j) {
-  uint32_t now = millis(); g.phase = phaseOfGame(j); g.hint = 0; g.waitCue = true; g.afterCue = 100 + j;   // 100+j = "intro said"
-  vsayf(false, "v9_j%d_intro", j);
-  switch (j) {
-    case 1: g.cradle.begin(now); break;
-    case 2: g.lines = LinesCore(); break;
-    case 3: g.sonar = SonarCore(); g.sonar.playing = false; g.sonarLitHint = false; g.sonarFirstHint = -1; break;
-    case 4: g.wreck.begin(g.run); break;
-    case 5: g.code.clear(); g.code.lockUntil = 0; break;
-    case 6: break;
-    case 7: g.silence.begin(); g.j7Playing = false; break;
-    case 8: g.cross.begin(); break;
-    case 9: g.tru.begin(); break;
-    case 10: g.tx.begin(); break;
+// voice file for an engine "say": id, then the var values in key order (j2.h3 {j:3,p:5} -> "j2.h3-3-5"). Missing -> base id.
+void playSay(const v09e::Fx &f) {
+  char name[32]; snprintf(name, sizeof name, "%s", f.s);
+  for (int i = 0; i < f.nv; i++) { size_t n = strlen(name); snprintf(name + n, sizeof name - n, "-%s", f.vv[i]); }
+  if (f.nv > 0 && !voiceFileExists(name)) { Serial.printf("[v09] voix %s absente -> %s\n", name, f.s); snprintf(name, sizeof name, "%s", f.s); }
+  say(name); g.voices++;
+}
+void applyEffects() {
+  v09e::Fx fx[16]; int n;
+  while ((n = E.drain(fx, 16)) > 0) for (int i = 0; i < n; i++) {
+    const v09e::Fx &f = fx[i];
+    switch (f.t) {
+      case v09e::FX_SAY: playSay(f); break;
+      case v09e::FX_STOPVOICE: sayClear(); break;
+      case v09e::FX_TONE: toneOf(f.s); break;
+      case v09e::FX_NOTE: if (f.n >= 0 && f.n < 5) toneSeq({{v09::NOTE_HZ[f.n], 600}}); break;
+      case v09e::FX_PENALTY: Serial.printf("[v09] -%d s (total %d)\n", f.n, E.penalty); break;
+      case v09e::FX_HATCH: {
+        uint8_t trap = f.h == 'A' ? 0 : 1; bool open = trap == 0 ? E.hatchA : E.hatchB;
+        if (!strcmp(f.s, "open")) servo(trap, enl::SV_OPEN);
+        else if (!strcmp(f.s, "shake")) servo(trap, open ? enl::SV_WIGGLE_OPEN : enl::SV_SHAKE);   // an open trap only wiggles around OPEN
+        break;
+      }
+      case v09e::FX_PULSE: break;      // J5 beat: drawn by CYD 1 (Eye9 EF_HEART) and the bar; no sound in APP's sim either
+      case v09e::FX_BLINK: break;      // CYD 1 blink: Eye9 EF_BLINK from view().blinkAt
+      case v09e::FX_KEYSBACK: break;   // the sim springs the keys back; the real locks are turned back by the player
+      case v09e::FX_VIBE: break;       // vibration add-on: not approved, OFF
+    }
   }
-  Serial.printf("[v09] J%d\n", j);
-}
-// what starts once the intro (or a beat line) has been said
-void afterCueDone(uint8_t what) {
-  uint32_t now = millis();
-  if (what >= 101 && what <= 110) {
-    int j = what - 100;
-    if (j == 1) g.cradle.begin(now);
-    if (j == 3) g.sonar.begin(now);
-    if (j == 5) g.reactor.begin(now);
-    if (j == 7) { g.j7Playing = true; g.j7PlayT0 = now; }
-    return;
-  }
-  if (what == P_TWIST) { g.phase = P_TWIST; vsay("v9_twist"); g.waitCue = true; g.afterCue = P_J7; return; }
-  if (what == P_FAKECALL) { g.phase = P_FAKECALL; vsay("v9_fakecall"); g.fakeT0 = 0; g.fakePulled = false; return; }
-  if (what >= P_J1 && what <= P_J10) startGame(gameOf(what));
 }
 
-// ---------------- hints: CYD 2 "?" icon. Cost 0 / 15 / 30 s (HINT_COST). Each level once per game.
-void giveHint() {
-  int j = activeGame(); if (!j || g.hint >= 3) { audioTone(150, 60); return; }
-  int lvl = ++g.hint; g.hintsUsed++; g.remaining -= HINT_COST[lvl]; uint32_t now = millis();
-  vsayf(true, "v9_j%d_h%d", j, lvl);
-  if (j == 1 && lvl == 3) { char a[16]; snprintf(a, sizeof a, "lettre_%c", g.run.word1[0] + 32); vsay(a); snprintf(a, sizeof a, "lettre_%c", g.run.word1[1] + 32); vsay(a); }
-  if (j == 3 && lvl == 2) { g.sonarLitHint = true; g.sonar.startRound(now + 2500); }          // replay the round with lights
-  if (j == 3 && lvl == 3) g.sonarFirstHint = g.run.j3seq[g.sonar.round][0];                     // 1st note lit
-  if (j == 4 && lvl == 3) { g.wreck.mapUntil = now + 2000; }                                     // whole map 2 s
-  if (j == 5 && lvl == 3) { char a[16]; snprintf(a, sizeof a, "chiffre_%c", g.run.code5[0]); vsay(a); }
-  if (j == 8 && lvl == 3) g.cross.slow = true;
-  if (j == 9 && lvl == 2) g.tru.relight(now);
-  if (j == 10 && lvl == 3) { char a[16]; snprintf(a, sizeof a, "lettre_%c", g.run.word10[0] + 32); vsay(a); snprintf(a, sizeof a, "lettre_%c", g.run.word10[1] + 32); vsay(a); }
-  Serial.printf("[v09] indice %d (J%d) -%d s\n", lvl, j, HINT_COST[lvl]);
-}
-
-void startRun() {
-  uint32_t seed = esp_random(); g = Game(); g.run = makeRun(seed);
+// ---------------- run
+void startRun(uint32_t seed = 0, int8_t startAt = v09e::G_NONE) {
+  g.seed = seed ? seed : esp_random(); sayClear();
+  E.~Engine(); new (&E) v09e::Engine();   // reset in place (no big temporary on the loop stack)
+  if (!E.begin(g.seed, startAt)) { Serial.printf("[v09] graine %lu : puzzle impossible, autre graine\n", (unsigned long)g.seed); startRun(g.seed + 1, startAt); return; }
   for (int i = 0; i < 2; i++) servo(i, enl::SV_CLOSE);
-  g.prevLevers = s3b.in.levers; g.prevLocks = s3b.in.locks;
-  g.armWaitDown = s3b.in.levers & 1;
-  g.phase = P_BRIEF; vsay("v9_brief"); g.waitCue = true; g.afterCue = P_ARM;
-  Serial.printf("[v09] partie graine %lu (J1 ordre %d%d%d%d%d, code J5 %s, code J9 %s)\n", (unsigned long)seed, g.run.j1order[0], g.run.j1order[1], g.run.j1order[2], g.run.j1order[3], g.run.j1order[4], g.run.code5, g.run.code9);
-}
-void armUp() {
-  if (g.phase != P_BRIEF && g.phase != P_ARM) return;
-  sayClear(); g.waitCue = false; g.phase = P_CALIB; g.lastTick = millis(); audioTone(440, 150);
-  vsay("v9_arm"); vsay("v9_calib");   // "You woke me..." then "Set all five knobs to A, then press one."
+  for (int j = 0; j < 5; j++) g.jackPort[j] = -1;
+  g.armWaitDown = s3b.in.levers & 1; g.endSeenAt = 0;
+  // cables already in when the run starts: tell the engine (no game listens yet)
+  if (s3b.init) for (int p = 0; p < 5; p++) { int j = s3b.in.plug[p]; if (j >= 0 && j < 5) { g.jackPort[j] = p; E.evJackIn(j, p, nowMs()); } }
+  for (int k = 0; k < 2; k++) E.evKey(k, s3b.in.locks & (1 << k), nowMs());
+  if (s3b.in.levers & 2) E.evTxOn(nowMs());
+  applyEffects();
+  char c5[5], c9[5]; v09e::j5CodeOf(E.P, c5); v09e::j9CodeOf(E.P, c9);
+  Serial.printf("[v09] partie graine %lu : J2 %d%d%d%d%d, J5 %s, J9 %s, J7 %d%d%d%d%d\n", (unsigned long)g.seed, E.P.j2counts[0], E.P.j2counts[1], E.P.j2counts[2], E.P.j2counts[3], E.P.j2counts[4], c5, c9,
+                E.P.j7order[0] + 1, E.P.j7order[1] + 1, E.P.j7order[2] + 1, E.P.j7order[3] + 1, E.P.j7order[4] + 1);
 }
 
 // ---------------- 2nd S3 inputs
-void keypadKey(char k) {
-  int j = activeGame(); if (j != 5 && !(j == 9 && g.tru.ph == TrueCore::TYPE)) return;
-  Code4 &c = j == 5 ? g.code : g.tru.code; const char *want = j == 5 ? g.run.code5 : g.run.code9;
-  switch (c.key(millis(), k, want)) {
-    case Code4::LOCKED: audioTone(120, 80); break;
-    case Code4::DIGIT: audioTone(1200, 25); break;
-    case Code4::CLEARED: audioTone(600, 40); break;
-    case Code4::RIGHT: solved(j); break;
-    case Code4::WRONG: bad(PEN_S); if (j == 5) servo(0, enl::SV_SHAKE); break;
-    default: break;
-  }
-}
 void onS3bIn(const enl::S3bIn &in) {
-  enl::S3bIn old = s3b.in; s3b.in = in; s3b.at = millis();
+  enl::S3bIn old = s3b.in; s3b.in = in; s3b.at = millis(); long now = nowMs();
   int nk = s3b.keys.take(in.bootId, in.keySeq); s3b.touches.take(in.bootId, in.touchSeq);
-  if (!s3b.init) { s3b.init = true; g.prevLevers = in.levers; g.prevLocks = in.locks; g.armWaitDown = in.levers & 1; return; }
+  if (!s3b.init) { s3b.init = true; g.armWaitDown = in.levers & 1; old = in; for (int k = 0; k < 2; k++) E.evKey(k, in.locks & (1 << k), now); if (in.levers & 2) E.evTxOn(now); }
   if (s3b.keys.rebooted) { s3b.keys.rebooted = s3b.touches.rebooted = false; old = in; Serial.println("[s3b] redemarrage detecte"); }
-  for (int i = 4 - nk; i < 4; i++) keypadKey(in.keys[i]);
-  uint8_t up = in.levers & ~old.levers;
+  for (int i = 4 - nk; i < 4; i++) E.evKeypad(in.keys[i], now);
   if (!(in.levers & 1)) g.armWaitDown = false;
-  if ((up & 1) && !g.armWaitDown) armUp();
-  if (up & 2) {   // TRANSMIT
-    if (activeGame() == 10) { if (g.tx.transmit() == TransmitCore::WIN) solved(10); else { audioTone(200, 120); vsay("v9_j10_hold", true); } }
-    else if (g.phase == P_FAKECALL) { if (!g.fakePulled) { g.fakePulled = true; bad(TX_EARLY_S, nullptr); vsay("v9_fakecall_pulled", true); g.waitCue = true; g.afterCue = P_J8; } }
-    else if (gameOf(g.phase) || g.phase == P_CALIB || g.phase == P_TWIST) { bad(TX_EARLY_S); vsay("v9_tx_early", true); }
+  uint8_t up = in.levers & ~old.levers, down = old.levers & ~in.levers;
+  if ((up & 1) && !g.armWaitDown) E.evArmOn(now);
+  if (up & 2) E.evTxOn(now);
+  if (down & 2) E.evTxOff(now);
+  for (int k = 0; k < 2; k++) if ((in.locks ^ old.locks) & (1 << k)) E.evKey(k, in.locks & (1 << k), now);
+  // cables: plug[port] = jack -> jackPort[jack] = port. An ambiguous reading (-2) waits for the next packet.
+  bool amb = false; int8_t nj[5] = {-1, -1, -1, -1, -1};
+  for (int p = 0; p < 5; p++) { int j = in.plug[p]; if (j == -2) amb = true; else if (j >= 0 && j < 5) nj[j] = p; }
+  if (!amb) for (int j = 0; j < 5; j++) if (nj[j] != g.jackPort[j]) {
+    if (g.jackPort[j] >= 0) E.evJackOut(j, now);
+    if (nj[j] >= 0) E.evJackIn(j, nj[j], now);
+    g.jackPort[j] = nj[j];
   }
-  // locks (J8)
-  uint8_t turned = in.locks & ~old.locks;
-  if (activeGame() == 8) for (int k = 0; k < 2; k++) if (turned & (1 << k)) {
-    switch (g.cross.key(g.run, k, millis())) {
-      case CrossCore::TOO_EARLY: bad(PEN_S, "v9_j8_early"); break;   // spec: trap shakes; both traps are OPEN here: no shake (it would close them)
-      case CrossCore::NOT_TOGETHER: bad(PEN_S, "v9_j8_apart"); break;
-      case CrossCore::TURN_OK: g.okUntil = millis() + 700; audioTone(990, 200); break;
-      case CrossCore::SOLVED: solved(8); break;
-      default: break;
-    }
-  }
-  // cables
-  if (memcmp(old.plug, in.plug, 5)) {
-    if (activeGame() == 2) {
-      switch (g.lines.update(g.run, in.plug)) {
-        case LinesCore::WRONG: g.redUntil = millis() + 700; audioTone(160, 200); break;
-        case LinesCore::PROGRESS: audioTone(660, 60); break;
-        case LinesCore::SOLVED: solved(2); break;
-        default: break;
-      }
-    } else if (activeGame() == 7) {
-      switch (g.silence.update(g.run, in.plug)) {
-        case SilenceCore::CUT_OK: audioTone(500, 80); g.blinkUntil = millis() + 250; break;
-        case SilenceCore::WRONG: g.redUntil = millis() + 700; audioTone(160, 250); vsay("v9_j7_wrong"); break;
-        case SilenceCore::REARMED: audioTone(700, 60); break;
-        case SilenceCore::SOLVED: solved(7); break;
-        default: break;
-      }
-    } else audioTone(520, 20);
-  }
+  applyEffects();
 }
 
-// ---------------- touch (CYD 2 gestures, CYD 1 pupil tap). Each event is sent 3 times: dedupe by (source, seq).
+// ---------------- touch: CYD 2 gestures, CYD 1 pupil tap. Each event is sent 3 times: dedupe by (source, seq).
 void onTouch9(uint8_t from, const enl::Touch9 &t) {
   if (from > 4) return;
   if (g.touchSeqInit[from] && t.seq == g.lastTouchSeq[from]) return;
-  g.touchSeqInit[from] = true; g.lastTouchSeq[from] = t.seq; uint32_t now = millis();
-  if (from == enl::CYD1) {   // optional: tap the pupil -> blink + one taunt, at most every 20 s
-    if (t.kind == enl::T_TAP && now - g.eyeTapAt > 20000 && audioIdle() && g.phase != P_WIN && g.phase != P_LOSE) { g.eyeTapAt = now; g.blinkUntil = now + 250; vsay("v9_eye_tap"); }
-    return;
+  g.touchSeqInit[from] = true; g.lastTouchSeq[from] = t.seq; long now = nowMs();
+  if (from == enl::CYD1) { if (t.kind == enl::T_TAP) E.evTouch1Tap(t.x, t.y, now); }
+  else if (from == enl::CYD2) {
+    switch (t.kind) {
+      case enl::T_TAP: E.gestureTap(t.x, t.y, now); break;
+      case enl::T_HINT: { v09::Rect r = v09::hintIcon(); E.gestureTap(r.x + r.w / 2, r.y + r.h / 2, now); break; }
+      case enl::T_HOLD_START: E.gestureHold(t.x, t.y, true, now); break;
+      case enl::T_HOLD_END: E.gestureHold(t.x, t.y, false, now); break;
+      case enl::T_STROKE: E.gestureStroke(t.x, t.y, t.x1, t.y1, now); break;
+    }
   }
-  if (from != enl::CYD2) return;
-  if (t.kind == enl::T_HINT) { giveHint(); return; }
-  if (activeGame() == 8 && t.kind == enl::T_STROKE) {
-    CrossCore::Ev e = g.cross.stroke(t.vertical, now); audioTone(t.vertical ? 700 : 900, 80);
-    if (e == CrossCore::TRACED) { vsay("v9_j8_core"); }
-  }
-  if (activeGame() == 9 && t.kind == enl::T_TAP) {
-    int slot = digitSlotAt(t.x, t.y);
-    TrueCore::Ev e = g.tru.tapSlot(g.run, slot, now);
-    if (e == TrueCore::FAKE_GONE) { audioTone(1400, 150); }
-    else if (e == TrueCore::REAL_TAPPED) bad(PEN_S);
-  }
-  if (activeGame() == 10 && (t.kind == enl::T_HOLD_START || t.kind == enl::T_HOLD_END)) {
-    TransmitCore::Ev e = g.tx.hold(t.kind == enl::T_HOLD_START);
-    if (e == TransmitCore::HOLD_OK) audioTone(300, 400);
-    if (e == TransmitCore::HOLD_LOST) { audioTone(150, 200); vsay("v9_j10_lost", true); }
-  }
+  applyEffects();
 }
 void onTouch(uint8_t, const enl::Touch &) {}   // v2 touch: unused in v0.9
 
 // ---------------- main tick
 void gameTick() {
-  uint32_t now = millis(); hwPollButtons();
-  if (g.phase == P_BENCH) return;
-  if (g.waitCue && audioIdle()) { g.waitCue = false; uint8_t w = g.afterCue; g.afterCue = 0; if (w == P_ARM) { g.phase = P_ARM; vsay("v9_arm_cue"); } else afterCueDone(w); }
-  bool clock = g.phase == P_CALIB || g.phase == P_TWIST || g.phase == P_FAKECALL || gameOf(g.phase);
-  if (clock) {
-    g.remaining -= (now - g.lastTick) / 1000.0f; g.lastTick = now;
-    if (g.remaining <= 0) { g.remaining = 0; lose(); return; }
-  } else g.lastTick = now;
-  int j = activeGame();
-  // knobs
-  for (int i = 0; i < 5; i++) { int d = encDelta(i); if (d) { g.kn.turn(i, d); if (j || g.phase == P_CALIB) audioTone(1800, 4); } }   // always tracked: relative encoders
-  bool press[5]; for (int i = 0; i < 5; i++) press[i] = btnTake(btnEnc[i]);
-  if (g.phase == P_CALIB && (press[0] || press[1] || press[2] || press[3] || press[4])) {   // spec: all knobs on A, press any knob
-    g.kn.calibrateAllA(); audioTone(990, 120); startGame(1); }
-  if (j == 1 && press[4]) { if (g.cradle.validate(g.run, g.kn) == CradleCore::OK) solved(1); else { g.greenMask = g.cradle.lastMask; g.greenMaskUntil = now + 2000; bad(PEN_S); } }
-  if (j == 3) for (int i = 0; i < 5; i++) if (press[i]) {
-    audioTone(SONAR_HZ[i], 300); g.noteBar = i; g.noteUntil = now + 300;
-    switch (g.sonar.press(g.run, i, now)) {
-      case SonarCore::WRONG: audioTone(90, 400); g.koUntil = now + 600; g.errors++; break;   // spec: low beep, round restarts (no time penalty)
-      case SonarCore::ROUND_DONE: g.sonarLitHint = false; g.sonarFirstHint = -1; vsay("v9_j3_round2"); break;
-      case SonarCore::SOLVED: solved(3); break;
-      default: break;
-    }
+  hwPollButtons(); toneTick();
+  if (g.phase == PH_BENCH) return;
+  long now = nowMs();
+  for (int i = 0; i < 5; i++) { int d = encDelta(i) * ENC_DIR; while (d > 0) { E.evEncTurn(i, 1, now); d--; } while (d < 0) { E.evEncTurn(i, -1, now); d++; } }
+  for (int i = 0; i < 5; i++) if (btnTake(btnEnc[i])) E.evEncPress(i, now);
+  int jd = joyEvent(); if (jd >= 0) E.evJoyDir(jd, now);
+  bool jp = btnTake(btnJoy);
+  if (jp) { if (E.phase == v09e::PH_IDLE) E.evStart(now); else E.evJoyPress(now); }
+  applyEffects();   // queue the lines said by these events BEFORE asking if the voice queue is empty
+  if (E.voicePending > 0 && audioIdle()) while (E.voicePending > 0) E.evVoiceDone(now);   // queue empty = every queued line ended
+  E.tick(now);
+  applyEffects();
+  if (E.phase == v09e::PH_WON || E.phase == v09e::PH_LOST) {
+    if (!g.endSeenAt) { g.endSeenAt = millis(); Serial.printf("[v09] FIN : %s, %ld s, %d indices, penalites %d s\n", E.phase == v09e::PH_WON ? "victoire" : "echappee", (E.endElapsed + 999) / 1000, E.hintsUsed, E.penalty); }
+    if (millis() - g.endSeenAt > 3000 && audioIdle() && (jp || millis() - g.endSeenAt > 90000)) startRun();
   }
-  if (j == 6 && press[4]) { if (SourceCore::solved(g.run, g.kn)) solved(6); else bad(PEN_S); }
-  if (j == 7) for (int i = 0; i < 5; i++) if (press[i]) { audioTone(SONAR_HZ[i], 300); }   // tuning fork
-  if (j == 10 && press[4] && g.tx.ph == TransmitCore::SPELL) {
-    if (g.tx.validate(g.run, g.kn) == TransmitCore::SPELL_OK) { audioTone(880, 150); vsay("v9_j10_hold_cue"); } else bad(PEN_S);
-  }
-  // joystick
-  int jd = joyEvent(); bool jp = btnTake(btnJoy);
-  if (j == 4) {
-    if (jd >= 0) { if (g.wreck.move(g.run, jd)) audioTone(400, 15); else audioTone(120, 40); if (g.wreck.done(g.run)) solved(4); }
-    if (jp) { if (g.wreck.flash(now)) { g.remaining -= MAP_FLASH_S; audioTone(2000, 60); } else audioTone(150, 80); }
-  }
-  if (j == 7 && jp && !g.j7Playing) { g.remaining -= REPLAY_S; g.j7Playing = true; g.j7PlayT0 = now; }
-  if ((g.phase == P_WIN || g.phase == P_LOSE) && (jp || now - g.endAt > 60000) && audioIdle()) startRun();
-  // J3 sonar pings
-  if (j == 3) { int p = g.sonar.pingNow(g.run, now); static int lastP = -1; if (p >= 0 && p != lastP) audioTone(SONAR_HZ[p], SonarCore::PING_MS - 50); lastP = p; }
-  // J7: 5 pings once (bars off)
-  if (j == 7 && g.j7Playing) {
-    uint32_t t = now - g.j7PlayT0, per = 1050; int k = t / per; static int lastK = -1;
-    if (k >= 5) { g.j7Playing = false; lastK = -1; }
-    else if (k != lastK && t % per < 700) { lastK = k; audioTone(SONAR_HZ[g.run.j7seq[k]], 650); }
-  }
-  if (j == 8) g.cross.tick(now, s3b.in.locks);
-  if (j == 9) g.tru.tick(now);
-  if (g.phase == P_FAKECALL && audioIdle() && !g.fakePulled) { if (!g.fakeT0) g.fakeT0 = now; if (now - g.fakeT0 > 8000) startGame(8); }
 }
 
-// ---------------- render: bars, TM1637, eye, CYD 2
-static const uint32_t TEAL = 0x14C9A8;
+// ---------------- render: bars, TM1637, CYD 1, CYD 2 (all from the engine's view)
 void barFill(int b, uint32_t rgb, float lvl, int n = 8) { for (int i = 0; i < n && i < 8; i++) ledSet(b, i, rgb, lvl); }
 void renderLeds() {
-  uint32_t now = millis(); ledClear(); ledCap = now < g.shakeUntil ? 77 : 255; int j = gameOf(g.phase); const Run &R = g.run;
-  if (g.phase == P_BRIEF || g.phase == P_ARM || g.phase == P_IDLE) { int k = (now / 900) % 5; barFill(k, 0x3D8BFF, 0.25f + 0.25f * sinf(now / 150.0f)); }
-  else if (g.phase == P_CALIB) { for (int b = 0; b < 5; b++) barFill(b, 0xFFFFFF, 0.15f); }
-  else if (j == 1) { int k = g.cradle.current(R, now); if (k >= 0) barFill(k, TEAL, 1); if (now < g.greenMaskUntil) for (int b = 0; b < 5; b++) if (g.greenMask & (1 << b)) barFill(b, 0x22C55E, 1); }
-  else if (j == 2) { for (int b = 0; b < 5; b++) { if (g.lines.okMask & (1 << b)) barFill(b, COL_RGB[R.j2port[b]], 0.8f); else barFill(b, 0xFFFFFF, 0.5f, R.j2port[b] + 1); }
-    if (now < g.redUntil && g.lines.wrongJack >= 0 && (now / 120) % 2) barFill(g.lines.wrongJack, 0xE53935, 1); }
-  else if (j == 3) { int p = g.sonar.pingNow(R, now); bool lit = g.sonar.lit() || g.sonarLitHint; if (p >= 0 && lit) barFill(p, COL_RGB[p], 1);
-    if (g.sonarFirstHint >= 0 && !g.sonar.playing && g.sonar.idx == 0) barFill(g.sonarFirstHint, COL_RGB[g.sonarFirstHint], 0.4f);
-    if (now < g.noteUntil && g.noteBar >= 0 && g.sonar.lit()) barFill(g.noteBar, COL_RGB[g.noteBar], 0.7f); }
-  else if (j == 5) { uint8_t c; int b = g.reactor.litBar(R, now, c); if (b >= 0 && audioIdle()) barFill(b, COL_RGB[c], 0.8f); }
-  else if (j == 6) { for (int k = 0; k < 5; k++) { int lv = SourceCore::level(R, g.kn, k); if (lv < 0) { for (int i = 0; i < 8; i++) if (esp_random() % 100 < 30) ledSet(k, i, 0x14C9A8, 0.3f); } else barFill(k, lv == 8 ? 0x22C55E : TEAL, 0.6f, lv); } }
-  else if (j == 7) { if (g.silence.needReplug) for (int b = 0; b < 5; b++) if (s3b.in.plug[R.j2port[b]] != b) barFill(b, 0xE53935, 0.3f + 0.3f * ((now / 300) % 2)); }
-  else if (j == 8 && g.cross.ph == CrossCore::SPIN) { int32_t d = abs(g.cross.toCross(R, now)); float lv = d > 1500 ? 0.05f : 0.05f + 0.6f * (1500 - d) / 1500.0f; uint32_t c = g.cross.inWindow(R, now) ? 0x22C55E : TEAL; for (int b = 0; b < 5; b++) barFill(b, c, lv); }
-  else if (j == 9 && g.tru.ph == TrueCore::TYPE) { for (int b = 0; b < 4; b++) if (g.tru.barsOn & (1 << b)) barFill(b, COL_RGB[R.j9barCol[b]], 0.8f); }
-  else if (j == 10) { int n = g.tx.ph == TransmitCore::SPELL ? 0 : g.tx.ph == TransmitCore::HOLD ? 1 : 2; for (int b = 0; b < n; b++) barFill(b, TEAL, 0.8f); if (g.tx.holding) barFill(2, 0xE53935, 0.4f + 0.4f * ((now / 150) % 2)); }
-  else if (g.phase == P_WIN) { float lv = now - g.endAt < 6000 ? 1.0f - (now - g.endAt) / 6000.0f : 0; for (int b = 0; b < 5; b++) barFill(b, TEAL, lv); }
-  else if (g.phase == P_LOSE) { for (int b = 0; b < 5; b++) barFill(b, 0xFFFFFF, 0.5f); }   // spec: all white (capped: 40 LEDs)
-  if (now < g.okUntil && j != 2) for (int k = 0; k < 40; k += 3) ledSet(k / 8, k % 8, 0x22C55E, 1);
-  if (now < g.koUntil && j != 5) for (int k = 1; k < 40; k += 3) ledSet(k / 8, k % 8, 0xE53935, 1);
+  uint32_t now = millis(); ledClear(); ledCap = now < g.shakeUntil ? 77 : 255;
+  v09e::View V; E.view(nowMs(), V);
+  for (int b = 0; b < 5; b++) if (V.bars[b].n && V.bars[b].c) barFill(b, v09e::COLOUR_RGB[V.bars[b].c], 0.8f, V.bars[b].n);
   ledShow();
 }
 void renderTm() {
   static uint32_t last = 0; uint32_t now = millis(); if (now - last < 100) return; last = now;
-  int sec = (int)ceilf(g.remaining);
-  if (g.phase == P_BRIEF || g.phase == P_ARM || g.phase == P_IDLE) tmTime(TIME_S, true);
-  else if (g.phase == P_WIN) tmTime(sec, true);                       // frozen
-  else if (g.phase == P_LOSE) tmTime(0, (now / 300) % 2);
-  else tmTime(sec, (now / 500) % 2 == 0, sec <= 30 && (now / 250) % 2);
+  v09e::View V; E.view(nowMs(), V);
+  int sec = (V.tm[0] - '0') * 600 + (V.tm[1] - '0') * 60 + (V.tm[3] - '0') * 10 + (V.tm[4] - '0');
+  tmTime(sec, V.tmColon, V.tmBlink && (now / 250) % 2);
 }
 void sendEye() {
-  enl::Eye9 e = {}; uint32_t now = millis(); int j = gameOf(g.phase); const Run &R = g.run;
-  e.state = eyeStateFor(g.phase, now < g.koUntil); e.shape = SH_EYE; e.level = voiceLevel; e.crossPhaseMs = 0xFFFF;
-  if (now < g.blinkUntil) e.flags |= enl::EF_BLINK;
-  if (j == 1) { int k = g.cradle.current(R, now); if (k >= 0) { e.shape = SH_LETTER; e.letter = R.word1[k]; e.letterCol = C_TEAL; } }
-  if (j == 3) { e.shape = SH_SONAR; e.sonarDots = g.sonar.idx + 4 * g.sonar.round; e.sonarTotal = 8; if (g.sonar.pingNow(g.run, now) >= 0) e.flags |= enl::EF_PING; }
-  if (j == 4) { gazeVec(g.wreck.gaze(R), e.gazeX, e.gazeY); }
-  if (j == 5) e.flags |= enl::EF_HEART;
-  if (j == 6) { e.shape = SH_COLUMNS; for (int k = 0; k < 5; k++) { int lv = SourceCore::level(R, g.kn, k); e.col[k] = lv < 0 ? esp_random() % 9 : lv; e.colTarget[k] = lv < 0 ? 0xFF : 8; } }
-  if (j == 8 && g.cross.ph == CrossCore::SPIN && (int32_t)(now - g.cross.t0) >= 0) { e.shape = SH_CROSS; e.flags |= enl::EF_ARROW; e.crossPeriodMs = g.cross.period(R); e.crossPhaseMs = (now - g.cross.t0) % e.crossPeriodMs; }
-  if (j == 9) { e.shape = SH_TWIN; e.flags |= enl::EF_APPROACH; }
-  if (j == 10) { e.shape = SH_TWIN; e.flags |= enl::EF_FUSED; if (g.tx.holding) e.flags |= enl::EF_TREMBLE; }
-  if (g.phase == P_FAKECALL || g.phase == P_TWIST) e.flags |= enl::EF_TREMBLE;
+  enl::Eye9 e = {}; long now = nowMs(); v09e::View V; E.view(now, V);
+  e.state = v09::eyeStateOfMood(V.mood, E.eye2); e.level = voiceLevel; e.crossPhaseMs = 0xFFFF;
+  e.gazeX = V.lookX100; e.gazeY = V.lookY100;
+  if (now - V.blinkAt < 200 && V.blinkAt > 0) e.flags |= enl::EF_BLINK;
+  if (V.tremble) e.flags |= enl::EF_TREMBLE;
+  if (V.beat) e.flags |= enl::EF_HEART;
+  switch (V.m1) {
+    case v09e::M1_OFF: e.shape = v09::SH_OFF; break;
+    case v09e::M1_LETTER: e.shape = v09::SH_LETTER; e.letter = V.ch ? V.ch : ' '; e.letterCol = v09::C_TEAL; break;
+    case v09e::M1_SONAR: e.shape = v09::SH_SONAR; for (int i = 0; i < V.nBlips; i++) if (V.blipAge100[i] < 20) e.flags |= enl::EF_PING; break;
+    case v09e::M1_EQ:     // APP: knob level vs target + noise ; CYD 1 draws 0..8 high columns
+      e.shape = v09::SH_COLUMNS;
+      for (int k = 0; k < 5; k++) {
+        if (V.eqTarget[k] == 0xFF) { int top = 1 + V.noise1000 * 7 / 1000; e.col[k] = esp_random() % (top + 1); e.colTarget[k] = 0xFF; }
+        else { int d = abs(V.eqLvl[k] - V.eqTarget[k]); if (d > 10) d = 20 - d; e.col[k] = d >= 8 ? 0 : 8 - d; e.colTarget[k] = 8; }
+      }
+      break;
+    case v09e::M1_CROSS: e.shape = v09::SH_CROSS; e.crossPeriodMs = E.g.period; e.crossPhaseMs = (uint16_t)((now - E.g.phase0) % E.g.period); break;
+    default: e.shape = V.twin ? v09::SH_TWIN : v09::SH_EYE; if (V.twin && E.game == v09e::G_J10) e.flags |= enl::EF_APPROACH; break;
+  }
   L.send(enl::CYD1, enl::EYE9, &e, sizeof e);
 }
 void sendCyd2() {
-  enl::Cyd2v9 c = {}; uint32_t now = millis(); int j = gameOf(g.phase); const Run &R = g.run;
-  c.phase = g.phase; c.eyeState = eyeStateFor(g.phase, now < g.koUntil); c.timeLeft = (uint16_t)std::max(0, (int)g.remaining);
-  if (j) c.flags |= enl::DF_HINT_ICON; if (now < g.koUntil) c.flags |= enl::DF_ERR; if (now < g.okUntil) c.flags |= enl::DF_OK;
-  for (int i = 0; i < 5; i++) c.letters[i] = g.kn.letter(i);
-  if (g.phase == P_BRIEF || g.phase == P_ARM) c.view = enl::V_ARM;
-  else if (g.phase == P_CALIB) c.view = enl::V_CALIB;
-  else if (now < g.fragUntil && g.fragIdx >= 0) { c.view = enl::V_FRAG; c.digit[0] = R.frag[g.fragIdx]; c.digitCol[0] = g.fragIdx; }
-  else if (j == 1 || j == 6 || (j == 10 && g.tx.ph == TransmitCore::SPELL)) { c.view = enl::V_LETTERS; if (j == 1 && now < g.greenMaskUntil) for (int i = 0; i < 5; i++) c.marks[i] = g.greenMask & (1 << i) ? 1 : 0; }
-  else if (j == 2) { c.view = enl::V_RINGS; for (int b = 0; b < 5; b++) c.marks[b] = g.lines.okMask & (1 << b) ? R.j2port[b] + 1 : 0; }
-  else if (j == 3) { c.view = enl::V_DOTS; c.dots = g.sonar.idx; c.dotsTotal = 4; }
-  else if (j == 4) { c.view = enl::V_MAZE; c.mazeN = 7; c.px = g.wreck.x; c.py = g.wreck.y; c.gx = R.maze.gx; c.gy = R.maze.gy; c.fog = now < g.wreck.mapUntil ? 0 : 1;
-    for (int y = 0; y < 7; y++) for (int x = 0; x < 7; x++) c.walls[y * 7 + x] = R.maze.w[y][x]; }
-  else if (j == 5) { c.view = enl::V_CODE; memcpy(c.typed, g.code.typed, 5); c.nTyped = g.code.n; if (now < g.code.lockUntil) c.flags |= enl::DF_LOCKED; }
-  else if (j == 7 || g.phase == P_TWIST || g.phase == P_FAKECALL) c.view = enl::V_EYE2;
-  else if (j == 8) { if (g.cross.ph == CrossCore::TRACE) { c.view = enl::V_TRACE; c.marks[0] = g.cross.gotV; c.marks[1] = g.cross.gotH; } else { c.view = enl::V_DOTS; c.dots = g.cross.turn; c.dotsTotal = 3; } }
-  else if (j == 9) { c.view = enl::V_DIGITS; for (int s = 0; s < 5; s++) { int k = R.j9slot[s]; bool gone = k == 4 && g.tru.ph != TrueCore::FIND_FAKE; c.digit[s] = gone ? 0xFF : k == 4 ? R.fake9 : R.frag[k]; c.digitCol[s] = k == 4 ? C_YELLOW : k; }
-    memcpy(c.typed, g.tru.code.typed, 5); c.nTyped = g.tru.code.n; if (now < g.tru.code.lockUntil) c.flags |= enl::DF_LOCKED; }
-  else if (j == 10) { c.view = enl::V_EYE2; if (g.tx.holding) c.flags |= enl::DF_HOLDING; }
-  else if (g.phase == P_WIN) { c.view = enl::V_END; c.hints = g.hintsUsed; c.timeUsed = g.timeUsed; }
-  else if (g.phase == P_LOSE) { c.view = enl::V_LOSE; c.hints = g.hintsUsed; c.timeUsed = TIME_S; }
+  enl::Cyd2v9 c = {}; long now = nowMs(); v09e::View V; E.view(now, V);
+  c.phase = E.phase; c.eyeState = v09::eyeStateOfMood(V.mood, E.eye2); c.timeLeft = (uint16_t)max(0L, E.timeLeftMs(now) / 1000);
+  if (V.hint) c.flags |= enl::DF_HINT_ICON;
+  memcpy(c.letters, V.letters, 6);
+  switch (V.m2) {
+    case v09e::M2_START: c.view = enl::V_ARM; break;
+    case v09e::M2_CAL: c.view = enl::V_CALIB; if (V.calDone) for (int i = 0; i < 5; i++) c.marks[i] = 1; break;
+    case v09e::M2_LETTERS: c.view = enl::V_LETTERS;
+      if (E.game == v09e::G_J1 && now < E.g.fbUntil) for (int i = 0; i < 5; i++) c.marks[i] = E.g.fb[i] ? 1 : 2; break;
+    case v09e::M2_RINGS: c.view = enl::V_RINGS; for (int j = 0; j < 5; j++) c.marks[j] = V.fill[j] ? v09::colOfEngine(V.fill[j]) + 1 : 0; break;
+    case v09e::M2_DOTS: c.view = enl::V_DOTS; c.dots = V.dotsFilled; c.dotsTotal = V.dotsN; break;
+    case v09e::M2_MAZE: case v09e::M2_MAP: {
+      c.view = enl::V_MAZE; c.mazeN = 7; c.fog = V.m2 == v09e::M2_MAZE; c.px = V.pos % 7; c.py = V.pos / 7; c.gx = V.exitCell % 7; c.gy = V.exitCell / 7;
+      for (int i = 0; i < 49; i++) c.walls[i] = ~E.P.j4.cells[i] & 15;   // engine bits = open passage ; CYD 2 draws walls
+      break;
+    }
+    case v09e::M2_BOXES: c.view = enl::V_CODE; memcpy(c.typed, V.entry, 5); c.nTyped = V.entryLen; if (V.locked) c.flags |= enl::DF_LOCKED; break;
+    case v09e::M2_DIGITS: c.view = enl::V_DIGITS;
+      for (int s = 0; s < 5; s++) { c.digit[s] = V.digits[s].gone ? 0xFF : V.digits[s].d; c.digitCol[s] = v09::colOfEngine(V.digits[s].c); c.marks[s] = V.digits[s].red ? 2 : 0; }
+      if (V.digitsCode) { c.nTyped = V.entryLen; memset(c.typed, '*', 4); } break;
+    case v09e::M2_EYE2: c.view = enl::V_EYE2; if (V.pupil) c.flags |= enl::DF_PUPIL; if (V.holding) c.flags |= enl::DF_HOLDING; if (V.sealWait) c.flags |= enl::DF_SEAL; break;
+    case v09e::M2_TRACE: c.view = enl::V_TRACE; c.marks[0] = V.gotV; c.marks[1] = V.gotH; break;
+    case v09e::M2_FRAG: c.view = enl::V_FRAG; c.digit[0] = V.fragDigit; c.digitCol[0] = v09::colOfEngine(V.fragColour); break;
+    case v09e::M2_END: c.view = V.won ? enl::V_END : enl::V_LOSE; c.hints = V.bulbs; c.timeUsed = (uint16_t)((E.endElapsed + 999) / 1000); break;
+    default: c.view = enl::V_BLANK; break;
+  }
   L.send(enl::CYD2, enl::CYD2_V9, &c, sizeof c);
 }

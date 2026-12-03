@@ -1,4 +1,4 @@
-// eye09.h — CYD 1 v0.9 eye (lid). Hub sends enl::Eye9 every 50 ms (docs/v09-firmware-protocol.md §3).
+// eye09.h — CYD 1 v0.9 eye (lid). Hub sends enl::Eye9 every 50 ms, built from APP's engine view (docs/v09-firmware-protocol.md §3).
 // Drawn into an off-screen 200×160 canvas (64 KB) pushed in one go -> no flicker, ~20 fps. If the canvas cannot be
 // allocated, falls back to drawing straight on the screen (flicker, logged). Screen text: letters only (spec: no sentences).
 // UNTESTED on the board: frame rate, heap and colours must be checked at the first flash (serial EYE prints fps + heap).
@@ -88,6 +88,7 @@ void frame() {
     case SH_SONAR: drawSonar(); break;
     case SH_COLUMNS: drawColumns(); break;
     case SH_CROSS: drawCross(); break;
+    case SH_OFF: break;   // APP: eye off (crystal add-on, before the brief)
     case SH_TWIN: {   // second eye: approaches (J9), fused (J10)
       int d = (e9.flags & enl::EF_FUSED) ? 18 : 48 - (int)(10 * sinf(now / 900.0f));
       Look l2 = lookFor(E_SECOND, e9.level); if (e9.flags & enl::EF_TREMBLE) l2.tremble = 3;
@@ -125,12 +126,12 @@ void loop() {
     if (cydCommonMsg(m)) { tft.fillScreen(0); continue; }
     if (m.h.type == enl::EYE9 && m.len >= (int)sizeof(enl::Eye9)) { memcpy(&e9, m.data, sizeof e9); e9At = millis(); }
   }
-  // optional pupil tap (spec "facultatif"): a tap near the eye centre -> hub (blink + taunt, rate-limited by the hub)
+  // optional pupil tap (spec "facultatif"): a tap near the eye centre -> hub engine (r 50 around 160,120: blink + taunt, max 1 per 20 s)
   int x = 0, y = 0; bool t = touchXY9(x, y);
   v09::Gesture::Out o = ges.sample(t, x, y, millis());
   if (o.k == v09::Gesture::G_TAP || o.k == v09::Gesture::G_HINT) {
     int dx = o.x - 160, dy = o.y - 120;
-    if (dx * dx + dy * dy <= 80 * 80) { enl::Touch9 t9 = {enl::T_TAP, 0, ++tapSeq, 0, (int16_t)o.x, (int16_t)o.y, 0}; for (int i = 0; i < 3; i++) L.send(enl::HUB, enl::TOUCH9, &t9, sizeof t9); blinkUntil = millis() + 150; }
+    if (dx * dx + dy * dy <= 80 * 80) { enl::Touch9 t9 = {enl::T_TAP, ++tapSeq, {0, 0}, (int16_t)o.x, (int16_t)o.y, (int16_t)o.x, (int16_t)o.y}; for (int i = 0; i < 3; i++) L.send(enl::HUB, enl::TOUCH9, &t9, sizeof t9); blinkUntil = millis() + 150; }
   }
   static uint32_t tf = 0; if (millis() - tf >= 50) { tf = millis(); frame(); }
   static uint32_t tl = 0; if (millis() - tl > 1000) { tl = millis(); rgb(0, 0, !(lastHub && millis() - lastHub < 3000)); }

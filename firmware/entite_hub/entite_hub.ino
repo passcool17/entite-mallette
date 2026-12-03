@@ -13,7 +13,7 @@
 
 enl::Link L;
 #if ENTITE_V09
-#define ENTITE_V09_HELP ", SKIP j (v0.9)"
+#define ENTITE_V09_HELP ", SKIP j|CALL (v0.9)"
 #else
 #define ENTITE_V09_HELP ""
 #endif
@@ -39,10 +39,15 @@ void serialCmd() {
     if (u == "TEST") runBench();
     else if (u == "TESTALL") benchAll();
 #if ENTITE_V09
-    else if (u.startsWith("SEED ")) { uint32_t s = strtoul(u.c_str() + 5, nullptr, 10); startRun(); g.run = makeRun(s); Serial.printf("[v09] graine %lu, J5 %s, J9 %s\n", (unsigned long)s, g.run.code5, g.run.code9); }
-    else if (u == "STATE") Serial.printf("v09 phase %d (J%d) reste %.0f s, erreurs %d, indices %d, s3b %s (%lu ms), plug %d %d %d %d %d, cles %d, leviers %d, ESP-NOW rx %lu tx %lu err %lu\n",
-      g.phase, gameOf(g.phase), g.remaining, g.errors, g.hintsUsed, s3b.init ? "ok" : "absent", (unsigned long)(millis() - s3b.at), s3b.in.plug[0], s3b.in.plug[1], s3b.in.plug[2], s3b.in.plug[3], s3b.in.plug[4], s3b.in.locks, s3b.in.levers, (unsigned long)L.rx, (unsigned long)L.tx, (unsigned long)L.txErr);
-    else if (u.startsWith("SKIP ")) { int j = atoi(u.c_str() + 5); if (j >= 1 && j <= 10) { if (g.phase < P_CALIB) armUp(); g.kn.calibrateAllA(); startGame(j); } }   // bench only: jump to Jn
+    else if (u.startsWith("SEED ")) startRun(strtoul(u.c_str() + 5, nullptr, 10));
+    else if (u == "STATE") Serial.printf("v09 %s %s/%s, reste %ld s, penalites %d s, indices %d, voix %d en cours, graine %lu, s3b %s (%lu ms), plug %d %d %d %d %d, cles %d, leviers %d, ESP-NOW rx %lu tx %lu err %lu\n",
+      v09e::PHASE_NAME[E.phase], v09e::gameName(E.game), v09e::STAGE_NAME[E.stage], max(0L, E.timeLeftMs(nowMs()) / 1000), E.penalty, E.hintsUsed, E.voicePending, (unsigned long)g.seed,
+      s3b.init ? "ok" : "absent", (unsigned long)(millis() - s3b.at), s3b.in.plug[0], s3b.in.plug[1], s3b.in.plug[2], s3b.in.plug[3], s3b.in.plug[4], s3b.in.locks, s3b.in.levers, (unsigned long)L.rx, (unsigned long)L.tx, (unsigned long)L.txErr);
+    else if (u.startsWith("SKIP ")) {   // bench only: new run that starts at once at J1..J10 or CALL (APP's ?ep= debug start)
+      String a = u.substring(5); int8_t idx = a == "CALL" ? v09e::G_CALL : -1;
+      if (idx < 0) { int j = atoi(a.c_str() + (a[0] == 'J')); if (j >= 1 && j <= 7) idx = j - 1; else if (j >= 8 && j <= 10) idx = j; }
+      if (idx >= 0) startRun(0, idx); else Serial.println("SKIP 1..10 ou SKIP CALL");
+    }
 #else
     else if (u.startsWith("SEED ")) { uint32_t s = strtoul(u.c_str() + 5, nullptr, 10); startRun(); g.run = makeRun(s, PORT_WIRE); Serial.printf("[jeu] graine %u, %s, serie %s\n", s, g.run.sig.c_str(), g.run.serial); }
     else if (u == "STATE") Serial.printf("phase %d etape %d reste %.0f s, erreurs %d, palier %s, s3b %s (%lu ms), plug %d %d %d %d %d, cles %d, leviers %d, ESP-NOW rx %lu tx %lu err %lu\n",

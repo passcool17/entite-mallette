@@ -1,74 +1,52 @@
-# Entité v0.9 — firmware game state and ESP-NOW protocol (for APP)
+# Entité v0.9 — firmware side of the shared protocol (for APP)
 
-Branch `bot/v09-case-fw` (firmware bot), Dec 3 2026. Source of truth for the rules: the spec
-`docs/v09-proposition-pascal-go-2026-12-03.md` (Pascal go Dec 3 15:06, "ok go"). **This is a PROPOSAL, now superseded where it differs from APP's `v09-case` (`65bf319`, `docs/v09-protocol.md`, `js/v09/engine.js`)**: see `docs/v09-firmware-report.md` addendum. APP's
-`v09-case` branch (logic + simulator) did not exist when this was written, so nothing here is checked against APP's JS yet.
-When APP freezes its logic, the C++ in `firmware/libraries/EntiteV09/src/EntiteV09.h` must be aligned and a JS = C++
-parity test added (like `tools/test_game.sh` for v0.6).
+Dec 3 2026, branch `bot/v09-case-fw`. **The rules are APP's**: `docs/v09-protocol.md` + `js/v09/engine.js` on `v09-case` (pushed `65bf319`).
+The hub runs a 1:1 C++ port of that engine (`firmware/libraries/EntiteV09/src/EntiteV09Engine.h`, namespace `v09e`); parity is proven
+by `firmware/tools/test_parity_v09.sh` (0 diffs, 600 seeds). This file only covers what the firmware adds around the engine.
 
-No stereo puzzle (Pascal, Dec 2). No Liar trial. Every voice is mono (both speakers).
+## 1. Switches and versions
+- `ENTITE_V09` (EntiteLink.h, default 1): v0.9 on all 4 boards; `0` = old 12-step game (still compiles).
+- `LINK_VER = 3`: v2 boards are ignored. **Flash all 4 boards together.**
+- Engine constants that differ from pushed `65bf319`: `CLOCK_S = 720` (Pascal 15:45, narration included: the clock never pauses for voices), `J8_MISS_SHAKE = false` (APP's next `J8_EARLY_FEEDBACK: 'none'`).
+- Add-on flags all 0, setting one to 1 stops the build: `ENTITE_ADDON_I2C` (no valid pin plan on the E32R28T), `ENTITE_ADDON_RC522` (pins IO27/18/19/23 reserved, no code), `ENTITE_ADDON_HALL / VIBRO / LEVER_LIGHTS`. Engine `flags.crystal / lights / vibe` = false.
 
-## 1. Switch and versions
+## 2. Hardware -> engine events (`entite_hub/game09.h`)
+| hardware | engine event |
+|---|---|
+| joystick press while idle / CYD 2 ▶ tap | `START` |
+| ARM lever rising edge (must be seen down first) | `ARM_ON` |
+| TRANSMIT lever up / down | `TX_ON` / `TX_OFF` |
+| KY-040 E1..E5 turn / press | `ENC_TURN {i,d}` / `ENC_PRESS {i}` (E5 = calibration confirm) |
+| jack sense change per port (2nd S3) | `JACK_OUT` / `JACK_IN {port, jack}` (skipped while a port reads unknown) |
+| key switches I / II | `KEY {i, on}` |
+| keypad digit / # | `KEYPAD {k}` |
+| joystick direction / press | `JOY {dir}` / `JOY_PRESS` |
+| CYD 1 pupil tap | `TOUCH1_TAP {x,y}` |
+| CYD 2 gestures (§4) | `TOUCH2_DOWN / MOVE / UP` built from the gesture |
+| voice queue empty (I2S idle) | `VOICE_DONE` (once per pending line) |
 
-- `ENTITE_V09` (EntiteLink.h, default 1): the 4 boards run v0.9. `0` = old 12-step game (still compiles, `tools/build_all.sh` checks both).
-- `LINK_VER = 3`: boards with v2 are ignored (header `ver` check). **Flash all 4 boards together.**
-- Add-on flags `ENTITE_ADDON_I2C / HALL / VIBRO / LEVER_LIGHTS` = 0. Setting one to 1 stops the build (`#error`): no add-on code, not approved.
+## 3. Engine effects -> hardware
+`say` -> mp3 from LittleFS over I2S (§5). `tone {k}` -> square-wave sequence on the hub amp. `stopVoice` -> flush queue. `penalty` -> TM1637 flash. `hatch {h, open}` -> `SV_OPEN`; `hatch {h, shake}` -> `SV_SHAKE` only if that trap is closed, `SV_WIGGLE_OPEN` (±6° around OPEN, ends open) if it is open. Ignored: `vibe` (no motor), `pulse`, `blink` (the view carries it), `keysBack` (the key switches do not spring back).
+`view()` every tick -> LED bars, TM1637 (mm:ss of time left), `Eye9` to CYD 1 (50 ms), `Cyd2v9` to CYD 2 (100 ms).
 
-## 2. Phases (`v09::Phase`, sent in `Cyd2v9.phase`)
+## 4. Touch model (CYD 2): gestures, and why
+The spec's J8 is "two long strokes" (vertical then horizontal), so CYD 2 recognises gestures locally (`v09::Gesture`, flicker-proof: a press ends after 200 ms without readings) and sends `TOUCH9 {kind, seq, x, y, x1, y1}` in logical 320×240 landscape after `CAL3`:
+- `TAP` (≤ 600 ms, ≤ 24 px) / `HINT` (tap inside APP's hint rect) -> hub sends `TOUCH2_DOWN` + `TOUCH2_UP` at x,y.
+- `HOLD_START` the moment the finger lands inside the pupil circle (only when the hub flags `DF_PUPIL`), `HOLD_END` on lift -> `TOUCH2_DOWN` / `TOUCH2_UP`.
+- `STROKE` (start x,y and end x1,y1) -> `TOUCH2_DOWN` at the start, `MOVE` to the end, `TOUCH2_UP`: APP's engine classifies it with its own thresholds (vertical ≥ 140 px, horizontal ≥ 180 px, off-axis ≤ 0.35).
+All hit tests stay in the engine. Each event is sent 3 times with the same `seq`; the hub drops repeats.
+Diff with APP's proposal (TAP + RELEASE + throttled MOVE): the result in the engine is the same events; the radio carries one packet per gesture instead of a 20 Hz stream. The trace is drawn locally on CYD 2.
 
-| value | phase | clock | what ends it |
-|---|---|---|---|
-| 0 | IDLE | — | — |
-| 1 | BRIEF | stopped (10:00) | voice `v9_brief` ends -> ARM, or ARM lever up (skips) |
-| 2 | ARM | stopped | ARM lever up (must go down first if it was up at boot) |
-| 3 | CALIB | runs | any knob press: all knobs = A (KY-040 are relative, no absolute position) |
-| 11..20 | J1..J10 | runs | game solved, then its "after" line, then the next intro |
-| 30 | TWIST | runs | after J6: `v9_twist` -> J7 |
-| 31 | FAKECALL | runs | after J7: `v9_fakecall`, then 8 s without TRANSMIT -> J8. TRANSMIT pulled: −8 s, `v9_fakecall_pulled` -> J8 |
-| 40 | WIN | frozen | joystick press or 60 s -> new run |
-| 41 | LOSE | 0:00 | same |
-| 50 | BENCH | — | serial TEST / TESTALL |
+## 5. Voices (no DFPlayer)
+The v0.8 hub has no DFPlayer and no free pin: it plays mp3 from its own flash over I2S. Engine voice ids are used as file names: `/v/<id>.mp3`. A line with variables plays `/v/<id>-<v1>[-<v2>].mp3` with the values in sorted key order (e.g. `say j2.h3 {j:3, p:5}` -> `/v/j2.h3-3-5.mp3`); if that file is missing the base `/v/<id>.mp3` plays; if that is missing too, it is skipped and logged. `VOICE_DONE` is sent when the queue is empty.
 
-Order: BRIEF -> ARM -> CALIB -> J1 J2 J3 J4 J5 J6 -> TWIST -> J7 -> FAKECALL -> J8 J9 J10 -> WIN. Clock 10:00 (`TIME_S`, "to tune after first tests").
-TRANSMIT lever before J10 (CALIB, games, TWIST): −8 s + `v9_tx_early`. While a solved game's "after" line plays, that game takes no input (no double solve).
+## 6. Link structs (EntiteLink.h)
+`Eye9` (hub -> CYD 1): state (calm, watch, angry, second eye, dying, escaped), shape, flags, level, gaze, J1 letter, J6 columns, J8 cross period/phase, J3 sonar dots. `Cyd2v9` (hub -> CYD 2): view, phase, flags (`DF_PUPIL` 64 = pupil target live, `DF_SEAL` 128), letters, marks, digits, typed code (`*` per J9 key), dots, 7×7 maze (walls = ~cells & 15), hints and time for the end screen. `Touch9` as §4. `S3bCmd` adds `SV_WIGGLE_OPEN = 6`.
 
-Penalties: wrong answer −5 s (`PEN_S`). J3 wrong note = round restarts, no time. J4 map flash −5 s (max 2). J7 replay −5 s. Hints: level 1 free, 2 = −15 s, 3 = −30 s (`HINT_COST`), each level once per game.
-
-Fragments (CYD 2, 4 s, big coloured digit): after J2 violet, J4 blue, J6 green, J8 red. Trap A opens after J5 (key I), trap B after J7 (key II). J5 wrong code: keypad locked 3 s + trap A shakes.
-
-## 3. Messages (EntiteLink.h)
-
-All structs are packed. Legacy v2 types (PING 1, PONG 2, S3B_IN 10, S3B_CMD 11, EYE 20, CYD2_STATE 30, TOUCH 40, BENCH 50, LOG 60) are unchanged; the 2nd S3 still uses S3B_IN / S3B_CMD only.
-
-### EYE9 = 21, hub -> CYD 1, every 50 ms (`Eye9`, 26 bytes)
-`state` (v09::EyeState: 0 calm, 1 watch, 2 angry, 3 second eye, 4 dying, 5 escaped), `shape` (v09::EyeShape: 0 eye, 1 letter, 2 sonar, 3 columns, 4 cross, 5 twin), `flags` (1 heartbeat, 2 blink, 4 tremble, 8 twin, 16 approach, 32 arrow, 64 fused, 128 ping), `level` (voice level 0..255), `gazeX/gazeY` (−100..100; J4 = toward the hatch), `letter` + `letterCol` (J1), `col[5]` 0..8 + `colTarget[5]` (0xFF = noise column, J6), `crossPeriodMs` + `crossPhaseMs` (J8; phase 0 = full cross; 0xFFFF = not spinning), `sonarDots/sonarTotal` (J3).
-
-Eye state by phase (`v09::eyeStateFor`): calm (brief, arm, calib, J1–J3), watch (J4–J6), angry (error flash, twist, fake call), second eye (J7–J10), dying (win), escaped (lose). APP: please confirm or send yours.
-
-### CYD2_V9 = 31, hub -> CYD 2, every 100 ms (`Cyd2v9`, 93 bytes)
-`view`: 0 blank, 1 ARM (lever arrow), 2 CALIB (letters + "A" under each), 3 LETTERS (J1, J6, J10 step 1; `marks[i]` 1 = green), 4 RINGS (J2; `marks[b]` = colour+1 of a filled ring), 5 DOTS (J3 notes 4 per round, J8 turns 3), 6 MAZE (J4; 7×7, `walls` bits N1 E2 S4 W8, `fog` 1 = only the 3×3 around the player), 7 CODE (J5 typed digits, lock X), 8 EYE2 (J7, twist, fake call, J10 hold target), 9 TRACE (J8 step 1; `marks[0]` vertical done, `marks[1]` horizontal done), 10 DIGITS (J9; `digit[s]`/`digitCol[s]`, 0xFF = gone, yellow = the fake), 11 FRAG (`digit[0]`, `digitCol[0]`), 12 END (time used + one bulb per hint), 13 LOSE.
-`flags`: 1 hint icon, 2 keypad locked, 4 error, 8 ok, 16 holding (J10), 32 clear trace. `timeLeft` is never drawn (spec: no clock on screens).
-Screens show letters, digits and symbols only, no sentences (spec).
-
-### TOUCH9 = 41, CYD 1 or CYD 2 -> hub (`Touch9`, 10 bytes)
-`kind` 1 tap, 2 hold start, 3 hold end, 4 stroke, 5 hint ("?" icon), `vertical` (strokes), `seq`, `x/y` (screen px, landscape 320×240), `len` (stroke length). Each event is sent 3 times with the same `seq`; the hub drops repeats per source.
-Gesture rules (`v09::Gesture`, shared and tested): a press ends after 200 ms with no reading (resistive flicker); tap ≤ 400 ms and ≤ 24 px; hold = 350 ms inside the target circle (J10 pupil centre 160,128, r 44 + 12 margin); vertical stroke h ≥ 144 px and w ≤ h/3; horizontal w ≥ 192 px and h ≤ w/3; hint icon hit box x ≥ 260, y < 60.
-CYD 1 sends only taps near the eye centre (optional pupil tap: hub blinks + `v9_eye_tap`, at most every 20 s).
-
-## 4. Per-game state the hub keeps (EntiteV09.h)
-
-`Run makeRun(seed)` (mulberry32, same generator as the web games; **the draw order is mine, not APP's**): word1 OCEAN + shuffled letter order; J2 port per bar (white LED count = port number); J3 two rounds of 4 notes (C D E G A, no note twice in a row); J4 7×7 maze, start/hatch; J5 4 of 5 colours blink 1–9 times, code in port order; J6 ROGUE with holes at positions 2 and 5 (R_GU_); J7 ping order; J8 periods 4000/3000/2200 ms (×1.5 with hint 3), window ±300 ms, both keys < 1 s apart, keys back upright between turns; four fragment digits; J9 fake yellow digit + slot shuffle + bar colour order, code = fragments in bar-colour order, one bar off every 6 s (bar 4 first); J10 EUGOR.
-
-## 5. Voice ids (LittleFS `/v/<id>.mp3`, ≤ 31 chars). PROPOSAL, English first
-
-`v9_brief`, `v9_arm_cue`, `v9_arm`, `v9_calib`, `v9_j1_intro` … `v9_j10_intro`, `v9_j1_after` … `v9_j10_after`, `v9_jN_h1`, `v9_jN_h2`, `v9_jN_h3` (N = 1..10), `v9_j3_round2`, `v9_j7_wrong`, `v9_j8_core`, `v9_j8_early`, `v9_j8_apart`, `v9_j10_hold_cue`, `v9_j10_hold`, `v9_j10_lost`, `v9_twist`, `v9_fakecall`, `v9_fakecall_pulled`, `v9_tx_early`, `v9_eye_tap`, `v9_lose`. Hints that spell letters / digits reuse `lettre_x` / `chiffre_n`. Lines without text in the spec (calib, arm cue, j8_early/apart, j10_hold/lost, eye_tap) need text from APP / Pascal. Missing files are counted (serial VOIX) and the game goes on.
-
-## 6. Questions for APP (blocking parity)
-
-1. Your `makeRun` draw order and generator for v0.9 (so C++ = JS for the same seed), or adopt mine.
-2. Eye state per phase (table §3) and the 6 looks.
-3. J8 "key too early: the trap shakes": both traps are OPEN at J8 (keys taken). The firmware does NOT shake (a shake drives the servo to the closed angle). OK to drop, or shake around the open angle?
-4. CALIB step: is "any knob press" the confirm, and is there a voice for it?
-5. J3 wrong note: round restart only (no −5 s)? J7 wrong cable: restart with replug (no −5 s)?
-6. Hint 3 contents for J2, J4, J6, J7 (I used: J4 = whole map 2 s, others voice only).
-7. Fake-call timing: 8 s counted from the END of the call line.
+## 7. Diffs open with APP
+1. **KEY / KEYPAD routing in 65bf319**: a `KEY` event reaches the J5/J9 digit handler and a `KEYPAD` event reaches the J8 key handler. The parity driver filters these from random runs; the hub never sends them crossed.
+2. 65bf319: `CLOCK_S` 600 and J8 miss = `hatch shake` on both traps. Fixed in APP's unpushed 0.9.1 (720, `'none'`).
+3. Touch: gestures (§4) vs TAP/RELEASE/MOVE stream.
+4. Voices: file naming with variables (§5); `VOICE_DONE` without id (0.9.1 wants `{id}`: will be ported).
+5. `keysBack` ignored (no spring-back on real keys).
+6. 0.9.1 (unpushed) new lines and hint rect 256,0 64×64: port + parity rerun when the SHA lands.

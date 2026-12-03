@@ -17,8 +17,12 @@ static const uint8_t LINK_VER = 3, LINK_CHANNEL = 1;
 #endif
 // v0.9 hardware add-ons from the spec (NOT approved, Nov 27 decisions stand: no RC522, no MCP23017). All OFF.
 // No add-on code exists yet: turning one on stops the build on purpose. Review: docs/v09-firmware-report.md §Part 2.
-#ifndef ENTITE_ADDON_I2C      // CYD 2: I2C on IO22 (SDA) / IO27 (SCL) for PN532 NFC + MCP23017
+#ifndef ENTITE_ADDON_I2C      // PN532 / MCP23017 over I2C: NO valid pin plan yet. The old "CYD 2 IO22/IO27" plan is WRONG on the
+                             // ELEGOO E32R28T (IO22 = red RGB LED; IO27 = SPI 4P CS, reserved for RC522). Needs a new plan if approved.
 #define ENTITE_ADDON_I2C 0
+#endif
+#ifndef ENTITE_ADDON_RC522    // CYD 2: RC522 crystal reader on the official SPI 4P: CS IO27, SCK IO18, MISO IO19, MOSI IO23 (software SPI;
+#define ENTITE_ADDON_RC522 0  // both hardware SPI units are used by TFT + touch), 3.3 V/GND from Expand, RST tied high. Pins RESERVED, no code.
 #endif
 #ifndef ENTITE_ADDON_HALL     // hall sensors (A3144 or a 3.3 V part) on the crystal / mask
 #define ENTITE_ADDON_HALL 0
@@ -29,7 +33,7 @@ static const uint8_t LINK_VER = 3, LINK_CHANNEL = 1;
 #ifndef ENTITE_ADDON_LEVER_LIGHTS
 #define ENTITE_ADDON_LEVER_LIGHTS 0
 #endif
-#if ENTITE_ADDON_I2C || ENTITE_ADDON_HALL || ENTITE_ADDON_VIBRO || ENTITE_ADDON_LEVER_LIGHTS
+#if ENTITE_ADDON_I2C || ENTITE_ADDON_RC522 || ENTITE_ADDON_HALL || ENTITE_ADDON_VIBRO || ENTITE_ADDON_LEVER_LIGHTS
 #error "v0.9 add-ons are not approved and not written yet (EntiteLink.h)"
 #endif
 enum Role : uint8_t { ALL = 0xFF, HUB = 1, S3B = 2, CYD1 = 3, CYD2 = 4 };
@@ -65,7 +69,9 @@ struct __attribute__((packed)) S3bIn {
   uint32_t bootId;     // tiré au démarrage : un nouveau bootId = le 2e S3 a redémarré -> le hub resynchronise les compteurs
 };
 // hub -> 2e S3
-enum ServoAct : uint8_t { SV_NONE = 0, SV_CLOSE = 1, SV_OPEN = 2, SV_SHAKE = 3, SV_DETACH = 4, SV_SWEEP_TEST = 5 };
+// SV_SHAKE wiggles around CLOSED (trap closed, J5 wrong code). SV_WIGGLE_OPEN wiggles around OPEN and ends open (J8 miss, only if
+// v09e::Consts::J8_MISS_SHAKE is turned on): a trap that is open is never driven toward closed.
+enum ServoAct : uint8_t { SV_NONE = 0, SV_CLOSE = 1, SV_OPEN = 2, SV_SHAKE = 3, SV_DETACH = 4, SV_SWEEP_TEST = 5, SV_WIGGLE_OPEN = 6 };
 struct __attribute__((packed)) S3bCmd { uint8_t trap; uint8_t act; uint8_t seq; };
 
 // hub -> CYD 1
@@ -91,7 +97,8 @@ struct __attribute__((packed)) Cyd2 {
 struct __attribute__((packed)) Touch { uint16_t x, y; uint8_t zone; uint8_t z; };   // zone : 1 = RÉÉCOUTER, 2 = INDICE
 struct __attribute__((packed)) Bench { uint8_t on; };
 
-// ---------------- v0.9 (docs/v09-firmware-protocol.md). Enums: v09::Phase, v09::EyeState, v09::EyeShape (EntiteV09.h)
+// ---------------- v0.9 (docs/v09-firmware-protocol.md). The hub runs APP's engine (EntiteV09Engine.h) and sends what its view()
+// says: Eye9 to CYD 1, Cyd2v9 to CYD 2. Enums: v09::EyeState, v09::EyeShape, v09::Col (EntiteV09.h)
 // hub -> CYD 1, every 50 ms
 enum Eye9Flag : uint8_t { EF_HEART = 1, EF_BLINK = 2, EF_TREMBLE = 4, EF_TWIN = 8, EF_APPROACH = 16, EF_ARROW = 32, EF_FUSED = 64, EF_PING = 128 };
 struct __attribute__((packed)) Eye9 {
@@ -104,20 +111,21 @@ struct __attribute__((packed)) Eye9 {
 };
 // hub -> CYD 2, every 100 ms
 enum Cyd2View : uint8_t { V_BLANK = 0, V_ARM, V_CALIB, V_LETTERS, V_RINGS, V_DOTS, V_MAZE, V_CODE, V_EYE2, V_TRACE, V_DIGITS, V_FRAG, V_END, V_LOSE, V_TEST };
-enum Cyd2Flag : uint8_t { DF_HINT_ICON = 1, DF_LOCKED = 2, DF_ERR = 4, DF_OK = 8, DF_HOLDING = 16, DF_TRACE_CLEAR = 32 };
+enum Cyd2Flag : uint8_t { DF_HINT_ICON = 1, DF_LOCKED = 2, DF_ERR = 4, DF_OK = 8, DF_HOLDING = 16, DF_TRACE_CLEAR = 32, DF_PUPIL = 64, DF_SEAL = 128 };
 struct __attribute__((packed)) Cyd2v9 {
-  uint8_t view, phase, flags, eyeState;
+  uint8_t view, phase, flags, eyeState;   // phase = v09e::Phase (idle, play, won, lost)
   char letters[6];                      // knob letters (V_CALIB / V_LETTERS)
-  uint8_t marks[5];                     // per slot: 0 none, 1 good (green), 2 wrong ; V_RINGS: colour+1 of the filled ring (0 = empty)
+  uint8_t marks[5];                     // per slot: 0 none, 1 good (green), 2 wrong (red) ; V_RINGS: colour+1 of the filled ring (0 = empty)
   uint8_t digit[5], digitCol[5];        // V_DIGITS: digit per slot, colour (v09::Col), 0xFF = gone ; V_FRAG: digit[0]/digitCol[0]
-  char typed[5]; uint8_t nTyped;        // V_CODE / V_DIGITS phase 2
+  char typed[5]; uint8_t nTyped;        // V_CODE (J5 digits) / V_DIGITS code step (J9: '*' per key, APP shows the count)
   uint8_t dots, dotsTotal;              // V_DOTS (J3 notes, J8 turns)
   uint8_t mazeN; int8_t px, py, gx, gy; uint8_t fog; uint8_t walls[49];   // V_MAZE: bits N1 E2 S4 W8 ; fog 1 = only the cells around
   uint8_t hints; uint16_t timeUsed;     // V_END: hints used, seconds used
   uint16_t timeLeft;                    // never drawn (spec: the clock is only on the TM1637), for the bench
 };
 enum TouchKind : uint8_t { T_TAP = 1, T_HOLD_START = 2, T_HOLD_END = 3, T_STROKE = 4, T_HINT = 5 };   // = v09::Gesture::Kind
-struct __attribute__((packed)) Touch9 { uint8_t kind, vertical, seq, pad; int16_t x, y; uint16_t len; };
+// x, y = where the finger landed (tap, hold, stroke start) ; x1, y1 = where it lifted (stroke end). Logical 320x240 after CAL3.
+struct __attribute__((packed)) Touch9 { uint8_t kind, seq, pad[2]; int16_t x, y, x1, y1; };
 static_assert(sizeof(Eye9) <= 232 && sizeof(Cyd2v9) <= 232 && sizeof(Touch9) <= 232, "ESP-NOW payload max 232 bytes (Msg.data)");
 struct __attribute__((packed)) LogLine { char txt[180]; };
 

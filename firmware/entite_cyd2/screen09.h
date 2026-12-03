@@ -1,5 +1,6 @@
-// screen09.h — CYD 2 v0.9 base screen (landscape 320×240). Hub sends enl::Cyd2v9 every 100 ms; this board sends
-// enl::Touch9 gestures (tap, hold on the pupil, straight strokes, "?" icon), each 3 times with the same seq.
+// screen09.h — CYD 2 v0.9 base screen (landscape 320×240). Hub sends enl::Cyd2v9 every 100 ms (from APP's engine view);
+// this board sends enl::Touch9 gestures (tap, hold on the pupil, strokes with start + end point, "?" icon), each 3 times
+// with the same seq. Hit boxes and stroke rules live in the hub's engine (APP's numbers).
 // Spec: the screen shows NO sentences (letters, digits, symbols only) and never the clock.
 // UNTESTED on the board: touch feel (resistive), stroke thresholds, colours. Run CAL3 once before playing.
 #pragma once
@@ -8,13 +9,13 @@ static_assert((int)enl::T_TAP == (int)v09::Gesture::G_TAP && (int)enl::T_HOLD_ST
 
 enl::Cyd2v9 S = {}, D = {}; bool have = false, full = true; uint32_t sAt = 0;
 v09::Gesture ges; uint8_t seq = 0;
-uint32_t traceClearAt = 0, redUntil = 0; int lastTx = -1, lastTy = -1;
+uint32_t traceClearAt = 0; int lastTx = -1, lastTy = -1;
 static inline uint16_t c565(uint32_t rgb) { return tft.color565(rgb >> 16, (rgb >> 8) & 255, rgb & 255); }
 static inline uint16_t colOf(uint8_t c) { return c < 7 ? c565(COL_RGB[c]) : 0x7BEF; }
 static const uint16_t BG = ILI9341_BLACK, TEALC = 0x1659, DIM = 0x2945;
 
-void sendTouch(uint8_t kind, int x, int y, bool vertical = false, uint16_t len = 0) {
-  enl::Touch9 t = {kind, (uint8_t)vertical, ++seq, 0, (int16_t)x, (int16_t)y, len};
+void sendTouch(uint8_t kind, int x, int y, int x1, int y1) {
+  enl::Touch9 t = {kind, ++seq, {0, 0}, (int16_t)x, (int16_t)y, (int16_t)x1, (int16_t)y1};
   for (int i = 0; i < 3; i++) L.send(enl::HUB, enl::TOUCH9, &t, sizeof t);
 }
 void bigChar(char ch, int cx, int cy, uint8_t size, uint16_t col, uint16_t bg = BG) {
@@ -28,7 +29,7 @@ void hintIcon(bool on) {
 void border(uint16_t c) { for (int k = 0; k < 4; k++) tft.drawRect(k, k, 320 - 2 * k, 240 - 2 * k, c); }
 void letters(bool calib) {
   for (int i = 0; i < 5; i++) {
-    int x = 14 + i * 60; uint16_t c = S.marks[i] == 1 ? 0x07E0 : TEALC;
+    int x = 14 + i * 60; uint16_t c = S.marks[i] == 1 ? 0x07E0 : S.marks[i] == 2 ? 0xF800 : TEALC;
     tft.fillRect(x, 70, 52, 90, BG); tft.drawRoundRect(x, 70, 52, 90, 8, DIM); bigChar(S.letters[i] ? S.letters[i] : ' ', x + 26, 115, 8, c);
     if (calib) bigChar('A', x + 26, 190, 3, 0x7BEF);
   }
@@ -57,14 +58,15 @@ void typedRow(int y) {
   if (S.flags & enl::DF_LOCKED) { tft.drawLine(lx - 16, ly - 16, lx + 16, ly + 16, 0xF800); tft.drawLine(lx + 16, ly - 16, lx - 16, ly + 16, 0xF800); tft.drawCircle(lx, ly, 20, 0xF800); }
 }
 void digits() {
-  for (int s = 0; s < 5; s++) { Rect r = digitSlot(s); tft.fillRect(r.x, r.y, r.w, r.h, BG); if (S.digit[s] != 0xFF) { tft.drawRoundRect(r.x, r.y, r.w, r.h, 8, DIM); bigChar('0' + S.digit[s], r.x + r.w / 2, r.y + r.h / 2, 8, colOf(S.digitCol[s])); } }
+  for (int s = 0; s < 5; s++) { Rect r = digitSlot(s); tft.fillRect(r.x, r.y, r.w, r.h, BG); if (S.digit[s] != 0xFF) { tft.drawRoundRect(r.x, r.y, r.w, r.h, 8, DIM); bigChar('0' + S.digit[s], r.x + r.w / 2, r.y + r.h / 2, 8, S.marks[s] == 2 ? 0xF800 : colOf(S.digitCol[s])); } }
   typedRow(178);
 }
 void eye2() {
-  bool hold = S.flags & enl::DF_HOLDING; int cx = PUPIL_X, cy = PUPIL_Y;
+  bool hold = S.flags & enl::DF_HOLDING; int cx = PUPIL_X, cy = PUPIL_Y;   // J10: the pupil (r 40) is the hold target
   tft.fillCircle(cx, cy, 96, 0x1082); tft.fillCircle(cx, cy, 86, c565(COL_RGB[C_VIOLET]));
   for (int k = 1; k <= 3; k++) tft.drawCircle(cx, cy, 86 * k / 4, 0x780F);
   tft.fillCircle(cx, cy, PUPIL_R, hold ? 0xF800 : BG); tft.fillCircle(cx - 14, cy - 14, 5, 0xFFFF);
+  if (S.flags & enl::DF_PUPIL) tft.drawCircle(cx, cy, PUPIL_R + 2, hold ? 0xF800 : 0xFFFF);
 }
 void traceGuides() {
   tft.fillRect(0, 0, 260, 240, BG); tft.fillRect(260, 60, 60, 180, BG);
@@ -74,13 +76,13 @@ void traceGuides() {
 }
 void endScreen(bool lost) {
   char t[6]; fmtTime(S.timeUsed, t); tft.setTextSize(7); tft.setTextColor(lost ? 0xF800 : 0xFFFF, BG);
-  int16_t x1, y1; uint16_t w, h; tft.getTextBounds(t, 0, 0, &x1, &y1, &w, &h); tft.setCursor((320 - w) / 2, 50); tft.print(lost ? "0:00" : t);
+  int16_t x1, y1; uint16_t w, h; tft.getTextBounds(t, 0, 0, &x1, &y1, &w, &h); tft.setCursor((320 - w) / 2, 50); tft.print(t);
   for (int i = 0; i < S.hints && i < 10; i++) {   // one bulb per hint used
     int cx = 160 - (S.hints - 1) * 14 + i * 28, cy = 170;
     tft.fillCircle(cx, cy, 10, 0xFFE0); tft.fillRect(cx - 5, cy + 9, 11, 8, 0x7BEF);
   }
 }
-void armScreen() { int cx = 160, cy = 120; tft.fillTriangle(cx - 40, cy + 10, cx + 40, cy + 10, cx, cy - 50, TEALC); tft.fillRect(cx - 14, cy + 10, 28, 50, TEALC); }
+void armScreen() { int cx = 160, cy = 120; tft.fillTriangle(cx - 30, cy - 45, cx - 30, cy + 45, cx + 45, cy, TEALC); }   // APP: '▶' (tap = START, the brief)
 
 bool sameExceptTime(const enl::Cyd2v9 &a, const enl::Cyd2v9 &b) { enl::Cyd2v9 x = a, y = b; x.timeLeft = y.timeLeft = 0; return !memcmp(&x, &y, sizeof x); }
 void draw() {
@@ -97,7 +99,7 @@ void draw() {
     case enl::V_MAZE: if (full || S.px != D.px || S.py != D.py || S.fog != D.fog) maze(); break;
     case enl::V_CODE: typedRow(95); break;
     case enl::V_DIGITS: digits(); break;
-    case enl::V_EYE2: if (full || ((S.flags ^ D.flags) & enl::DF_HOLDING)) eye2(); break;
+    case enl::V_EYE2: if (full || ((S.flags ^ D.flags) & (enl::DF_HOLDING | enl::DF_PUPIL))) eye2(); break;
     case enl::V_TRACE: if (full || S.marks[0] != D.marks[0] || S.marks[1] != D.marks[1]) traceGuides(); break;
     case enl::V_FRAG: if (full) bigChar('0' + S.digit[0], 160, 120, 18, colOf(S.digitCol[0])); break;
     case enl::V_END: if (full) endScreen(false); break;
@@ -119,22 +121,17 @@ void loop() {
     if (m.h.type == enl::CYD2_V9 && m.len >= (int)sizeof(enl::Cyd2v9)) { memcpy(&S, m.data, sizeof S); have = true; sAt = millis(); }
   }
   uint32_t now = millis();
-  // gestures. Hold target = the 2nd eye's pupil, only in J10 (phase P_J10) on the eye view.
-  ges.hx = PUPIL_X; ges.hy = PUPIL_Y; ges.hr = (S.view == enl::V_EYE2 && S.phase == P_J10) ? PUPIL_R + 12 : 0;
+  // gestures. Hold target = the 2nd eye's pupil, only when the hub says so (J10, DF_PUPIL). The engine re-checks r 40.
+  ges.hx = PUPIL_X; ges.hy = PUPIL_Y; ges.hr = (S.view == enl::V_EYE2 && (S.flags & enl::DF_PUPIL)) ? PUPIL_R + 8 : 0;
   int x = 0, y = 0; bool t = touchXY9(x, y);
   if (t && S.view == enl::V_TRACE) { if (lastTx < 0) tft.fillCircle(x, y, 4, 0x07FF); if (lastTx >= 0 && abs(x - lastTx) < 40 && abs(y - lastTy) < 40) for (int k = -2; k <= 2; k++) { tft.drawLine(lastTx + k, lastTy, x + k, y, 0x07FF); tft.drawLine(lastTx, lastTy + k, x, y + k, 0x07FF); } tft.fillCircle(x, y, 4, 0x07FF); lastTx = x; lastTy = y; }
   v09::Gesture::Out o = ges.sample(t, x, y, now);
   if (o.k != v09::Gesture::G_NONE) {
-    sendTouch(o.k, o.x, o.y, o.vertical, o.len);   // Gesture::Kind values == enl::TouchKind
+    sendTouch(o.k, o.x, o.y, o.x1, o.y1);   // Gesture::Kind values == enl::TouchKind
     if (S.view == enl::V_TRACE) { lastTx = lastTy = -1; traceClearAt = now + 500; }
-    if (S.view == enl::V_DIGITS && o.k == v09::Gesture::G_TAP) {   // spec J9: a real digit tapped blinks red (the fake is the yellow one)
-      int sl = digitSlotAt(o.x, o.y);
-      if (sl >= 0 && S.digit[sl] != 0xFF && S.digitCol[sl] != C_YELLOW) { Rect r = digitSlot(sl); bigChar('0' + S.digit[sl], r.x + r.w / 2, r.y + r.h / 2, 8, 0xF800); redUntil = now + 500; }
-    }
   }
   if (!t && ges.down == false && lastTx >= 0 && now - ges.tLast > 400) { lastTx = lastTy = -1; traceClearAt = now + 100; }
   if (traceClearAt && now > traceClearAt) { traceClearAt = 0; if (S.view == enl::V_TRACE) traceGuides(); }
-  if (redUntil && now > redUntil) { redUntil = 0; if (S.view == enl::V_DIGITS) digits(); }
   static uint32_t td = 0; if (now - td > 40) { td = now; draw(); }
   static uint32_t tl = 0; if (now - tl > 1000) { tl = now; rgb(0, 0, !(lastHub && now - lastHub < 3000)); }
 }

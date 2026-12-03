@@ -1,4 +1,9 @@
-// EntiteCyd.h — firmware commun des deux CYD (ELEGOO ESP32-2432S028R : ILI9341 240×320, tactile XPT2046, 4 Mo).
+// EntiteCyd.h — firmware commun des deux CYD (ELEGOO E32R28T, USB-C : ILI9341 240×320, tactile XPT2046, 4 Mo).
+// Pins = E32R28T spec V1.0 §4.2 (impression3d/cyd-elegoo/sources/E32R28T_Specification_V1.0.pdf p. 9-10), NOT the Sunton 2432S028R:
+// TFT 12/13/14/15/2 + BL 21 and touch 25/32/39/33/36 are the same on both; RGB red is IO22 here (IO4 on Sunton),
+// and IO4 is the onboard audio amp enable (LOW = on), held HIGH (we do not use the CYD speaker).
+// Reserved, not used: IO27 CS / IO18 SCK / IO19 MISO / IO23 MOSI = official SPI 4P (shared with the empty microSD, CS IO5)
+// for a possible RC522 (ENTITE_ADDON_RC522, off); IO35 input on Expand; IO34 battery ADC; IO26 audio DAC.
 // Inclure APRÈS « #define CYD_ROLE 1 » (CYD 1, l'œil du couvercle) ou « #define CYD_ROLE 2 » (CYD 2, écran de la base).
 // Données : ESP-NOW uniquement (pas d'UART de données). Alim : 5 V sur P1 ; jamais USB + VIN en même temps sans diode.
 // Banc : TEST au moniteur série (115200), ou doigt posé sur l'écran au démarrage, ou commande BENCH du hub.
@@ -17,11 +22,12 @@
 #include <EntiteV09.h>
 #endif
 
-#define CYD_FW_VERSION "cyd-1.2.0-v09"
+#define CYD_FW_VERSION "cyd-1.3.0-v09"
 // ---- broches de la carte (fixes, ne pas réutiliser)
 static const int TFT_MISO = 12, TFT_MOSI = 13, TFT_SCK = 14, TFT_CS = 15, TFT_DC = 2, TFT_BL = 21;
 static const int T_CLK = 25, T_MISO = 39, T_MOSI = 32, T_CS = 33, T_IRQ = 36;
-static const int LED_R = 4, LED_G = 16, LED_B = 17;   // DEL RVB, actives à LOW
+static const int LED_R = 22, LED_G = 16, LED_B = 17;   // DEL RVB (anode commune), actives à LOW — E32R28T : rouge = IO22
+static const int AUDIO_EN = 4;                          // E32R28T : ampli audio intégré, LOW = actif ; gardé HIGH (coupé)
 
 SPIClass hspi(HSPI), tspi(VSPI);
 Adafruit_ILI9341 tft(&hspi, TFT_DC, TFT_CS, -1);
@@ -31,7 +37,16 @@ enl::Link L;
 static const uint8_t MY_ROLE = CYD_ROLE == 1 ? enl::CYD1 : enl::CYD2;
 int calX0 = 300, calX1 = 3800, calY0 = 300, calY1 = 3800;   // calibration par défaut, À CONFIRMER (banc : CAL)
 uint32_t lastHub = 0;
-uint8_t cydRot = 1;   // 1 = landscape (USB on the right) ; 3 = landscape turned 180° (serial FLIP, saved). The lid / base mounting is not known yet.
+// Screen facing (v0.9, Dec 3). Both CYDs landscape, image "up" = away from the hinge (layout_v08.py lines 2-3: base hinge at y=0,
+// lid hinge at y=169, interior views). CYD 2's east side has only 2-3.5 mm to the joystick tub (layout_v08.py line 273 and the
+// JOY_TUB note line 669 ; print-v08/README.md line 7), so its micro-USB (flashing only: in the case the CYDs run on 5 V P1,
+// firmware/README.md line 50) can only be reached on the WEST side. Default = USB on the left as the player looks at it, same
+// for CYD 1. Adafruit/TFT_eSPI MADCTL: rotation 1 = USB right, 3 = USB left (rntlab CYD thread) ; one LovyanGFX source says the
+// opposite -> bench check: if the start screen's '>' points left or the image is upside down, send FLIP (saved), then CAL3.
+#ifndef CYD_ROT_DEFAULT
+#define CYD_ROT_DEFAULT 3
+#endif
+uint8_t cydRot = CYD_ROT_DEFAULT;   // 1 or 3 (serial FLIP toggles and saves)
 #if ENTITE_V09
 // v0.9: 3-point touch calibration (serial CAL3), detects swapped / inverted axes. Without CAL3 the 2-point CAL map is used.
 v09::TouchMap tmap; bool tmapOk = false;
@@ -155,9 +170,9 @@ void runBench() {
 
 void cydCommonSetup() {
   Serial.begin(115200); delay(200);
-  pinMode(LED_R, OUTPUT); pinMode(LED_G, OUTPUT); pinMode(LED_B, OUTPUT); rgb(0, 0, 0);
+  pinMode(AUDIO_EN, OUTPUT); digitalWrite(AUDIO_EN, HIGH); pinMode(LED_R, OUTPUT); pinMode(LED_G, OUTPUT); pinMode(LED_B, OUTPUT); rgb(0, 0, 0);
   pinMode(TFT_BL, OUTPUT); digitalWrite(TFT_BL, HIGH);
-  hspi.begin(TFT_SCK, TFT_MISO, TFT_MOSI, TFT_CS); tft.begin(40000000); prefs.begin("entite-cyd", false); cydRot = prefs.getUChar("rot", 1) == 3 ? 3 : 1; tft.setRotation(cydRot); tft.fillScreen(ILI9341_BLACK); tft.cp437(true);
+  hspi.begin(TFT_SCK, TFT_MISO, TFT_MOSI, TFT_CS); tft.begin(40000000); prefs.begin("entite-cyd", false); { uint8_t r = prefs.getUChar("rot", CYD_ROT_DEFAULT); cydRot = (r == 1 || r == 3) ? r : CYD_ROT_DEFAULT; } tft.setRotation(cydRot); tft.fillScreen(ILI9341_BLACK); tft.cp437(true);
   tspi.begin(T_CLK, T_MISO, T_MOSI, T_CS); ts.begin(tspi); ts.setRotation(cydRot);
   calX0 = prefs.getInt("x0", calX0); calX1 = prefs.getInt("x1", calX1); calY0 = prefs.getInt("y0", calY0); calY1 = prefs.getInt("y1", calY1);
 #if ENTITE_V09

@@ -5,7 +5,7 @@
 #include <EntiteLink.h>
 #include <EntitePuzzles.h>
 
-#define FW_VERSION "s3b-1.1.0"
+#define FW_VERSION "s3b-1.2.0"   // 1.2.0: SV_WIGGLE_OPEN (v0.9)
 // ---- broches FINAL (Pascal 09:16 / 09:54) — ne pas changer
 static const uint8_t ROW[4] = {4, 5, 6, 7};          // clavier R1–R4 (sorties, LOW pour lire)
 static const uint8_t COL[4] = {8, 9, 10, 11};        // clavier C1–C4 (INPUT_PULLUP)
@@ -74,11 +74,17 @@ void servoShake(int i) {  // ±6°, 3 cycles, 100 ms par pas, une porte, puis po
   for (int k = 0; k < 3; k++) { servoGo(i, c + 6, 100); servoGo(i, max(0, c - 6), 100); }
   servoGo(i, c, 200); servoDetach(i);
 }
+void servoWiggleOpen(int i) {  // v0.9 J8 miss (if enabled): trap is OPEN; ±6° around OPEN only, ends open, never toward closed
+  int o = SERVO_OPEN[i];
+  for (int k = 0; k < 3; k++) { servoGo(i, min(180, o + 6), 100); servoGo(i, o - 6, 100); }
+  servoGo(i, o, 200); servoDetach(i);
+}
 void servoCmd(const enl::S3bCmd &c) {
   if (c.trap > 1) return;
   if (c.act == enl::SV_OPEN) { servoGo(c.trap, SERVO_OPEN[c.trap], 600); servoDetach(c.trap); }
   else if (c.act == enl::SV_CLOSE) { servoGo(c.trap, SERVO_CLOSED[c.trap], 600); servoDetach(c.trap); }
   else if (c.act == enl::SV_SHAKE) servoShake(c.trap);
+  else if (c.act == enl::SV_WIGGLE_OPEN) servoWiggleOpen(c.trap);
   else if (c.act == enl::SV_DETACH) servoDetach(c.trap);
 }
 
