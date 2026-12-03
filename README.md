@@ -27,12 +27,15 @@ Archive figée de la v0.7.5 (commit ec1cf1b, dernier parcours en 12 étapes de l
 Archive figée de la v0.8.0 (commit 0e8377e, les 12 épreuves sur la valise 2D, avant la ligne du clavier sur le CYD 2) : https://passcool17.github.io/entite-mallette-v080/
 (dépôt passcool17/entite-mallette-v080, cache séparé `entite-mallette-v080-0.8.0`).
 
+Archive figée de la v0.8.1 (commit e0f5585, ligne « # = enter  * = clear » sur le CYD 2, encore 12 épreuves avec le Menteur) : https://passcool17.github.io/entite-mallette-v081/
+(dépôt passcool17/entite-mallette-v081, cache séparé `entite-mallette-v081-0.8.1`).
+
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
-## Version 0.8.2 (candidate, 2 déc. 2026) — plus de Menteur, Regard et Dernière coupe en mono
+## Version 0.8.2 (2 déc. 2026) — plus de Menteur, Regard et Dernière coupe en mono
 
-État : sur la branche `v08-case` seulement, **pas encore en ligne**. Go de Pascal le 2 déc. à 19 h 55 (« Retire le Menteur et mets le Regard et la Dernière coupe en mono »). La v0.8.1 reste en ligne (cache `entite-mallette-v0.8.1-case`).
+État : en ligne (cache `entite-mallette-v0.8.2-case`, imports `?v=0.8.2`). Go de Pascal le 2 déc. à 19 h 55 (« Retire le Menteur et mets le Regard et la Dernière coupe en mono ») et le 2 déc. (« Publie la 0.8.2 maintenant »). La v0.8.1 est gardée telle quelle dans Prototypes (archive `entite-mallette-v081`). Le service worker garde les caches des archives `v015-` à `v081-`. Voix de synthèse pour l’instant ; les MP3 anglais iront dans une version suivante.
 
 - 11 épreuves (Liar / le Menteur retiré de l’ordre seulement : le code `ep-liar.js` est conservé). Ordre : 1 Code Breaker, 2 Next in Line, 3 Jack Logic, 4 Word Lock, 5 Bar Flip, 6 Safecracker, 7 Simon, 8 Gaze, 9 Clock Lock, 10 Last-Second Cut, 11 Final Handshake. L’écran de fin affiche n/11.
 - Trappes A/B : plus utilisées comme portes du Menteur. Safecracker ouvre encore la trappe B en récompense. Rien n’est déplacé.
@@ -42,7 +45,7 @@ Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et
 
 ## Version 0.8.1 (2 déc. 2026) — « # = enter  * = clear » sur le CYD 2
 
-État : en ligne (cache `entite-mallette-v0.8.1-case`, imports `?v=0.8.1`). Go de Pascal le 2 déc. à 19 h 55 (« Publie l'indice maintenant »). La v0.8.0 est gardée telle quelle dans Prototypes (archive `entite-mallette-v080`). Le service worker garde les caches des archives `v015-` à `v080-`.
+État : remplacée par la 0.8.2, archive figée à https://passcool17.github.io/entite-mallette-v081/ (cache `entite-mallette-v081-0.8.1`). Go de Pascal le 2 déc. à 19 h 55 (« Publie l'indice maintenant »). La v0.8.0 reste à https://passcool17.github.io/entite-mallette-v080/.
 
 - Sous les chiffres du clavier, le CYD 2 affiche « # = enter  * = clear » (`keypad.hint`). Ça tient en portrait 412×915 et en paysage 915×412, sans chevauchement ni défilement.
 - Sur Trust the Gaze, la courte note « Listen. Watch the eye. » a été retirée du CYD 2 (elle était coupée en portrait une fois la ligne ajoutée) ; le bandeau garde la consigne complète.
