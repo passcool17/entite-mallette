@@ -6,25 +6,27 @@ presse pendant que tu choisis. Aucune réponse calculée n’est écrite (sauf `
 
 Lien : https://passcool17.github.io/entite-mallette/
 
-## Version 0.9.1 (3 déc. 2026) — 10 jeux pour la valise physique
+## Version 0.9.2 (3 déc. 2026) — 10 jeux pour la valise physique
 
-État : en ligne (cache `entite-mallette-v0.9.1-case`, moteur `d42efb9`). Go de Pascal le 3 déc. 15 h 06 (« ok go ») et 15 h 47 (« go pour l’app », après le chrono 12:00 et le PASS de Testeur QA sur cette version). La v0.8.3 est gardée telle quelle dans Prototypes : https://passcool17.github.io/entite-mallette-v083/ (dépôt passcool17/entite-mallette-v083, cache `entite-mallette-v083-0.8.3`). Le service worker garde les caches des archives `v015-` à `v083-`.
+État : en ligne (cache `entite-mallette-v0.9.2-case`, moteur `74b15e2`). Go de Pascal le 3 déc. 15 h 06 (« ok go »), 15 h 47 (« go pour l’app ») et 17 h 03 (narration et épreuves sur les pièces prévues de la v0.8 ; publication après tests et PASS de Testeur QA). La v0.8.3 est gardée telle quelle dans Prototypes : https://passcool17.github.io/entite-mallette-v083/ (dépôt passcool17/entite-mallette-v083, cache `entite-mallette-v083-0.8.3`). Le service worker garde les caches des archives `v015-` à `v083-`.
 
 Nouveaux jeux pour la **vraie valise** : 10 jeux J1–J10 + le faux appel, chrono **12:00** (Pascal, 3 déc. 15 h 45 ; les voix comptent, l’horloge ne s’arrête pas),
-textes en anglais seulement (`strings/v09-en.json`, le français viendra plus tard). Matériel v0.8 seulement : les drapeaux `crystal`, lumières des leviers et vibration restent **éteints** par défaut (`?hw=` pour les allumer) ; aucun jeu n’en a besoin.
+textes en anglais seulement (`strings/v09-en.json`, le français viendra plus tard). Matériel v0.8 seulement : pas de socle cristal ni de NFC ; « cristal » = la clé en croix I+II tournée dans les deux serrures Gebildet. Les drapeaux lumières des leviers et vibration restent **éteints** par défaut (`?hw=lights,vibe`) ; `flags.crystal` reste à 0 (J10 se gagne avec TRANSMIT, le doigt sur la pupille).
 
 - Simulateur en ligne : `index.html` (la page d’accueil). Même jeu : `case09.html`.
-  Paramètres : `?seed=N`, `?ep=j1…j10|call` (départ direct), `?hw=crystal,lights,vibe` (ajouts non achetés), `?fast=1`, `?debug=1`.
-- Moteur de jeu pur (même logique pour le firmware) : `js/v09/engine.js` VERSION 0.9.1. Protocole partagé : `docs/v09-protocol.md` + `js/v09/protocol.json`.
+  Paramètres : `?seed=N`, `?ep=j1…j10|call` (départ direct), `?hw=lights,vibe` (ajouts non achetés), `?fast=1`, `?debug=1`.
+- Moteur de jeu pur (même logique pour le firmware) : `js/v09/engine.js` VERSION 0.9.2. Protocole partagé : `docs/v09-protocol.md` + `js/v09/protocol.json`.
 - Contrôle : `npm run check:v09` (logique graines 0..999 + parties complètes graines 1 et 3 en 412×915 et 915×412).
 
-**Ce qui marche :** les 10 jeux et le faux appel, le chrono 12:00, les indices « ? », la page tient sans défilement en 412×915 et 915×412, toutes les cibles tactiles font au moins 44 px, le clavier et les clés de J8 sont bien séparés, les clés à loquet de J8, les pénalités, rejouer depuis l’écran de fin, les états de l’œil (dont le 6e, `twin`).
+**Ce qui marche :** les 10 jeux et le faux appel, le chrono 12:00, les indices « ? », la page tient sans défilement en 412×915 et 915×412, toutes les cibles tactiles font au moins 44 px, le clavier et les clés de J8 sont bien séparés, les clés à loquet de J8, les pénalités, rejouer depuis l’écran de fin, les états de l’œil (dont le 6e, `twin`), plus de bascule `.wiggle` des trappes à l’arrêt, textes alignés sur la clé en croix, pas de contrôle « socle du cristal ».
 
-**Ce qui reste faible :** les voix sont encore la synthèse du navigateur (placeholders) ; en paysage les fils sont un peu transparents (opacité 0,5) ; les deux yeux de J9/J10 sont distincts mais pas encore dessinés comme une fusion complète.
+**Ce qui reste faible :** les voix sont encore la synthèse du navigateur (placeholders ; 5 répliques de la 0.9.2 à réenregistrer plus tard) ; en paysage les fils sont un peu transparents (opacité 0,5) ; les deux yeux de J9/J10 sont distincts mais pas encore dessinés comme une fusion complète.
 
 **Ce qui n’est pas testé :** le vrai Galaxy S20 FE, le vrai écran tactile résistif du CYD, les voix françaises, la parité firmware sur cette version côté Électronique, l’orientation écran (rotation 3, USB à l’ouest) sur le banc.
 
-**Ensuite :** voix françaises (quand Voix aura les fichiers, liste dans `docs/v09-voice-files.md`) ; correctif 0.9.2 prévu pour un clignotement de classe `.wiggle` des trappes à l’arrêt (vu par la QA, priorité 2) ; firmware aligné par Électronique.
+## Version 0.9.1 (3 déc. 2026)
+
+Première mise en ligne des 10 jeux (moteur `d42efb9`, cache `entite-mallette-v0.9.1-case`). Remplacée par la 0.9.2.
 
 Archive figée de la v0.1.5 (commit db2b57ad) : https://passcool17.github.io/entite-mallette-v015/
 (dépôt passcool17/entite-mallette-v015, cache séparé `entite-mallette-v015-0.1.5`).

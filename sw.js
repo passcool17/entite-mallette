@@ -1,6 +1,6 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
 const VERSION = '0.9.2';
-// 0.9.2-case (3 déc. 2026) : correctif hatch .wiggle (plus de bascule à l'arrêt).
+// 0.9.2-case (3 déc. 2026) : correctif hatch .wiggle ; narration clé en croix I+II (pas de socle cristal).
 // Nouveau nom : les téléphones en v0.9.1-case passent à cette version.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
