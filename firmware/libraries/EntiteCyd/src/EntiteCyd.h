@@ -2,8 +2,8 @@
 // Pins = E32R28T spec V1.0 §4.2 (impression3d/cyd-elegoo/sources/E32R28T_Specification_V1.0.pdf p. 9-10), NOT the Sunton 2432S028R:
 // TFT 12/13/14/15/2 + BL 21 and touch 25/32/39/33/36 are the same on both; RGB red is IO22 here (IO4 on Sunton),
 // and IO4 is the onboard audio amp enable (LOW = on), held HIGH (we do not use the CYD speaker).
-// Reserved, not used: IO27 CS / IO18 SCK / IO19 MISO / IO23 MOSI = official SPI 4P (shared with the empty microSD, CS IO5)
-// for a possible RC522 (ENTITE_ADDON_RC522, off); IO35 input on Expand; IO34 battery ADC; IO26 audio DAC.
+// Unused (add-ons out of scope v0.9, Pascal Dec 3 4:47 PM): official SPI 4P IO27 CS / IO18 SCK / IO19 MISO / IO23 MOSI
+// (shared with the empty microSD, CS IO5); IO35 input on Expand; IO34 battery ADC; IO26 audio DAC.
 // Inclure APRÈS « #define CYD_ROLE 1 » (CYD 1, l'œil du couvercle) ou « #define CYD_ROLE 2 » (CYD 2, écran de la base).
 // Données : ESP-NOW uniquement (pas d'UART de données). Alim : 5 V sur P1 ; jamais USB + VIN en même temps sans diode.
 // Banc : TEST au moniteur série (115200), ou doigt posé sur l'écran au démarrage, ou commande BENCH du hub.

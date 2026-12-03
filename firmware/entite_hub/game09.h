@@ -73,6 +73,7 @@ void applyEffects() {
       case v09e::FX_HATCH: {
         uint8_t trap = f.h == 'A' ? 0 : 1; bool open = trap == 0 ? E.hatchA : E.hatchB;
         if (!strcmp(f.s, "open")) servo(trap, enl::SV_OPEN);
+        else if (!strcmp(f.s, "wiggle")) servo(trap, enl::SV_WIGGLE_OPEN);
         else if (!strcmp(f.s, "shake")) servo(trap, open ? enl::SV_WIGGLE_OPEN : enl::SV_SHAKE);   // an open trap only wiggles around OPEN
         break;
       }
@@ -156,7 +157,7 @@ void gameTick() {
   bool jp = btnTake(btnJoy);
   if (jp) { if (E.phase == v09e::PH_IDLE) E.evStart(now); else E.evJoyPress(now); }
   applyEffects();   // queue the lines said by these events BEFORE asking if the voice queue is empty
-  if (E.voicePending > 0 && audioIdle()) while (E.voicePending > 0) E.evVoiceDone(now);   // queue empty = every queued line ended
+  if (E.voicePending > 0 && audioIdle()) E.evVoiceDone(now);   // no id = the play queue is empty (APP 0.9.1)
   E.tick(now);
   applyEffects();
   if (E.phase == v09e::PH_WON || E.phase == v09e::PH_LOST) {

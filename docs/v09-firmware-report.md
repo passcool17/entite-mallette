@@ -1,12 +1,12 @@
 # Entité v0.9 — firmware report (EEM-19), alignment pass
 
 Dec 3 2026 (America/Toronto), firmware bot. Branch `bot/v09-case-fw` on passcool17/entite-mallette.
-Pascal go: Dec 3 15:06 ("ok go"); clock rule Dec 3 15:45 (12:00, narration included). **Nothing was flashed. No part was moved. Nothing was bought.**
+Pascal go: Dec 3 15:06 ("ok go"); clock rule Dec 3 15:45 (12:00, narration included); **add-ons out of scope Dec 3 16:47** (keep the v0.8 component setup, no RC522/NFC, PN532, MCP23017, hall, lever lights, vibration motor). **Nothing was flashed. No part was moved. Nothing was bought.**
 Protocol (link structs, touch, voices): `docs/v09-firmware-protocol.md`.
 
 ## 1. What changed in this pass: the firmware now runs APP's engine
 
-APP's `js/v09/engine.js` (branch `v09-case`, pushed `65bf319`) is the reference. It is ported 1:1 to C++:
+APP's `js/v09/engine.js` (branch `v09-case`, pushed **`d42efb9`**, v0.9.1) is the reference. It is ported 1:1 to C++:
 
 | piece | file | state |
 |---|---|---|
@@ -16,22 +16,20 @@ APP's `js/v09/engine.js` (branch `v09-case`, pushed `65bf319`) is the reference.
 | CYD 2 screens + gestures, CYD 1 eye | `firmware/entite_cyd2/screen09.h`, `firmware/entite_cyd1/eye09.h` | compiled only |
 | 2nd S3: new servo action `SV_WIGGLE_OPEN` (±6° around OPEN, ends open) | `firmware/entite_s3b/entite_s3b.ino` | compiled only, **not used by default** |
 
-Rules now taken from APP (were different in my first pass): seed method and draw order; calibration confirmed by **E5**; J5 code in line order B1→B5 (ports B1 black/violet bar, B2 blue, B3 green, B4 red, B5 yellow); **J6 solves on the ROGUE read** (no E5); J7 and J8 rules and timings (J8 periods 4.0 / 3.2 / 2.5 s); APP's hit boxes (J9 digits x = 2+64·i, y 70, 60×100; J10 pupil (160,132) r 40; CYD 1 pupil (160,120) r 50; hint icon 264,4 52×52).
+Rules now taken from APP (were different in my first pass): seed method and draw order; calibration confirmed by **E5**; J5 code in line order B1→B5 (ports B1 black/violet bar, B2 blue, B3 green, B4 red, B5 yellow); **J6 solves on the ROGUE read** (no E5); J7 and J8 rules and timings (J8 periods 4.0 / 3.2 / 2.5 s); APP's hit boxes (J9 digits x = 2+64·i, y 70, 60×100; J10 pupil (160,132) r 40; CYD 1 pupil (160,120) r 50; hint icon 256,0 64×64).
 
 **Clock: 12:00 (`CLOCK_S = 720`), narration included** — the clock never pauses for a voice (Pascal 15:45). Same value in firmware, full-game sim and parity test.
 
-**J8 key too early / keys apart: no shake** (`J8_MISS_SHAKE = false`, EntiteV09Engine.h), mirroring APP's default `'none'`: −5 s, ko tone, angry eye flash. Both trap doors are already OPEN at J8, and a normal `shake` swings the servo to CLOSED. If Pascal ever turns it on, the hub sends `SV_WIGGLE_OPEN` (wiggle around the open angle only); it never drives an open trap toward closed. Note: pushed `65bf319` still emits `hatch shake` on both trap doors; APP's next version (not pushed yet) has `J8_EARLY_FEEDBACK: 'none' | 'wiggle'`, which matches this.
+**J8 key too early / keys apart: no shake** (`J8_MISS_SHAKE = false`, EntiteV09Engine.h), mirroring APP's default `'none'`: −5 s, ko tone, angry eye flash. Both trap doors are already OPEN at J8, and a normal `shake` swings the servo to CLOSED. If Pascal ever turns it on, the hub sends `SV_WIGGLE_OPEN` (wiggle around the open angle only); it never drives an open trap toward closed. 0.9.1: `J8_MISS_SHAKE = false` (same constant on both sides). If true, both sides emit `hatch act=wiggle`. `J8_REARM_MS = 150`; any key edge counts (latching switches, no `keysBack`).
 
 ## 2. Parity: web engine vs firmware
 
-`firmware/tools/test_parity_v09.sh [APP repo] [seeds]` extracts the **pushed** `origin/v09-case` (so APP's unpushed edits never leak in), runs the JS engine through `tools/parity_v09/driver.mjs`, replays the same event script in C++ (`tools/parity_v09/replay.cpp`) and compares byte for byte: every effect, a state digest and a view digest after every event and every 1 s tick.
+`firmware/tools/test_parity_v09.sh [APP repo] [seeds]` extracts the **pushed** `origin/v09-case` (so APP's unpushed edits never leak in), runs the JS engine through `tools/parity_v09/driver.mjs`, replays the same event script in C++ (`tools/parity_v09/replay.cpp`) and compares byte for byte: every effect (including `say` file paths), a state digest and a view digest after every event and every 1 s tick. **No CLOCK / shake overrides** — both sides use the engine constants as pushed.
 
-Result against `65bf319` (with CLOCK_S forced to 720 on the JS side, J8 shake on both sides since 65bf319 shakes):
-**PARITY OK — 2,404 puzzles, 2,400 runs (600 seeds: 600 perfect runs incl. slow-voice and add-on-flag variants, 600 random 400-event runs, 1,200 trap runs incl. a 12:00 loss), 2,972,101 output lines identical, 0 diffs.**
+Result against **`d42efb9` (v0.9.1)**:
+**PARITY OK — 2,404 puzzles, 2,400 runs (600 seeds: 600/600 perfect wins, including 1.5 s voices and add-on-flag variants; 600 random 400-event runs; 1,200 trap runs including a 12:00 loss), 2,876,729 output lines identical, 0 diffs.** Clock 720 s, `J8_MISS_SHAKE` false.
 
-APP's frozen vectors `js/v09/parity-vectors.json` (seeds 0, 1, 3, 42) are in APP's worktree but **not pushed yet**. Checked against the on-disk file (`APP_REF=WORKTREE`): **4/4 seeds match** the C++ puzzles (J1, J2, J3, J4 maze + start/exit, J5, fragments + fake, J9, J7). The script checks them automatically once they are pushed.
-
-APP's unpushed worktree (version `0.9.1-dev`) already changes the engine: `VOICE_DONE {id}` queue, new voice lines (`armCue`, `calib`, `j3.round2`, `j7.wrong`, `j8.core`, `j8.early/apart`, `j10.holdCue/hold/lost`, `eyeTap`), touch events `TAP / MOVE / RELEASE`, hint rect 256,0 64×64. Puzzles are unchanged (vectors match), but the **event runs will diverge** until I port that version. Plan: port it when APP DMs the pushed SHA; the parity script shows the exact diffs.
+Frozen vectors `js/v09/parity-vectors.json` (now pushed, seeds 0, 1, 3, 42): **VECTORS OK, 4/4 match** the C++ puzzles.
 
 ## 3. Screen facing (decided from the plans, not asked)
 
@@ -53,59 +51,70 @@ Source: E32R28T spec V1.0 §4.2 (`/workspace/impression3d/cyd-elegoo/sources/E32
 | Touch CLK / MOSI / MISO / CS / IRQ | 25 / 32 / 39 / 33 / 36 | same | same ✔ |
 | RGB LED red / green / blue (common anode, low = on) | **22** / 16 / 17 | **4** / 16 / 17 (Sunton layout) | **22** / 16 / 17 |
 | Audio amp enable (low = on) | **IO4** | driven as "red LED" → low = amp on | held **HIGH** (amp off; we don't use the CYD speaker) |
-| SPI 4P (shared with microSD, SD CS IO5) | IO27 CS, IO18 SCK, IO19 MISO, IO23 MOSI | unused | **reserved** for a possible RC522 (`ENTITE_ADDON_RC522 = 0`, no code) |
+| SPI 4P (shared with microSD, SD CS IO5) | IO27 CS, IO18 SCK, IO19 MISO, IO23 MOSI | unused | unused — add-ons out of scope v0.9 (Pascal Dec 3 4:47 PM) |
 | Expand | 3.3 V, IO35 (input only), GND | unused | unused |
 
 Effect of the old mapping: the red status LED never lit and the onboard amp was switched on while "red" was on. Only the blue "no hub" blink is used, so the game was not affected. The v0.8 firmware (`main`) has the same `LED_R = 4`; it was never flashed (commit messages say "non flashé"), so there is no real-board evidence either way. Touch, TFT and backlight pins were already right for the E32R28T.
 
-**The earlier verdict "I2C on CYD 2 IO22 / IO27: feasible" is WRONG for this board and is withdrawn**: IO22 is the red RGB LED, and IO27 is the SPI 4P CS (now reserved for the RC522). The "CN1 = IO22, IO27, 3.3 V, GND" naming was the Sunton board's. `ENTITE_ADDON_I2C` stays 0 and now says "no valid pin plan"; a PN532 / MCP23017 / hall-on-GPIO plan would need new pins.
+**The earlier verdict "I2C on CYD 2 IO22 / IO27: feasible" is WRONG for this board and is withdrawn**: IO22 is the red RGB LED. The "CN1 = IO22, IO27, 3.3 V, GND" naming was the Sunton board's. `ENTITE_ADDON_I2C` and `ENTITE_ADDON_RC522` stay 0. Add-ons are **out of scope v0.9** (Pascal Dec 3 4:47 PM).
 
 ## 5. Builds (arduino-cli, core esp32 3.3.12, `tools/build_all.sh`, 0 errors)
 
 | board | v0.9 flash | RAM (static) | legacy (`ENTITE_V09=0`) |
 |---|---|---|---|
-| hub S3 | 1,101,095 B (35 % of 3 MB) | 15 % | 1,123,431 B |
+| hub S3 | 1,101,351 B (35 % of 3 MB) | 15 % | 1,123,431 B |
 | 2nd S3 | 900,658 B (28 %) | 14 % | 900,658 B |
 | CYD 1 | 953,587 B (72 % of 1.25 MB) | 14 % (+64 KB eye canvas at boot) | 944,335 B |
-| CYD 2 | 946,384 B (72 %) | 14 % | 943,568 B |
+| CYD 2 | 946,380 B (72 %) | 14 % | 943,568 B |
 
 ## 6. Host tests (no board)
 
 - `tools/test_parity_v09.sh`: above, **0 diffs**.
 - `tools/test_v09.sh` (rewritten): puzzle invariants over 5,003 seeds (J1/J7 shuffled, J2 counts 1..5, J4 perfect maze path ≥ 14, J5 code, 5 distinct fragment digits, one J9 fake…), 200 noisy strokes (checked against APP's stroke thresholds 140 / 180 / 0.35), 100 flickering pupil holds (exactly one start at landing + one end), tap / hint, APP rects, CAL3 touch map 5 axis cases, eye looks — **OK, 50,755 checks, 0 failures**.
-- `tools/test_game09.sh` (rewritten): compiles the real `entite_hub/game09.h` + engine against stubs and plays 300 full games through the hardware paths (150 clean, 150 with mistakes / hints / map flash, 50 with the J8 shake on → only `SV_WIGGLE_OPEN`; checked: no SV_SHAKE / SV_CLOSE on a J8 miss), voices 0.3–2.5 s, checks the clock runs during narration, plus one loss at 12:00 — **OK, 15,903 checks, 0 failures**.
+- `tools/test_game09.sh` (rewritten): compiles the real `entite_hub/game09.h` + engine against stubs and plays 300 full games through the hardware paths (150 clean, 150 with mistakes / hints / map flash, 50 with the J8 shake on → only `SV_WIGGLE_OPEN`; checked: no SV_SHAKE / SV_CLOSE on a J8 miss), latching J8 edges + 150 ms rearm, new 0.9.1 voice lines, voices 0.3–2.5 s, clock runs during narration, plus one loss at 12:00 — **OK, 16,428 checks, 0 failures**.
 
 ## 7. Works / weak / untested
 
-Works (host evidence only): puzzles and rules identical to APP's pushed engine (0 diffs, 600 seeds + 4 frozen vectors), full game flow through the hub glue, 12:00 clock with narration, J8 no-shake default, gestures under simulated resistive flicker, CAL3 math, all 4 boards compile (v0.9 and legacy).
+Works (host evidence only): puzzles and rules identical to APP's pushed 0.9.1 engine (0 diffs, 600 seeds + 4 frozen vectors, no overrides), full game flow through the hub glue, 12:00 clock with narration, J8 latching edges / no-shake default, gestures under simulated resistive flicker, CAL3 math, all 4 boards compile (v0.9 and legacy).
+
+### Voice files vs the 9 MB FAT partition
+APP's `docs/v09-voice-files.md`: **72 base + 47 var = 119 files**, paths `/v/<id>.mp3` and `/v/<id>-<v1>[-<v2>].mp3` (sorted keys, fallback to the base id). The hub player (`playSay` / `say()` in `hw.h`) already uses that naming; `VoiceItem.id[32]` is enough (longest name `j10.holdCue`, 11 chars).
+Duration estimates (`docs/v09-voice-time.md` + the same length for each var file of a line): about **7.7 minutes** of audio in total (~463 s; a few trap lines have no estimate). At typical mono speech bitrates, with ~15 % LittleFS overhead, that is about **2.1 MB at 32 kbps, 3.2 MB at 48, 4.3 MB at 64, 5.3 MB at 80**. All of those fit in the hub's **9 MB FAT** (`app3M_fat9M_16MB`). Even 128 kbps (~8.5 MB with overhead) would still go in, with little spare. Recorded lengths may differ; leave headroom. The files are not in the firmware repo yet (Voix).
 
 Weak:
-- APP's next engine version (unpushed) changes voices, `VOICE_DONE {id}` and the touch events: one more port + parity run is needed when it lands.
-- Voice files: lines with variables play `/v/<id>-<v1>[-<v2>].mp3` (e.g. `j2.h3-3-5`), else the base id. Voix has to produce those files; missing files are skipped (logged), the game goes on silent. 11 lines still have no text.
-- `VOICE_DONE` is sent when the hub's voice queue is empty (not per id). Fine for 65bf319; APP's next version wants `VOICE_DONE {id}`.
-- `keysBack` is ignored: the physical key switches don't spring back; the player turns them back.
+- Voice files are not on the board yet; missing files are skipped (logged) and the game goes on silent.
+- `view.needMove` is ported (J8 trace / J10 hold) but the CYD 2 still sends one gesture packet, not a 20 Hz MOVE stream. Same events reach the engine.
 - Rotation 3 = "USB left" is from sources that disagree: bench check.
 - CYD 2 redraws regions (no full off-screen buffer): some flicker likely on fast changes.
 
 Untested (needs the boards, after a separate flash go): eye frame rate and heap, touch feel and stroke thresholds on the real resistive panels, screen facing, colours, LED brightness, servo timing (incl. wiggle), voice levels, ESP-NOW load (20 Hz eye + 10 Hz CYD 2), the RGB LED / amp-enable fix.
 
-## 8. Hardware add-ons (NOT approved, nothing done, all flags 0)
+## 8. Hardware add-ons — out of scope v0.9 (Pascal Dec 3 4:47 PM)
 
-| add-on | verdict now | main risks |
-|---|---|---|
-| I2C on CYD 2 IO22 / IO27 | **Not valid** on the E32R28T (§4) | needs a new pin plan |
-| RC522 crystal reader (Pascal 15:55, study only) | see `docs/v09-rc522-study.md` | CYD 2 SPI 4P + software SPI; IO27/18/19/23 reserved; microSD must stay empty; 3.3 V only modules; range through 3 mm untested |
-| PN532 NFC (I2C) | feasible electrically, **no pins** on the CYD as planned | 5 V pull-ups, ~100–150 mA peaks on the CYD 3.3 V regulator |
-| MCP23017 | feasible electrically, **no pins** as planned | same bus plan problem |
-| A3144 hall + 4×1 mm magnets | feasible with care | needs ≥ 4.5 V (or a 3.3 V part: DRV5032 / A3213); reliable ≤ ~3 mm with one magnet, ≤ ~4 mm with two (estimates) |
-| Lever lights (12 V) via MOSFET | feasible if logic-level MOSFETs | IRF520 boards do not switch from 3.3 V |
-| Vibration motor | feasible | transistor + flyback diode; noise over the voices |
+Pascal, 16:47 America/Toronto: keep the v0.8 component setup, use it best for v0.9. **No add-ons:** no RC522/NFC, no PN532, no MCP23017, no hall, no lever lights, no vibration motor. The Nov 27 decisions stand. The RC522 study is stopped.
 
-**Risk kept: the 5 V Mini560 converter, worst case ~3.1 A > 3 A** (all LEDs white + both amps loud + NFC read + motor). Today without add-ons ~2.6–2.8 A. Estimates, not measured: measure before any add-on decision. Firmware already caps LEDs to 30 % while a servo moves.
+| add-on | v0.9 status |
+|---|---|
+| I2C on CYD 2 IO22 / IO27 (PN532, MCP23017) | **Out of scope v0.9 (Pascal Dec 3 4:47 PM).** Also not valid on the E32R28T (IO22 = red LED). `ENTITE_ADDON_I2C = 0`. |
+| RC522 / any NFC crystal reader | **Out of scope v0.9 (Pascal Dec 3 4:47 PM).** `ENTITE_ADDON_RC522 = 0`. No RC522 or `CRYSTAL` hardware code. Official SPI 4P (IO27/18/19/23) stays unused. |
+| A3144 hall + magnets | **Out of scope v0.9 (Pascal Dec 3 4:47 PM).** `ENTITE_ADDON_HALL = 0`. |
+| Lever lights (12 V) | **Out of scope v0.9 (Pascal Dec 3 4:47 PM).** `ENTITE_ADDON_LEVER_LIGHTS = 0`. |
+| Vibration motor | **Out of scope v0.9 (Pascal Dec 3 4:47 PM).** `ENTITE_ADDON_VIBRO = 0`. |
+
+Setting any flag to 1 still stops the build. The C++ engine keeps APP's optional `flags.crystal / lights / vibe` (default false) so the parity test can exercise those branches; the hub never raises a `CRYSTAL` event and J10 wins on the hold + TRANSMIT alone.
+
+**5 V Mini560 risk, without add-ons:** worst case today is about **2.6–2.8 A** (all LEDs white + both amps loud), under the 3 A rating. The earlier 3.1 A figure included NFC + motor, which are out of scope. Still an estimate, not a measurement. Firmware already caps LEDs to 30 % while a servo moves.
+
+### Suggestions only — get more from the v0.8 parts already in the case
+No new parts. Not done in this pass:
+- **CYD onboard RGB (IO22 / 16 / 17):** today only the blue LED blinks when the hub is missing. They could follow the eye's mood (red when angry, teal on a win, off when calm) so the case gives a look even if you are not facing the screen.
+- **CYD 1 eye:** already has the 6 looks, shapes and an optional pupil tap. A pupil tap already plays a taunt; nothing else is missing for v0.9.
+- **CYD 2 touch:** already drives J8 strokes, J9 digits, J10 hold, the hint icon and the start ▶. That is the full spec.
+- **Hub LED bars, TM1637, I2S voices, keypad, knobs, jacks, keys, ARM / TRANSMIT, joystick, two servos:** already used by the 10 games. The two S3 boards have no free pin (24/24).
+- **CYD onboard speaker / DAC (IO4 / IO26):** leave off (IO4 held high). Voices stay on the hub I2S speakers.
 
 ## 9. Open
 
-- Pascal (via Chef): add-ons (Q2); J8 shake stays off until he decides.
-- APP: push 0.9.1 + parity vectors (then I port and rerun parity); the diffs listed in the protocol doc §7.
-- Voix: voice files with variable suffixes; 11 lines without text.
-- Bench (after a flash go): rotation / FLIP, RGB red on IO22, amp stays off.
+- J8 shake stays off until Pascal decides (`J8_MISS_SHAKE = false`).
+- Voix: record the 119 files (`docs/v09-voice-files.md` in APP's repo). The 11 formerly missing texts are in 0.9.1.
+- Bench (after a flash go): rotation / FLIP, RGB red on IO22, amp stays off, touch feel.

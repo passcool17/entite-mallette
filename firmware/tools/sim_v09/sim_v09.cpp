@@ -50,8 +50,9 @@ void playRun(uint32_t seed, bool mistakes, bool shake) {
   CHECK(lastCyd2().view == enl::V_ARM, "start screen");
   touch(enl::T_TAP, 160, 120); CHECK(saidHas("brief"), "CYD 2 tap = START, brief");
   tick(2000); CHECK(tmShown == 720, "clock stopped before ARM");
+  if (voiceMs && voiceMs <= 400) CHECK(saidHas("armCue"), "armCue after the brief ends, clock still stopped");
   if (mistakes) { lever(2, true); lever(2, false); CHECK(E.penalty == 0, "TRANSMIT before ARM: no penalty"); }
-  lever(1, true); CHECK(E.phase == PH_PLAY && E.game == G_CAL, "ARM -> calibration");
+  lever(1, true); CHECK(E.phase == PH_PLAY && E.game == G_CAL && saidHas("arm") && saidHas("calib"), "ARM -> calibration (arm + calib lines)");
   long t0 = E.timeLeftMs(nowMs()); tick(200); CHECK(E.timeLeftMs(nowMs()) < t0 && !audioIdle(), "clock runs while the arm line plays (narration included)");
   encQ[0] = 7; encQ[3] = -4; tick(20); press(2); CHECK(E.game == G_CAL, "calibration: only E5 confirms");
   press(4); for (int i = 0; i < 5; i++) CHECK(E.enc[i] == 0, "calibration = all A");
@@ -68,6 +69,7 @@ void playRun(uint32_t seed, bool mistakes, bool shake) {
     if (mistakes && r == 0) { press((E.P.j3rounds[0][0] + 1) % 5); CHECK(waitFor([] { return E.g.sub == 1; }), "J3 replay"); }
     for (int i = 0; i < 4; i++) { press(E.P.j3rounds[r][i]); tick(100); }
   }
+  CHECK(saidHas("j3.round2"), "J3 second round line");
   CHECK(waitFor([] { return inPlay(G_J4); }), "J4");
   if (mistakes) { btnJoy.pressed = true; tick(150); CHECK(lastCyd2().fog == 0 && E.penalty >= 5, "map flash -5 s"); }
   for (int d : mazePath(E.P.j4)) { joyQ = d; tick(30); }
@@ -86,18 +88,22 @@ void playRun(uint32_t seed, bool mistakes, bool shake) {
   if (mistakes) { lever(2, true); lever(2, false); CHECK(saidHas("callTrap"), "pulled during the call"); }
   CHECK(waitFor([] { return inPlay(G_J8); }), "J8");
   touch(enl::T_STROKE, 160, 20, 200, 120); CHECK(!E.g.gotV && !E.g.gotH, "short / slanted stroke refused");
-  touch(enl::T_STROKE, 160, 20, 160, 225); touch(enl::T_STROKE, 20, 120, 300, 120); CHECK(E.g.sub == 1, "cross traced");
+  touch(enl::T_STROKE, 160, 20, 160, 225); touch(enl::T_STROKE, 20, 120, 300, 120); CHECK(E.g.sub == 1 && saidHas("j8.core"), "cross traced");
   int closeBefore = countServo(enl::SV_CLOSE), shakeBefore = countServo(enl::SV_SHAKE);
   if (mistakes) {
     waitFor([] { return !E.crossAligned(nowMs()) && E.g.armed && nowMs() - E.g.phase0 > 500; });
-    int pen = E.penalty; locks(3); tick(20); CHECK(E.penalty == pen + 5, "J8 early keys -5 s");
+    int pen = E.penalty; locks(3); tick(20); CHECK(E.penalty == pen + 5 && saidHas("j8.early"), "J8 early keys -5 s");
     CHECK(sentServo(0, enl::SV_WIGGLE_OPEN) == shake && sentServo(1, enl::SV_WIGGLE_OPEN) == shake, "J8 miss: wiggle around OPEN only if J8_MISS_SHAKE");
     locks(0); tick(50);
     CHECK(countServo(enl::SV_SHAKE) == shakeBefore && countServo(enl::SV_CLOSE) == closeBefore, "J8 miss never drives an open trap toward closed");
   }
-  for (int k = 0; k < 3 && E.game == G_J8; k++) {
-    CHECK(waitFor([] { return E.g.sub == 1 && E.g.armed && E.crossAligned(nowMs()); }, 20000), "J8 window %d", k);
-    locks(1); tick(100); locks(3); tick(300); locks(0); tick(50);
+  { bool on = false;
+    for (int k = 0; k < 3 && E.game == G_J8; k++) {
+      CHECK(waitFor([] { return E.g.sub == 1 && E.g.armed && nowMs() >= E.g.rearmAt && E.crossAligned(nowMs()); }, 20000), "J8 window %d", k);
+      on = !on;
+      if (on) { locks(1); tick(120); locks(3); tick(300); }
+      else    { locks(2); tick(120); locks(0); tick(300); }
+    }
   }
   CHECK(countServo(enl::SV_CLOSE) == closeBefore, "no trap driven toward closed at J8");
   CHECK(waitFor([] { return inPlay(G_J9); }), "J9");
@@ -106,11 +112,11 @@ void playRun(uint32_t seed, bool mistakes, bool shake) {
     touch(enl::T_TAP, r[0] + 30, r[1] + 50); CHECK(E.g.sub == 1, "fake digit tapped"); tick(150); CHECK(lastCyd2().digit[f] == 0xFF, "fake gone on CYD 2"); }
   char c9[5]; j9CodeOf(E.P, c9); keys(c9); key('#');
   CHECK(waitFor([] { return inPlay(G_J10); }), "J10");
-  turnTo("EUGOR"); press(4); CHECK(E.g.step == 1, "J10 EUGOR");
+  turnTo("EUGOR"); press(4); CHECK(E.g.step == 1 && saidHas("j10.holdCue"), "J10 EUGOR");
   if (mistakes) { lever(2, true); lever(2, false); CHECK(saidHas("txTrap"), "TRANSMIT without the finger = trap"); }
   tick(150); CHECK(lastCyd2().flags & enl::DF_PUPIL, "pupil target on CYD 2");
-  touch(enl::T_HOLD_START, 160, 132); CHECK(E.g.holding, "hold");
-  if (mistakes) { touch(enl::T_HOLD_END, 160, 132); CHECK(E.g.step == 1, "lift = back"); touch(enl::T_HOLD_START, 170, 140); }
+  touch(enl::T_HOLD_START, 160, 132); CHECK(E.g.holding && saidHas("j10.hold"), "hold");
+  if (mistakes) { touch(enl::T_HOLD_END, 160, 132); CHECK(E.g.step == 1 && saidHas("j10.lost"), "lift = back"); touch(enl::T_HOLD_START, 170, 140); }
   lever(2, true);
   CHECK(E.phase == PH_WON, "WIN (phase %d, game %s/%s)", E.phase, gameName(E.game), STAGE_NAME[E.stage]);
   tick(200); CHECK(lastCyd2().view == enl::V_END, "end screen");

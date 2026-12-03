@@ -15,26 +15,26 @@ static const uint8_t LINK_VER = 3, LINK_CHANNEL = 1;
 #ifndef ENTITE_V09
 #define ENTITE_V09 1
 #endif
-// v0.9 hardware add-ons from the spec (NOT approved, Nov 27 decisions stand: no RC522, no MCP23017). All OFF.
-// No add-on code exists yet: turning one on stops the build on purpose. Review: docs/v09-firmware-report.md §Part 2.
-#ifndef ENTITE_ADDON_I2C      // PN532 / MCP23017 over I2C: NO valid pin plan yet. The old "CYD 2 IO22/IO27" plan is WRONG on the
-                             // ELEGOO E32R28T (IO22 = red RGB LED; IO27 = SPI 4P CS, reserved for RC522). Needs a new plan if approved.
+// v0.9 add-ons are OUT OF SCOPE (Pascal, 3 Dec 2026 16:47 America/Toronto): no RC522/NFC, no PN532, no MCP23017,
+// no hall, no lever lights, no vibration motor. Nov 27 stands. Keep the v0.8 component setup.
+// All flags stay 0. Turning one on stops the build on purpose. No add-on or CRYSTAL hardware code.
+#ifndef ENTITE_ADDON_I2C      // out of scope v0.9 (Pascal Dec 3 4:47 PM). Also no valid pins on the E32R28T (IO22 = red LED).
 #define ENTITE_ADDON_I2C 0
 #endif
-#ifndef ENTITE_ADDON_RC522    // CYD 2: RC522 crystal reader on the official SPI 4P: CS IO27, SCK IO18, MISO IO19, MOSI IO23 (software SPI;
-#define ENTITE_ADDON_RC522 0  // both hardware SPI units are used by TFT + touch), 3.3 V/GND from Expand, RST tied high. Pins RESERVED, no code.
+#ifndef ENTITE_ADDON_RC522    // out of scope v0.9 (Pascal Dec 3 4:47 PM). No RC522 code. Official SPI 4P (IO27/18/19/23) stays unused.
+#define ENTITE_ADDON_RC522 0
 #endif
-#ifndef ENTITE_ADDON_HALL     // hall sensors (A3144 or a 3.3 V part) on the crystal / mask
+#ifndef ENTITE_ADDON_HALL     // out of scope v0.9 (Pascal Dec 3 4:47 PM)
 #define ENTITE_ADDON_HALL 0
 #endif
-#ifndef ENTITE_ADDON_VIBRO    // vibration motor through a transistor
+#ifndef ENTITE_ADDON_VIBRO    // out of scope v0.9 (Pascal Dec 3 4:47 PM)
 #define ENTITE_ADDON_VIBRO 0
 #endif
-#ifndef ENTITE_ADDON_LEVER_LIGHTS
+#ifndef ENTITE_ADDON_LEVER_LIGHTS  // out of scope v0.9 (Pascal Dec 3 4:47 PM)
 #define ENTITE_ADDON_LEVER_LIGHTS 0
 #endif
 #if ENTITE_ADDON_I2C || ENTITE_ADDON_RC522 || ENTITE_ADDON_HALL || ENTITE_ADDON_VIBRO || ENTITE_ADDON_LEVER_LIGHTS
-#error "v0.9 add-ons are not approved and not written yet (EntiteLink.h)"
+#error "v0.9 add-ons are out of scope (Pascal Dec 3 4:47 PM) and not written (EntiteLink.h)"
 #endif
 enum Role : uint8_t { ALL = 0xFF, HUB = 1, S3B = 2, CYD1 = 3, CYD2 = 4 };
 inline const char *roleName(uint8_t r) { return r == HUB ? "HUB" : r == S3B ? "S3B" : r == CYD1 ? "CYD1" : r == CYD2 ? "CYD2" : "?"; }

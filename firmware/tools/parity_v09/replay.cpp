@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
     if (kind == "t") { E->tick(now); after(now % 1000 == 0); continue; }
     ss >> type; while (ss >> tok) { auto q = tok.find('='); kv[tok.substr(0, q)] = tok.substr(q + 1); }
     auto I = [&](const char *k) { return (int)lround(std::stod(kv[k])); };
-    if (type == "VOICE_DONE") E->evVoiceDone(now);
+    if (type == "VOICE_DONE") E->evVoiceDone(now, kv.count("id") ? kv["id"].c_str() : nullptr);
     else if (type == "START") E->evStart(now);
     else if (type == "ARM_ON") E->evArmOn(now);
     else if (type == "TX_ON") E->evTxOn(now);
@@ -75,6 +75,11 @@ int main(int argc, char **argv) {
     else if (type == "JOY_DIR") E->evJoyDir(dirIdx(kv["dir"]), now);
     else if (type == "JOY_PRESS") E->evJoyPress(now);
     else if (type == "TOUCH1_TAP") E->evTouch1Tap(I("x"), I("y"), now);
+    else if (type == "TAP") E->evTap(kv.count("scr") ? I("scr") : 2, I("x"), I("y"), now);
+    else if (type == "HINT") E->evHint(now);
+    else if (type == "STROKE") E->evStroke(I("x0"), I("y0"), I("x1"), I("y1"), now);
+    else if (type == "HOLD_START") E->evHoldStart(I("x"), I("y"), now);
+    else if (type == "HOLD_END") E->evHoldEnd(now);
     else if (type == "TOUCH2_DOWN") E->evTouch2Down(I("x"), I("y"), now);
     else if (type == "TOUCH2_MOVE") E->evTouch2Move(I("x"), I("y"), now);
     else if (type == "TOUCH2_UP") E->evTouch2Up(I("x"), I("y"), now);

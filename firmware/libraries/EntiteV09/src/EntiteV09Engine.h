@@ -1,14 +1,7 @@
-// EntiteV09Engine.h — C++ port of APP's v0.9 engine (passcool17/entite-mallette, branch v09-case, js/v09/engine.js 65bf319).
+// EntiteV09Engine.h — C++ port of APP's v0.9.1 engine (passcool17/entite-mallette, branch v09-case, js/v09/engine.js d42efb9).
 // APP's JS engine is the REFERENCE. Same structure: events -> send(), time -> tick(now), effects -> drain(), view(now).
-// Same PRNG (mulberry32 + per-game salt), same draw order, same rules / timings / hit boxes. Checked by
-// tools/test_parity_v09.sh (JS engine vs this file, same seeds + same event traces). Pure C++ (host-testable).
-// Deliberate differences, each behind a constant and reported to APP:
-//   CLOCK_S = 720 (Pascal 3:45 PM: 12:00, narration included). The parity test sets the JS clock to the same value.
-//   J8_MISS_SHAKE = false (APP: default "none" = buzz + eye flash until Pascal decides). If true, both hatches are already
-//   OPEN at J8: the hub wiggles around the OPEN angle only (S3B_CMD SV_WIGGLE_OPEN), never toward closed.
-//   KEY (lock turn) only reaches J8, KEYPAD only J5 / J9 (JS 65bf319 sends both to the same handler: bug reported).
-//   Touch: the CYD 2 sends GESTURES (spec: tap, hold, two long strokes). gestureTap/Hold/Stroke() map them onto the
-//   same handlers as APP's TOUCH2_DOWN / UP (raw API kept for the parity test).
+// Same PRNG (mulberry32 + per-game salt), same draw order, same rules / timings / hit boxes / voices / gestures.
+// Checked by tools/test_parity_v09.sh against the pushed JS, no forced overrides. Pure C++ (host-testable).
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -26,11 +19,12 @@ static const uint32_t COLOUR_RGB[9] = {0, 0xFFFFFF, 0xB44AFF, 0x2B7CFF, 0x22C55E
 
 // ---- constants (engine.js C)
 struct Consts {
-  int CLOCK_S = 720;   // 12:00 (Pascal 3:45 PM). JS 65bf319 says 600.
+  int CLOCK_S = 720;   // 12:00, narration included (Pascal 3:45 PM)
   int TX_TRAP_S = 8, CALL_TRAP_S = 8, CALL_WAIT_MS = 8000, MISS_S = 5, MAP_S = 5, MAP_MS = 1000, MAP_MAX = 2, HINT3_MAP_MS = 2000;
   int HINT_COST[3] = {0, 15, 30};
   int TAUNT_GAP_MS = 20000, FRAG_MS = 4000, VOICE_SAFETY_MS = 20000;
-  int HINT_RECT[4] = {264, 4, 52, 52};
+  int J8_REARM_MS = 150;   // ignore key edges this long after a J8 hit or miss (latching keys do not spring back)
+  int HINT_RECT[4] = {256, 0, 64, 64};
   int PUPIL1_X = 160, PUPIL1_Y = 120, PUPIL1_R = 50, PUPIL2_X = 160, PUPIL2_Y = 132, PUPIL2_R = 40;
   int LETTER_MS = 2200, LETTER_GAP_MS = 400, J1_FEEDBACK_MS = 2000;
   int PING_GAP_MS = 900, PING_LEAD_MS = 700, PING_LIT_MS = 500, PRESS_LIT_MS = 300, J3_ROUND_GAP_MS = 1200;
@@ -40,7 +34,7 @@ struct Consts {
   int STROKE_MIN_V = 140, STROKE_MIN_H = 180; double STROKE_SLANT = 0.35;
   int CROSS_PERIODS_MS[3] = {4000, 3200, 2500}; int CROSS_WINDOW_MS = 300, KEYS_SYNC_MS = 1000; double HINT3_SLOW = 1.5;
   int BAR_DIE_MS = 6000, WIN_TEAL_MS = 3000;
-  bool J8_MISS_SHAKE = false;
+  bool J8_MISS_SHAKE = false;  // if true, a J8 miss emits hatch act=wiggle (around OPEN only)
 };
 static inline void j9Rect(int i, int r[4]) { r[0] = 2 + i * 64; r[1] = 70; r[2] = 60; r[3] = 100; }
 
@@ -126,7 +120,10 @@ struct Fx {
     switch (t) {
       case FX_SAY: {
         char v[40] = "null"; if (nv >= 0) { int p = snprintf(v, sizeof v, "{"); for (int i = 0; i < nv; i++) p += snprintf(v + p, sizeof v - p, "%s%c:%s", i ? "," : "", vk[i], vv[i]); snprintf(v + p, sizeof v - p, "}"); }
-        snprintf(o, cap, "say id=%s vars=%s", s, v); break; }
+        char path[40]; int q = snprintf(path, sizeof path, "/v/%s", s);
+        if (nv > 0) for (int i = 0; i < nv; i++) q += snprintf(path + q, sizeof path - q, "-%s", vv[i]);
+        snprintf(path + q, sizeof path - q, ".mp3");
+        snprintf(o, cap, "say id=%s vars=%s file=%s", s, v, path); break; }
       case FX_TONE: snprintf(o, cap, "tone k=%s", s); break;
       case FX_VIBE: snprintf(o, cap, "vibe ms=%d", n); break;
       case FX_PENALTY: snprintf(o, cap, "penalty s=%d", n); break;
@@ -167,6 +164,7 @@ struct View {
   bool pupil = false, holding = false, sealWait = false;
   bool gotV = false, gotH = false;
   char endTime[8] = ""; uint8_t bulbs = 0; bool won = false;
+  bool needMove = false;   // J8 trace / J10 hold: APP's sim may stream MOVE; the firmware uses gestures
   // hatches / lights
   bool hatchAOpen = false, hatchBOpen = false, shakeA = false, shakeB = false; bool lightsOn = false, lightArm = false, lightTx = false;
 };
@@ -189,7 +187,7 @@ struct GState {   // S.g (one struct for every game; reset at enter)
   char entry[5] = ""; int entryN = 0; long lockUntil = 0; long lastBeat = -1;          // j5 / j9
   bool cut[5] = {}; uint8_t replug = 0; long pingT0 = 0; long redUntil = 0; int red = -1;   // j7 (sub: 0 restore, 1 pings, 2 input)
   long until = 0;                                                                     // call
-  bool gotV = false, gotH = false; int turn = 0; double slow = 1; bool armed = true; long first = -1; long phase0 = 0; long period = 0;   // j8 (sub 0 trace, 1 turns)
+  bool gotV = false, gotH = false; int turn = 0; double slow = 1; bool armed = true; long first = -1; int edgeK = -1; long rearmAt = 0; long phase0 = 0; long period = 0;   // j8 (sub 0 trace, 1 turns)
   int redIdx = -1; long redUntil9 = 0, shatterAt = 0, dieT0 = 0;                      // j9 (sub 0 mask, 1 code)
   int step = 0; bool holding = false, sealWait = false, lifted = false;               // j10
 };
@@ -202,7 +200,8 @@ class Engine {
   long armAt = 0; int penalty = 0, hintsUsed = 0; int hintLv[11] = {}; long endElapsed = 0, endAt = 0;
   int enc[5] = {0, 0, 0, 0, 0}; int jacks[5] = {-1, -1, -1, -1, -1}; bool keys[2] = {false, false}, tx = false, arm = false, crystal = false;
   bool hatchA = false, hatchB = false; long shakeUntilA = 0, shakeUntilB = 0; bool eye2 = false, briefed = false;
-  int voicePending = 0; long lastSayAt = 0, tauntAt = -1000000000L; int tauntN = 0; long angryUntil = 0, blink1At = -1000000000L;
+  char voiceQ[16][20] = {}; int nVoice = 0; int voicePending = 0; long lastSayAt = 0, tauntAt = -1000000000L; int tauntN = 0; long angryUntil = 0, blink1At = -1000000000L;
+  bool armCued = false;
   bool touchOn = false, touchHint = false; int tx0 = 0, ty0 = 0, tpts = 0;
   int fragShow = -1; int8_t startAt = G_NONE;
   bool flagCrystal = false, flagLights = false, flagVibe = false; bool ok = true;
@@ -216,13 +215,20 @@ class Engine {
   static bool isGame(int gm) { return gm >= G_J1 && gm <= G_J10 && gm != G_CALL; }
 
   // ---------------- events (engine.js send)
-  void evVoiceDone(long now = 0) { pre(now); if (voicePending > 0) voicePending--; }
+  void evVoiceDone(long now = 0, const char *id = nullptr) {
+    pre(now);
+    if (!id || !id[0]) { clearVoice(); return; }   // hub: no id = the play queue is empty
+    int i = -1; for (int k = nVoice - 1; k >= 0; k--) if (!strcmp(voiceQ[k], id)) { i = k; break; }
+    if (i >= 0) { for (int k = i; k < nVoice - 1; k++) memcpy(voiceQ[k], voiceQ[k + 1], 20); nVoice--; }
+    else if (nVoice) { for (int k = 0; k < nVoice - 1; k++) memcpy(voiceQ[k], voiceQ[k + 1], 20); nVoice--; }
+    voicePending = nVoice;
+  }
   void evStart(long now) { pre(now); if (phase == PH_IDLE && !briefed) { briefed = true; say("brief", now); } }
   void evCrystal(bool on, long now) { pre(now); crystal = on; if (game == G_J10 && inPlay()) j10crystal(on, now); }
   void evArmOn(long now) {
     pre(now); if (phase != PH_IDLE) return;
-    voicePending = 0; emit(FX_STOPVOICE);
-    beginClock(now); game = G_CAL; stage = ST_PLAY; stepIdx = -1; say("arm", now); vibe(300);
+    clearVoice(); emit(FX_STOPVOICE);
+    beginClock(now); game = G_CAL; stage = ST_PLAY; stepIdx = -1; say("arm", now); say("calib", now); vibe(300);
   }
   void evTxOn(long now) {
     pre(now); if (tx) return; tx = true;
@@ -251,7 +257,7 @@ class Engine {
     if (phase != PH_PLAY || hypot(x - C.PUPIL1_X, y - C.PUPIL1_Y) > C.PUPIL1_R) return;
     { View v; view(now, v); if (v.m1 != M1_EYE) return; }
     if (now - tauntAt < C.TAUNT_GAP_MS || voicePending > 0) return;
-    tauntAt = now; blink1At = now; emitN(FX_BLINK, 1); char id[8]; snprintf(id, sizeof id, "taunt%d", (tauntN++ % 3) + 1); say(id, now);
+    tauntAt = now; blink1At = now; emitN(FX_BLINK, 1); static const char *TAUNT[3] = {"eyeTap", "taunt2", "taunt3"}; say(TAUNT[tauntN++ % 3], now);
   }
   void evTouch2Down(int x, int y, long now) {
     pre(now);
@@ -266,19 +272,27 @@ class Engine {
     if (touchHint && hypot(x - tx0, y - ty0) < 16 && inRect(x, y, C.HINT_RECT)) { if (inPlay() && isGame(game)) hint(now); return; }
     if (inPlay()) { up(now); if (tpts > 1) stroke(tx0, ty0, x, y, now); }
   }
-  // ---------------- gestures from the CYD 2 (spec: tap, hold, long strokes). Same handlers as above.
-  void gestureTap(int x, int y, long now) { evTouch2Down(x, y, now); evTouch2Up(x, y, now); }
-  void gestureHold(int x, int y, bool on, long now) { if (on) evTouch2Down(x, y, now); else evTouch2Up(touchOn ? tx0 : x, touchOn ? ty0 : y, now); }
-  void gestureStroke(int x0, int y0, int x1, int y1, long now) {   // a stroke never counts as a digit tap or a pupil hold
-    pre(now); if (phase == PH_IDLE) { evTouch2Down(x0, y0, now); return; }
-    if (inRect(x0, y0, C.HINT_RECT) && hypot(x1 - x0, y1 - y0) < 16) { gestureTap(x0, y0, now); return; }
-    if (inPlay()) { up(now); stroke(x0, y0, x1, y1, now); }
+  // ---------------- gestures (APP 0.9.1: TAP / HINT / HOLD_START / HOLD_END / STROKE). Hit tests stay here.
+  void evHint(long now) { pre(now); if (inPlay() && isGame(game)) hint(now); }
+  void evStroke(int x0, int y0, int x1, int y1, long now) { pre(now); if (inPlay()) stroke(x0, y0, x1, y1, now); }
+  void evHoldStart(int x, int y, long now) { pre(now); if (inPlay()) down(x, y, now); }
+  void evHoldEnd(long now) { pre(now); if (inPlay()) up(now); }
+  void evTap(int scr, int x, int y, long now) {
+    pre(now);
+    if (scr == 1) { evTouch1Tap(x, y, now); return; }
+    if (phase == PH_IDLE) { if (!briefed) { briefed = true; say("brief", now); } return; }
+    if (inRect(x, y, C.HINT_RECT)) { if (inPlay() && isGame(game)) hint(now); return; }
+    if (inPlay()) down(x, y, now);
   }
+  void gestureTap(int x, int y, long now) { evTap(2, x, y, now); }
+  void gestureHold(int x, int y, bool on, long now) { if (on) evHoldStart(x, y, now); else evHoldEnd(now); }
+  void gestureStroke(int x0, int y0, int x1, int y1, long now) { evStroke(x0, y0, x1, y1, now); }
 
   // ---------------- time (engine.js tick)
   void tick(long now) {
     pre(now);
-    if (voicePending > 0 && now - lastSayAt > C.VOICE_SAFETY_MS) voicePending = 0;
+    if (voicePending > 0 && now - lastSayAt > C.VOICE_SAFETY_MS) clearVoice();
+    if (phase == PH_IDLE && briefed && !armCued && voicePending == 0) { armCued = true; say("armCue", now); }
     if (phase != PH_PLAY) return;
     if (timeLeftMs(now) <= 0) { finish(false, now); return; }
     if (game == G_CAL) { if (g.calDone && voicePending == 0) enter(0, now); return; }
@@ -328,6 +342,7 @@ class Engine {
     if (game == G_CALL && phase == PH_PLAY) { V.mood = MOOD_ANGRY; V.m2 = M2_EYE2; V.hint = false; }
     V.lightTx = flagLights && phase == PH_PLAY && (game == G_CALL || game == G_J10 || (game == G_J9 && stage == ST_AFTER));
     V.hatchAOpen = hatchA; V.hatchBOpen = hatchB; V.shakeA = now < shakeUntilA; V.shakeB = now < shakeUntilB;
+    V.needMove = phase == PH_PLAY && stage == ST_PLAY && ((game == G_J8 && g.sub == 0) || (game == G_J10 && (g.step == 1 || g.holding)));
   }
 
  private:
@@ -341,7 +356,11 @@ class Engine {
   void penal(int s) { if (s > 0) { penalty += s; emitN(FX_PENALTY, s); } }
   void hatchFx(char h, const char *act) { Fx &f = push(FX_HATCH); f.h = h; strncpy(f.s, act, sizeof f.s - 1); }
   void angry(long now, long ms = 2000) { if (now + ms > angryUntil) angryUntil = now + ms; }
-  Fx &say(const char *id, long now) { voicePending++; lastSayAt = now; Fx &f = push(FX_SAY); strncpy(f.s, id, sizeof f.s - 1); return f; }
+  void clearVoice() { nVoice = 0; voicePending = 0; }
+  Fx &say(const char *id, long now) {
+    if (nVoice < 16) { strncpy(voiceQ[nVoice], id, 19); nVoice++; }
+    voicePending = nVoice; lastSayAt = now; Fx &f = push(FX_SAY); strncpy(f.s, id, sizeof f.s - 1); return f;
+  }
   // vars: keys must be passed sorted (canonical order)
   void sayV(const char *id, long now, char k1, const char *v1, char k2 = 0, const char *v2 = nullptr) {
     Fx &f = say(id, now); f.nv = k2 ? 2 : 1; f.vk[0] = k1; strncpy(f.vv[0], v1, 3); if (k2) { f.vk[1] = k2; strncpy(f.vv[1], v2, 3); }
@@ -383,7 +402,7 @@ class Engine {
   void next(long now) { if (stepIdx + 1 < 11) enter(stepIdx + 1, now); }
   void finish(bool won, long now) {
     phase = won ? PH_WON : PH_LOST; stage = ST_END; endAt = now; long e = now - armAt + penalty * 1000L; endElapsed = e < C.CLOCK_S * 1000L ? e : C.CLOCK_S * 1000L;
-    voicePending = 0; emit(FX_STOPVOICE); say(won ? "win" : "lose", now); vibe(won ? 600 : 1500);
+    clearVoice(); emit(FX_STOPVOICE); say(won ? "win" : "lose", now); vibe(won ? 600 : 1500);
   }
   void hint(long now) {
     int id = game; int lv = hintLv[id] + 1;
@@ -420,12 +439,12 @@ class Engine {
       case G_J5: { Beat b; if (beatAt(now, b) && b.id != g.lastBeat) { g.lastBeat = b.id; emit(FX_PULSE); vibe(80); } break; }
       case G_J7: j7tick(now); break;
       case G_CALL: if (now >= g.until) { angryUntil = now; win(now); } break;
-      case G_J8: if (g.sub == 1 && g.armed && g.first >= 0 && now - g.first > C.KEYS_SYNC_MS) j8miss(now); break;
+      case G_J8: if (g.sub == 1 && g.armed && now >= g.rearmAt && g.first >= 0 && now - g.first > C.KEYS_SYNC_MS) j8miss(now, true); break;
       default: break;
     }
   }
   void down(long x, long y, long now) { if (game == G_J9) j9down(x, y, now); else if (game == G_J10) j10down(x, y, now); }
-  void up(long) { if (game == G_J10 && g.step == 2 && !g.sealWait) { g.step = 1; g.holding = false; } }
+  void up(long now) { if (game == G_J10 && g.step == 2 && !g.sealWait) { g.step = 1; g.holding = false; say("j10.lost", now); } }
   void stroke(int x0, int y0, int x1, int y1, long now) { if (game == G_J8) j8stroke(x0, y0, x1, y1, now); }
   // J1
   void j1press(int i, long now) {
@@ -441,7 +460,7 @@ class Engine {
     else { tone("ko"); vibe(150); g.redUntilJ[j] = now + 1200; }
   }
   // J3
-  void j3demo(long now, bool lights) { g.sub = 0; g.pos = 0; g.demoT0 = now + C.PING_LEAD_MS; g.pinged = 0; g.lights = lights; }
+  void j3demo(long now, bool lights) { if (!lights) say("j3.round2", now); g.sub = 0; g.pos = 0; g.demoT0 = now + C.PING_LEAD_MS; g.pinged = 0; g.lights = lights; }
   void j3tick(long now) {
     if (g.sub != 0) return; const int *seq = P.j3rounds[g.round];
     while (g.pinged < 4 && now >= g.demoT0 + (long)g.pinged * C.PING_GAP_MS) {
@@ -489,7 +508,7 @@ class Engine {
   }
   void j7jackOut(int j, long now) {
     if (g.sub == 0) return; if (g.cut[j]) return;
-    if (g.replug || g.sub != 2 || P.j7order[g.pos] != j) { g.replug |= 1 << j; g.redUntil = now + 1200; g.red = j; tone("ko"); vibe(200); angry(now); return; }
+    if (g.replug || g.sub != 2 || P.j7order[g.pos] != j) { g.replug |= 1 << j; g.redUntil = now + 1200; g.red = j; tone("ko"); vibe(200); angry(now); say("j7.wrong", now); return; }
     g.cut[j] = true; g.pos++; emitN(FX_BLINK, 1); blink1At = now; tone("cut");
     if (g.pos == 5) win(now);
   }
@@ -503,25 +522,25 @@ class Engine {
     else if (dx >= C.STROKE_MIN_H && dy <= C.STROKE_SLANT * dx) g.gotH = true;
     else { tone("bump"); return; }
     tone("ok");
-    if (g.gotV && g.gotH) { g.sub = 1; j8rephase(now); g.armed = !keys[0] && !keys[1]; }
+    if (g.gotV && g.gotH) { g.sub = 1; j8rephase(now); g.armed = true; g.rearmAt = now; g.first = -1; g.edgeK = -1; say("j8.core", now); }
   }
   void j8rephase(long now) { g.period = lround(C.CROSS_PERIODS_MS[g.turn < 2 ? g.turn : 2] * g.slow); g.phase0 = now; }
-  void j8key(int k, bool on, long now) {
+  // Real key switches latch: any edge (on or off) counts. Do not wait for a spring-back.
+  void j8key(int k, bool, long now) {
     if (g.sub != 1) return;
-    if (!on) { if (!keys[0] && !keys[1]) { g.armed = true; g.first = -1; } return; }
-    if (!g.armed) return;
-    if (g.first < 0) { g.first = now; if (!keys[1 - k]) return; }
-    if (keys[0] && keys[1]) {
-      bool okk = now - g.first <= C.KEYS_SYNC_MS && crossAligned(now);
-      g.armed = false; g.first = -1;
-      if (okk) { g.turn++; tone("cross"); vibe(200); emit(FX_KEYSBACK); if (g.turn == 3) { win(now); return; } j8rephase(now); }
-      else j8miss(now);
-    }
+    if (!g.armed || now < g.rearmAt) return;
+    if (g.first < 0) { g.first = now; g.edgeK = k; return; }
+    if (k == g.edgeK) { g.first = now; return; }
+    bool okk = now - g.first <= C.KEYS_SYNC_MS && crossAligned(now);
+    g.armed = false; g.first = -1; g.edgeK = -1;
+    if (okk) { g.turn++; tone("cross"); vibe(200); if (g.turn == 3) { win(now); return; } j8rephase(now); g.armed = true; g.rearmAt = now + C.J8_REARM_MS; }
+    else j8miss(now, false);
   }
-  void j8miss(long now) {
-    penal(C.MISS_S); tone("ko"); vibe(300); angry(now);
-    if (C.J8_MISS_SHAKE) { shakeUntilA = shakeUntilB = now + 1000; hatchFx('A', "shake"); hatchFx('B', "shake"); }
-    emit(FX_KEYSBACK); g.armed = false; g.first = -1;
+  void j8miss(long now, bool apart = false) {
+    penal(C.MISS_S); tone("ko"); vibe(300); angry(now); say(apart ? "j8.apart" : "j8.early", now);
+    // Hatches already OPEN at J8. A full shake would close the servos. J8_MISS_SHAKE = wiggle around open only.
+    if (C.J8_MISS_SHAKE) { hatchFx('A', "wiggle"); hatchFx('B', "wiggle"); }
+    g.armed = true; g.first = -1; g.edgeK = -1; g.rearmAt = now + C.J8_REARM_MS;
   }
   // J9 (sub 0 mask, 1 code)
   void j9down(long x, long y, long now) {
@@ -531,11 +550,11 @@ class Engine {
     else { g.redIdx = i; g.redUntil9 = now + 800; penal(C.MISS_S); tone("ko"); vibe(150); angry(now); }
   }
   // J10
-  void j10press(int i, long) {
+  void j10press(int i, long now) {
     if (i != 4 || g.step != 0) return; bool w = true; for (int k = 0; k < 5; k++) w &= ALPHA[enc[k]] == P.j10word[k];
-    if (w) { g.step = 1; tone("ok"); } else { tone("ko"); vibe(150); }
+    if (w) { g.step = 1; tone("ok"); say("j10.holdCue", now); } else { tone("ko"); vibe(150); }
   }
-  void j10down(long x, long y, long) { if (g.step == 1 && hypot((double)x - C.PUPIL2_X, (double)y - C.PUPIL2_Y) <= C.PUPIL2_R) { g.step = 2; g.holding = true; tone("hold"); vibe(100); } }
+  void j10down(long x, long y, long now) { if (g.step == 1 && hypot((double)x - C.PUPIL2_X, (double)y - C.PUPIL2_Y) <= C.PUPIL2_R) { g.step = 2; g.holding = true; tone("hold"); vibe(100); say("j10.hold", now); } }
   bool j10tx(long now) { if (g.step == 2 && g.holding) { g.step = 3; if (flagCrystal) { g.sealWait = true; tone("ok"); } else win(now); return true; } return false; }
   void j10crystal(bool on, long now) { if (g.sealWait) { if (!on) g.lifted = true; else if (g.lifted) win(now); } }
 
@@ -641,7 +660,7 @@ static inline int viewDigest(const View &V, char *o, int cap) {
     case M2_END: p += snprintf(o + p, cap - p, " %s b%d %s", V.endTime, V.bulbs, V.won ? "won" : "lost"); break;
     default: break;
   }
-  p += snprintf(o + p, cap - p, " hatch=%c%c%s%s", V.hatchAOpen ? 'A' : '-', V.hatchBOpen ? 'B' : '-', V.shakeA ? " sA" : "", V.shakeB ? " sB" : "");
+  p += snprintf(o + p, cap - p, " hatch=%c%c%s%s%s", V.hatchAOpen ? 'A' : '-', V.hatchBOpen ? 'B' : '-', V.shakeA ? " sA" : "", V.shakeB ? " sB" : "", V.needMove ? " needMove" : "");
   return p;
 }
 

@@ -84,7 +84,7 @@ struct Gesture {
 struct Rect { int x, y, w, h; bool in(int px, int py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 static inline Rect digitSlot(int i) { int r[4]; v09e::j9Rect(i, r); return Rect{r[0], r[1], r[2], r[3]}; }   // J9: 60 x 100
 static inline int digitSlotAt(int x, int y) { for (int i = 0; i < 5; i++) if (digitSlot(i).in(x, y)) return i; return -1; }
-static inline Rect hintIcon() { const v09e::Consts C; return Rect{C.HINT_RECT[0], C.HINT_RECT[1], C.HINT_RECT[2], C.HINT_RECT[3]}; }   // 52 x 52
+static inline Rect hintIcon() { const v09e::Consts C; return Rect{C.HINT_RECT[0], C.HINT_RECT[1], C.HINT_RECT[2], C.HINT_RECT[3]}; }   // APP 0.9.1: 256,0 64x64
 static const int PUPIL_X = 160, PUPIL_Y = 132, PUPIL_R = 40;   // J10 hold target (APP PUPIL2)
 static const int PUPIL1_X = 160, PUPIL1_Y = 120, PUPIL1_R = 50;   // CYD 1 optional tap (APP PUPIL1)
 

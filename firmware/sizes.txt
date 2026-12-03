@@ -1,10 +1,10 @@
-entite_hub (v09): Sketch uses 1101095 bytes (35%) of program storage space. Maximum is 3145728 bytes.
-entite_hub (v09): Global variables use 50316 bytes (15%) of dynamic memory, leaving 277364 bytes for local variables. Maximum is 327680 bytes.
+entite_hub (v09): Sketch uses 1101351 bytes (35%) of program storage space. Maximum is 3145728 bytes.
+entite_hub (v09): Global variables use 50676 bytes (15%) of dynamic memory, leaving 277004 bytes for local variables. Maximum is 327680 bytes.
 entite_s3b (v09): Sketch uses 900658 bytes (28%) of program storage space. Maximum is 3145728 bytes.
 entite_s3b (v09): Global variables use 46244 bytes (14%) of dynamic memory, leaving 281436 bytes for local variables. Maximum is 327680 bytes.
 entite_cyd1 (v09): Sketch uses 953587 bytes (72%) of program storage space. Maximum is 1310720 bytes.
 entite_cyd1 (v09): Global variables use 48304 bytes (14%) of dynamic memory, leaving 279376 bytes for local variables. Maximum is 327680 bytes.
-entite_cyd2 (v09): Sketch uses 946384 bytes (72%) of program storage space. Maximum is 1310720 bytes.
+entite_cyd2 (v09): Sketch uses 946380 bytes (72%) of program storage space. Maximum is 1310720 bytes.
 entite_cyd2 (v09): Global variables use 48344 bytes (14%) of dynamic memory, leaving 279336 bytes for local variables. Maximum is 327680 bytes.
 entite_hub (legacy): Sketch uses 1123431 bytes (35%) of program storage space. Maximum is 3145728 bytes.
 entite_hub (legacy): Global variables use 47940 bytes (14%) of dynamic memory, leaving 279740 bytes for local variables. Maximum is 327680 bytes.

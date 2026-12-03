@@ -50,7 +50,7 @@ static void testGestures(std::mt19937 &g) {
   }
   // layouts = APP's hit boxes
   CHECK(digitSlotAt(2 + 64 * 3 + 30, 120) == 3 && digitSlotAt(1, 120) == -1 && digitSlot(4).x == 258 && digitSlot(4).w == 60, "J9 rects");
-  CHECK(hintIcon().x == 264 && hintIcon().w == 52 && Gesture::inHint(300, 40) && !Gesture::inHint(263, 10), "hint rect");
+  CHECK(hintIcon().x == 256 && hintIcon().w == 64 && hintIcon().h == 64 && Gesture::inHint(300, 40) && Gesture::inHint(256, 0) && !Gesture::inHint(255, 10), "hint rect 256,0 64x64");
 }
 // 3-point touch calibration, incl. swapped and inverted axes (CYD touch rotation unknown until the bench)
 static void testTouchMap() {
