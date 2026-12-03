@@ -6,7 +6,7 @@
 //    level 3 = a piece of the answer (−30 s). One ladder per épreuve.
 //  · End screen as in v0.7.5: real time since ARM, hints (+ penalty, per level), errors (+ penalty), step reached, seed.
 // All player text: strings/en.json. Logic + exhaustive solvers: ep-*.js. Views: views.js (shared with the sandbox).
-import { loadStrings, t, h, G, audio, say, wait, stopSpeech, speechToken, eyeSvg, speaker, fmt, sfx, setMsg, announce, mood, shake } from './core.js';
+import { loadStrings, loadEnVoices, t, h, G, audio, say, wait, stopSpeech, speechToken, eyeSvg, speaker, fmt, sfx, setMsg, announce, mood, shake } from './core.js';
 import { EPS, VIEWS } from './views.js';
 import { fitLandscape } from './fit.js';
 
@@ -227,7 +227,7 @@ function renderIntro() {
       h('button', { class: 'btn primary', type: 'button', id: 'btnStart', onclick: () => { audio(); startRun(); } }, t('game.start'))));
 }
 async function main() {
-  await loadStrings();
+  await loadStrings(); await loadEnVoices();
   G.campaign = onFinish;
   renderIntro();
   // QA hook (read-only use + skipTo for tests)
