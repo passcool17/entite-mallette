@@ -65,3 +65,25 @@ Battery side (3S ~11.1 V, 3 A limit): today ~1.4 A for the 5 V rail at 90 % effi
 ## Open questions
 For Pascal: (1) J8 early key with open traps: drop the shake (current) or shake around the open angle? (2) Add-ons: approve or keep Nov 27 decisions? (3) Lid and base screen orientation (FLIP) once mounted. (4) Clock 10:00 after first tests.
 For APP: see `docs/v09-firmware-protocol.md` §6 (generator / draw order, eye states, calib confirm, J3 / J7 penalties, hint 3 contents, fake-call timing). When your `v09-case` logic is frozen, the C++ will be aligned and a JS = C++ parity test added.
+
+## Addendum (after push): APP's `v09-case` now exists
+
+At push time `origin/v09-case` was found at `65bf319` (APP commits dated Dec 3 15:31–15:32 EST): `js/v09/engine.js`,
+`js/v09/protocol.json`, `docs/v09-protocol.md`, `case09.html`. It was not there when this work started. **APP's engine is the
+source of truth**; this branch must be aligned in a follow-up pass. Differences seen in APP's `docs/v09-protocol.md` (engine.js not read yet):
+
+| topic | APP (`v09-case`) | this branch |
+|---|---|---|
+| seed -> puzzles | mulberry32 with one salt per game (0x9101…0x910a) | one mulberry32 stream, my draw order |
+| CAL | E5 press after ARM | any knob press |
+| J5 code order | counts in line order B1→B5; ports B1 black, B2 blue, B3 green, B4 red, B5 yellow | port order (same idea, check colours) |
+| J6 | wins the moment the rings read ROGUE (no E5); targets on knobs 1, 3, 4 | E5 to validate |
+| J7 | a missing J2 line must be restored first; wrong pull = re-plug that jack, continue from the same step | wrong cut = replug all, restart |
+| J8 | periods 4.0 / 3.2 / 2.5 s; 2nd key inside the window counts; miss = −5 s and hatches shake | 4.0 / 3.0 / 2.2 s; 1st key inside the window; no shake (traps open) |
+| hit boxes | J9 digit x 2+64·i, y 70, 60×100; J10 pupil (160,132) r 40; hint x 264–316, y 4–56; CYD 1 pupil r 50 | 14+60·i, 52×90; (160,128) r 44; x ≥ 260, y < 60; r 80 |
+| touch link | CYD 2 streams DOWN / MOVE / UP; the engine does all hit tests | CYD 2 sends recognised gestures |
+| voices | 61 ids, tracks 201…261, gated by `VOICE_DONE` / DFPlayer BUSY | `v9_*` mp3 ids on LittleFS (the hub plays I2S mp3, there is no DFPlayer in the v0.8 plan: APP should confirm) |
+| add-ons | `flags.crystal / lights / vibe`, off | `ENTITE_ADDON_*` = 0 |
+
+Plan for the alignment pass (needs a go): port `generate(seed)` with the salts + a JS = C++ parity test, take APP's
+constants / rects / rules for J5–J10, and choose one touch model (raw stream vs gestures) together with APP.

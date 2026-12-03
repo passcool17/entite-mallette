@@ -1,7 +1,7 @@
 # Entité v0.9 — firmware game state and ESP-NOW protocol (for APP)
 
 Branch `bot/v09-case-fw` (firmware bot), Dec 3 2026. Source of truth for the rules: the spec
-`docs/v09-proposition-pascal-go-2026-12-03.md` (Pascal go Dec 3 15:06, "ok go"). **This is a PROPOSAL**: APP's
+`docs/v09-proposition-pascal-go-2026-12-03.md` (Pascal go Dec 3 15:06, "ok go"). **This is a PROPOSAL, now superseded where it differs from APP's `v09-case` (`65bf319`, `docs/v09-protocol.md`, `js/v09/engine.js`)**: see `docs/v09-firmware-report.md` addendum. APP's
 `v09-case` branch (logic + simulator) did not exist when this was written, so nothing here is checked against APP's JS yet.
 When APP freezes its logic, the C++ in `firmware/libraries/EntiteV09/src/EntiteV09.h` must be aligned and a JS = C++
 parity test added (like `tools/test_game.sh` for v0.6).
