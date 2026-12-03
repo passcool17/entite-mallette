@@ -297,7 +297,10 @@ function wireKeys() {
 const DUMMY = () => h('div', { class: 'hw-bound', hidden: true });
 HW.keypad = (len, onSubmit, lockMs = 3000) => {
   let entry = '', locked = false;
-  const disp = h('div', { class: 'c2-entry', 'aria-live': 'polite' }); $('#cyd2v8').append(disp);
+  const disp = h('div', { class: 'c2-entry', 'aria-live': 'polite' });
+  const hint = h('p', { class: 'c2-kp-hint' }, t('keypad.hint'));
+  const wrap = h('div', { class: 'c2-entry-wrap' }, disp, hint);
+  $('#cyd2v8').append(wrap);
   const show = () => { disp.textContent = locked ? t('keypad.locked') : (entry + '_'.repeat(len)).slice(0, len).split('').join(' '); disp.classList.toggle('locked', locked); };
   K.cb.keypad = (k) => {
     if (G.done || locked) return; sfx.key();

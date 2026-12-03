@@ -64,6 +64,7 @@
   "keypad.locked": "LOCKED",
   "keypad.clear": "Clear",
   "keypad.enter": "Enter",
+  "keypad.hint": "# = enter  * = clear",
   "knob.minus": "turn left",
   "knob.plus": "turn right",
   "knob.press": "press",

@@ -24,6 +24,13 @@ Archive figée de la v0.5.4 (commit 588d947, moquerie après la consigne) : http
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
+## Branche `v08-case` (2 déc. 2026) — rustines en attente d’un go pour `main`
+
+État : sur la branche `v08-case` seulement. La v0.8.0 en ligne (`main`, cache `entite-mallette-v0.8.0-case`) n’inclut pas encore ces changements.
+
+- CYD 2 : sous les chiffres du clavier, la ligne « # = enter  * = clear » (`keypad.hint` dans `strings/en.json`). Ça tient en portrait 412×915 et en paysage 915×412, sans chevauchement. Sur Trust the Gaze, la courte note « Listen. Watch the eye. » a été retirée du CYD 2 (elle était coupée en portrait une fois la ligne ajoutée) ; le bandeau garde la consigne complète.
+- Liste des répliques anglaises pour Voix : `voix/v08-en-needed.md` (et `.json`). Fichiers prévus dans `voix/en/<id>.mp3`, sans toucher aux MP3 français déjà dans `voix/<id>.mp3`. Pas d’enregistrement ici.
+
 ## Version 0.7.5 (1er déc. 2026) — voix `patch_cote` réenregistrée
 
 État : en ligne (cache `entite-mallette-v0.7.5`, imports `?v=0.7.5`). Go de Pascal le 1er déc. à 14 h 20 (« go version A pour côte à côte »). Pas d’archive Prototypes : même jeu que la 0.7.4, seulement le nouveau MP3 de `patch_cote`. Le service worker garde les caches `entite-mallette-v070-`, `v062-` et `v054-`.

@@ -157,7 +157,7 @@ export const CASE = {
 
   // 9 · eye looks left or right, voices from each side, keypad 4 digits + #. Joystick press = hear them again.
   gaze: {
-    screen() { return h('div', {}, label(t('case.gaze.panel')), note(t('gaze.screen'))); },
+    screen() { return h('div', {}, label(t('case.gaze.panel'))); },  // note dropped: the keypad hint + banner already say watch the eye / # = enter
     controls(p) {
       const kp = HWX.keypad(4, (code) => { if (EPS.gaze.check(p, code)) return finish(true); wrong(document.querySelector('#keypad')); kp.lock(); });
       HWX.onJoyPress(() => HWX.replay());
