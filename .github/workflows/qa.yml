@@ -1,5 +1,7 @@
-# Contrôle qualité automatique de la v0.8 sur la valise 2D.
-# Solveurs 0..999, puis 2 parties complètes (graines 1 et 3) dans le navigateur.
+# Contrôle qualité automatique.
+# v0.8 : solveurs 0..999 + 2 parties complètes (graines 1 et 3) sur l'arbre figé 0.8.3 (881732c),
+#        parce que l'index en ligne est la v0.9 (plus de #coverArm).
+# v0.9 : logique 0..999 + parties complètes graines 1 et 3 en 412×915 et 915×412.
 # Tout échec (exit ≠ 0) rend la coche rouge.
 name: QA
 
@@ -8,8 +10,53 @@ on:
   pull_request:
 
 jobs:
-  fullrun:
+  v08:
     name: v0.8 case QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Frozen 0.8.3 tree (881732c)
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 881732c8ea783cb51e53177204a0b5b50e279179
+          mkdir -p qa-out/v083-tree
+          git archive 881732c8ea783cb51e53177204a0b5b50e279179 | tar -C qa-out/v083-tree -xf -
+          grep -q 'id="coverArm"' qa-out/v083-tree/index.html
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: QA solvers + full-run (frozen 0.8.3)
+        env:
+          CI: 'true'
+          V08_ROOT: ${{ github.workspace }}/qa-out/v083-tree
+        run: |
+          set -o pipefail
+          mkdir -p qa-out
+          npm run qa 2>&1 | tee qa-out/fullrun.log
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v08-fullrun-log
+          path: qa-out/fullrun.log
+          if-no-files-found: warn
+
+  v09:
+    name: v0.9 case QA
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -28,14 +75,6 @@ jobs:
       - name: Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: QA solvers + full-run
-        env:
-          CI: 'true'
-        run: |
-          set -o pipefail
-          mkdir -p qa-out
-          npm run qa 2>&1 | tee qa-out/fullrun.log
-
       - name: v0.9 check (logic seeds 0..999 + browser full runs seeds 1, 3)
         env:
           CI: 'true'
@@ -48,8 +87,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fullrun-log
-          path: |
-            qa-out/fullrun.log
-            qa-out/v09.log
+          name: v09-fullrun-log
+          path: qa-out/v09.log
           if-no-files-found: warn

@@ -1,11 +1,14 @@
 // tests/v08-fullrun.mjs
-// Plays the default-order v0.8 trials on the real case UI (index.html), using the case's own
-// controls. Default: seeds 1 and 3 (portrait 412×915, then landscape 915×412).
+// Plays the default-order v0.8 trials on the v0.8 case UI (index.html with #coverArm), using the
+// case's own controls. Default: seeds 1 and 3 (portrait 412×915, then landscape 915×412).
+// After v0.9 the live index is the v0.9 sim (no #coverArm). This test then serves the frozen
+// 0.8.3 tree (commit 881732c / https://passcool17.github.io/entite-mallette-v083/).
 // Usage: node tests/v08-fullrun.mjs [seed ...]
+//        node tests/v08-fullrun.mjs --seeds 1,3 --root /path/to/v083
 //        node tests/v08-fullrun.mjs --seeds 1,3 --base-url http://127.0.0.1:8794/
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -20,13 +23,53 @@ function loadChromium() {
 const chromium = loadChromium();
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+const V08_FROZEN_SHA = '881732c8ea783cb51e53177204a0b5b50e279179';
+
+function indexIsV08(dir) {
+  try { return readFileSync(path.join(dir, 'index.html'), 'utf8').includes('id="coverArm"'); }
+  catch { return false; }
+}
+
+function materializeFrozenV083() {
+  const dest = path.join(REPO_ROOT, 'qa-out/v083-tree');
+  if (indexIsV08(dest)) return dest;
+  const has = spawnSync('git', ['cat-file', '-e', `${V08_FROZEN_SHA}^{commit}`], { cwd: REPO_ROOT, stdio: 'ignore' });
+  if (has.status !== 0) {
+    console.log(`git fetch origin ${V08_FROZEN_SHA.slice(0, 7)} (frozen v0.8.3)`);
+    const f = spawnSync('git', ['fetch', '--depth=1', 'origin', V08_FROZEN_SHA], { cwd: REPO_ROOT, stdio: 'inherit' });
+    if (f.status !== 0) throw new Error(`cannot fetch ${V08_FROZEN_SHA}: need V08_ROOT or --root or --base-url pointing at the 0.8.3 tree`);
+  }
+  rmSync(dest, { recursive: true, force: true });
+  mkdirSync(dest, { recursive: true });
+  const arch = spawnSync('git', ['archive', V08_FROZEN_SHA], { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024 });
+  if (arch.status !== 0) throw new Error(`git archive ${V08_FROZEN_SHA} failed: ${(arch.stderr || '').toString()}`);
+  const tar = spawnSync('tar', ['-C', dest, '-xf', '-'], { input: arch.stdout, maxBuffer: 64 * 1024 * 1024 });
+  if (tar.status !== 0) throw new Error(`tar extract failed: ${(tar.stderr || '').toString()}`);
+  if (!indexIsV08(dest)) throw new Error(`extracted ${V08_FROZEN_SHA} but index.html has no #coverArm`);
+  return dest;
+}
+
+function resolveV08Root(explicit) {
+  if (explicit) {
+    const d = path.resolve(explicit);
+    if (!indexIsV08(d)) throw new Error(`--root / V08_ROOT ${d} is not a v0.8 case tree (no #coverArm in index.html)`);
+    return d;
+  }
+  if (indexIsV08(REPO_ROOT)) return REPO_ROOT;
+  const dest = materializeFrozenV083();
+  console.log(`v08-fullrun  frozen 0.8.3 ${V08_FROZEN_SHA.slice(0, 7)} -> ${dest} (live index is v0.9, no #coverArm)`);
+  return dest;
+}
+
 function parseArgv(argv) {
-  const out = { base: process.env.FULLRUN_BASE || '', seeds: [], autoServe: false };
+  const out = { base: process.env.FULLRUN_BASE || '', root: process.env.V08_ROOT || process.env.FULLRUN_ROOT || '', seeds: [], autoServe: false };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--base-url' || a === '--base') out.base = argv[++i] || '';
     else if (a.startsWith('--base-url=')) out.base = a.slice('--base-url='.length);
+    else if (a === '--root') out.root = argv[++i] || '';
+    else if (a.startsWith('--root=')) out.root = a.slice('--root='.length);
     else if (a === '--seeds') out.seeds.push(...String(argv[++i] || '').split(/[,\s]+/).filter(Boolean).map(Number));
     else if (a.startsWith('--seeds=')) out.seeds.push(...a.slice('--seeds='.length).split(/[,\s]+/).filter(Boolean).map(Number));
     else if (a === '--serve') out.autoServe = true;
@@ -58,15 +101,11 @@ function portOpen(port) {
   });
 }
 
-async function startStaticServer() {
-  const port = Number(process.env.FULLRUN_PORT) || 8794;
-  if (await portOpen(port)) {
-    const base = `http://127.0.0.1:${port}/`;
-    console.log(`serveur déjà ouvert  ${base}`);
-    return { base, stop: async () => {} };
-  }
+async function startStaticServer(root) {
+  let port = Number(process.env.FULLRUN_PORT) || 8794;
+  for (let n = 0; n < 20 && await portOpen(port); n++) port++;
   const child = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {
-    cwd: REPO_ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let err = '';
   child.stderr.on('data', (d) => { err += d.toString(); });
@@ -231,7 +270,8 @@ async function play(page, seed) {
 const ARGS = parseArgv(process.argv.slice(2));
 const sizes = ARGS.seeds.map((s, i) => (i === 0 ? '412x915' : '915x412'));
 
-const server = ARGS.autoServe ? await startStaticServer() : { base: ARGS.base, stop: async () => {} };
+const v08Root = ARGS.base ? null : resolveV08Root(ARGS.root);
+const server = ARGS.autoServe ? await startStaticServer(v08Root) : { base: ARGS.base, stop: async () => {} };
 const base = server.base;
 let failed = 0;
 let browser;
