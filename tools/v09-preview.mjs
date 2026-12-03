@@ -1,0 +1,25 @@
+// tools/v09-preview.mjs <target-dir> : copies only the files case09.html needs into a preview repo checkout
+// (passcool17/entite-mallette-v09-preview). index.html = case09.html. No service worker, no v0.8 files.
+import { cpSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = process.argv[2]; if (!OUT) { console.error('usage: node tools/v09-preview.mjs <target-dir>'); process.exit(2); }
+const FILES = ['case09.html', 'css/case09.css', 'js/v09/engine.js', 'js/v09/sim.js', 'js/v09/protocol.json', 'js/v08/rng.js', 'js/eye.js', 'js/eye-config.js',
+  'strings/v09-en.json', 'fonts/chakra-petch-latin-500-normal.woff2', 'fonts/chakra-petch-latin-700-normal.woff2', 'fonts/jetbrains-mono-latin-500-normal.woff2', 'fonts/OFL.txt', 'icons/icon-192.png', 'docs/v09-protocol.md'];
+for (const d of ['css', 'js', 'strings', 'fonts', 'icons', 'docs']) if (existsSync(path.join(OUT, d))) rmSync(path.join(OUT, d), { recursive: true });
+for (const f of FILES) { mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); cpSync(path.join(ROOT, f), path.join(OUT, f)); }
+cpSync(path.join(ROOT, 'case09.html'), path.join(OUT, 'index.html'));
+const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT }).toString().trim();
+writeFileSync(path.join(OUT, '.nojekyll'), '');
+writeFileSync(path.join(OUT, 'README.md'), `# Entité v0.9 · preview (not a release)
+
+QA preview of branch \`v09-case\` of [passcool17/entite-mallette](https://github.com/passcool17/entite-mallette/tree/v09-case), commit \`${sha}\`.
+Ten games on the physical case, simulated. English only. The live game stays at https://passcool17.github.io/entite-mallette/ (0.8.3).
+
+Open: https://passcool17.github.io/entite-mallette-v09-preview/  ·  options: \`?seed=N\`, \`?ep=j1…j10|call\`, \`?hw=crystal,lights,vibe\`, \`?fast=1\`, \`?debug=1\`.
+Built by \`node tools/v09-preview.mjs\`. Do not edit here.
+`);
+console.log(`preview from ${sha}: ${FILES.length + 1} files -> ${OUT}`);
