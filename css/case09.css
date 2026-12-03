@@ -6,20 +6,21 @@
   --bg: #06080a; --panel: #1a1f24; --panel2: #12161a; --edge: #2c343b; --silk: #8f9ba5; --ink: #e8eef2;
   --cyan: #3ab2e8; --red: #ff3b30; --blue: #3d8bff; --green: #36f08a; --yellow: #ffd60a; --violet: #b44aff;
   --f-tech: 'Chakra Petch', system-ui, sans-serif; --f-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --gap: clamp(6px, 1.6vw, 10px); --hit: 45px;
+  --gap: 6px; --hit: 45px;
+  --design-w: 412px; --design-h: 915px;
 }
 * { box-sizing: border-box; }
 html, body { background: var(--bg); height: 100%; height: 100dvh; overflow: hidden; }
 body { margin: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(120% 60% at 50% 0%, #10161b, var(--bg) 70%) no-repeat; color: var(--ink); font-family: var(--f-tech); }
 body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-#fit { position: relative; width: 100%; height: 100%; height: 100dvh; overflow: hidden; }
-#stage { position: relative; width: 100%; height: 100%; height: 100dvh; transform-origin: 0 0; }
+#fit { position: relative; width: var(--design-w); height: var(--design-h); overflow: hidden; flex: 0 0 auto; }
+#stage { position: relative; width: var(--design-w); height: var(--design-h); transform-origin: 0 0; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .silk { font: 500 9px/1 var(--f-mono); letter-spacing: .14em; color: var(--silk); text-transform: uppercase; pointer-events: none; }
 
-.case { position: relative; display: grid; gap: var(--gap); padding: var(--gap); max-width: 560px; margin: 0 auto; width: 100%; height: 100%; min-height: 0; align-content: stretch; }
+.case { position: relative; display: grid; gap: var(--gap); padding: var(--gap); max-width: none; margin: 0; width: var(--design-w); height: var(--design-h); min-height: 0; align-content: stretch; }
 .half { position: relative; border-radius: 14px; padding: 10px 8px; background: linear-gradient(170deg, #232a30, var(--panel) 40%, var(--panel2)); border: 1px solid var(--edge);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), inset 0 -10px 30px rgb(0 0 0 / .35), 0 10px 30px rgb(0 0 0 / .5);
   display: flex; flex-direction: column; min-height: 0; }
@@ -79,6 +80,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .levers { display: flex; gap: 10px; grid-row: span 2; }
 .lever { position: relative; width: 62px; height: 96px; border-radius: 8px; background: #0b0d0f; border: 1px solid #000; display: grid; place-items: center; }
 .lv-bat { width: var(--hit); height: 56px; min-width: var(--hit); min-height: var(--hit); border: 0; background: none; display: grid; place-items: center; padding: 0; align-self: end; margin-bottom: 6px; z-index: 3; }
+.lv-bat:disabled { pointer-events: none; } /* clicks fall through to the cover while the lid is down */
 .lv-bat::before { content: ''; width: 14px; height: 52px; border-radius: 7px; background: linear-gradient(90deg, #8d969d, #e5e9ec, #7c858c); transform-origin: 50% 90%; transform: rotate(-14deg); transition: transform .15s; }
 .lv-bat[aria-checked="true"]::before { transform: rotate(14deg) scaleY(-1); }
 .lv-cover { position: absolute; inset: 4px; border-radius: 6px; border: 0; display: grid; place-items: end center; padding-bottom: 6px; font: 700 9px/1 var(--f-tech); letter-spacing: .08em;
@@ -135,7 +137,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 .wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 5; }
 .wires path { fill: none; stroke-linecap: round; }
-@media (orientation: landscape) { .wires { opacity: .5; } }   /* wires cross the base in landscape: keep the knobs readable */
+html[data-orient="landscape"] .wires { opacity: .5; }   /* wires cross the base in landscape: keep the knobs readable */
 
 .chrome { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); z-index: 30; display: flex; flex-direction: column; gap: 8px; padding: 0; }
 .chrome button { width: var(--hit); height: var(--hit); min-width: var(--hit); min-height: var(--hit); border-radius: 50%; border: 1px solid var(--edge); background: rgb(18 22 26 / .9); display: grid; place-items: center; }
@@ -149,49 +151,65 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 #pupilHit { border-radius: 50%; }
 #digitHits .hit { border-radius: 6px; }
 
-/* Portrait phone (412 x 915): two-row deck so the case is shorter than the viewport */
-@media (orientation: portrait) {
-  .case { grid-template-rows: minmax(180px, 248px) minmax(0, 1fr); max-width: 560px; }
-  .lid-top { min-height: 0; flex: 1 1 auto; }
-  .lid .cyd { min-height: 0; }
-  .lid .cyd { width: 197px; justify-self: center; }
-  .lid .glass { width: 197px; height: 148px; max-height: 148px; aspect-ratio: auto; }
-  .base { min-height: 0; }
+/* Portrait design canvas: 412 x 915, then letterboxed/scaled to the viewport (no breakpoint reflow). */
+html[data-orient="portrait"] {
+  --design-w: 412px; --design-h: 915px; --gap: 6px;
 }
-@media (orientation: portrait) and (max-width: 519px) {
-  .deck { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "left left" "mid keys" "mid joy"; min-height: 0; }
-  .m-left { grid-area: left; width: 100%; max-width: none; justify-self: stretch; }
-  .m-mid { grid-area: mid; min-height: 0; }
-  .m-right { display: contents; }
-  .keypad { grid-area: keys; }
-  .joy { grid-area: joy; align-self: center; }
-  .knobs { margin-bottom: 16px; } /* room for down chevrons above ARM */
-}
-@media (min-width: 520px) and (orientation: portrait) { .deck { grid-template-columns: auto 1fr auto; } .m-right { grid-template-columns: 1fr; } }
+html[data-orient="portrait"] .case { grid-template-rows: minmax(180px, 248px) minmax(0, 1fr); }
+html[data-orient="portrait"] .lid-top { min-height: 0; flex: 1 1 auto; }
+html[data-orient="portrait"] .lid .cyd { min-height: 0; width: 197px; justify-self: center; }
+html[data-orient="portrait"] .lid .glass { width: 197px; height: 148px; max-height: 148px; aspect-ratio: auto; }
+html[data-orient="portrait"] .base { min-height: 0; }
+html[data-orient="portrait"] .deck { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "left left" "mid keys" "mid joy"; min-height: 0; }
+html[data-orient="portrait"] .m-left { grid-area: left; width: 100%; max-width: none; justify-self: stretch; }
+html[data-orient="portrait"] .m-mid { grid-area: mid; min-height: 0; }
+html[data-orient="portrait"] .m-right { display: contents; }
+html[data-orient="portrait"] .keypad { grid-area: keys; }
+html[data-orient="portrait"] .joy { grid-area: joy; align-self: center; }
+html[data-orient="portrait"] .knobs { margin-bottom: 16px; } /* room for down chevrons above ARM */
 
-/* Landscape (915 x 412): lid left, base right; deck is three columns so height fits */
-@media (orientation: landscape) {
-  .case { max-width: none; width: 100%; height: 100%; grid-template-columns: minmax(248px, 260px) minmax(0, 1fr); grid-template-rows: 1fr; align-items: stretch; padding: 6px; gap: 6px; }
-  .lid, .base { height: 100%; min-height: 0; }
-  .lid-top { grid-template-columns: 40px 1fr 40px; min-height: 0; flex: 1 1 auto; }
-  .bays { margin-top: 6px; flex: 0 0 auto; }
-  .bar { aspect-ratio: 1 / 1.8; }
-  .deck { grid-template-columns: auto minmax(160px, 1fr) auto; grid-template-areas: "left mid keys" "joy mid keys"; margin-top: 6px; gap: 6px; min-height: 0; flex: 1 1 auto; align-items: start; }
-  .m-left { grid-area: left; }
-  .m-mid { grid-area: mid; min-width: 160px; min-height: 0; }
-  .m-right { display: contents; }
-  .keypad { grid-area: keys; }
-  .joy { grid-area: joy; align-self: start; justify-self: center; }
-  .cyd2 { width: 100%; min-width: 160px; max-width: 360px; justify-self: center; min-height: 0; }
-  .cyd2 .glass { min-width: 160px; }
-  .ports, .knobs { flex: 0 0 auto; }
-  .knobs { margin-top: 14px; margin-bottom: 4px; }
-  .half { overflow: hidden; padding: 6px; }
-  .lid-top { grid-template-columns: 28px 1fr 28px; }
-  .bays { gap: 2px; }
-  .jack { width: var(--hit); height: var(--hit); }
+/* Landscape design canvas: 915 x 412, then letterboxed/scaled to the viewport. */
+html[data-orient="landscape"] {
+  --design-w: 915px; --design-h: 412px; --gap: 6px;
 }
+html[data-orient="landscape"] .case { width: 915px; height: 412px; grid-template-columns: minmax(248px, 260px) minmax(0, 1fr); grid-template-rows: 1fr; align-items: stretch; padding: 6px; gap: 6px; }
+html[data-orient="landscape"] .lid, html[data-orient="landscape"] .base { height: 100%; min-height: 0; }
+html[data-orient="landscape"] .lid-top { grid-template-columns: 28px 1fr 28px; min-height: 0; flex: 1 1 auto; }
+html[data-orient="landscape"] .bays { margin-top: 6px; flex: 0 0 auto; gap: 2px; }
+html[data-orient="landscape"] .bar { aspect-ratio: 1 / 1.8; }
+html[data-orient="landscape"] .deck { grid-template-columns: auto minmax(160px, 1fr) auto; grid-template-areas: "left mid keys" "joy mid keys"; margin-top: 6px; gap: 6px; min-height: 0; flex: 1 1 auto; align-items: start; }
+html[data-orient="landscape"] .m-left { grid-area: left; }
+html[data-orient="landscape"] .m-mid { grid-area: mid; min-width: 160px; min-height: 0; }
+html[data-orient="landscape"] .m-right { display: contents; }
+html[data-orient="landscape"] .keypad { grid-area: keys; }
+html[data-orient="landscape"] .joy { grid-area: joy; align-self: start; justify-self: center; }
+html[data-orient="landscape"] .cyd2 { width: 100%; min-width: 160px; max-width: 360px; justify-self: center; min-height: 0; }
+html[data-orient="landscape"] .cyd2 .glass { min-width: 160px; }
+html[data-orient="landscape"] .ports, html[data-orient="landscape"] .knobs { flex: 0 0 auto; }
+html[data-orient="landscape"] .knobs { margin-top: 14px; margin-bottom: 4px; }
+html[data-orient="landscape"] .half { overflow: hidden; padding: 6px; }
+html[data-orient="landscape"] .jack { width: var(--hit); height: var(--hit); }
 
 .hatch.wiggle .h-door { animation: wiggle .18s linear 3; }
 @keyframes wiggle { 25% { transform: perspective(200px) rotateY(-75deg) rotate(4deg); } 75% { transform: perspective(200px) rotateY(-75deg) rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) { .case.vibe .half, #cyd1.tremble .glass, .hatch.shake .h-door, .hatch.wiggle .h-door { animation: none; } }
+
+/* Idle hint: point to the physical ARM lever (sim only; the clock still starts on ARM). */
+#arm.pulse-arm .lv-cover, #arm.pulse-arm .lv-bat {
+  animation: pulse-arm .8s ease-in-out infinite;
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@keyframes pulse-arm {
+  50% { outline-color: #cfeeff; filter: drop-shadow(0 0 10px var(--blue)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #arm.pulse-arm .lv-cover, #arm.pulse-arm .lv-bat { animation: none; }
+}
+#armHint {
+  position: fixed; z-index: 40; margin: 0; padding: 8px 12px; max-width: min(420px, 92vw);
+  text-align: center; font: 500 15px/1.3 var(--f-tech); color: #e8eef2;
+  background: rgb(18 22 26 / .94); border: 1px solid var(--edge); border-radius: 8px;
+  pointer-events: none; transform: translateX(-50%);
+}
+#armHint[hidden] { display: none; }

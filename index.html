@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.dataset.orient = innerWidth >= innerHeight ? "landscape" : "portrait";</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Entity’s Case</title>
 <meta name="theme-color" content="#06080a">
@@ -70,6 +71,7 @@ try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigat
   <div id="digitHits"></div>
 </div>
 <div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnAgain"></button></div>
+<p id="armHint" hidden></p>
 <div id="live" class="sr-only" aria-live="polite"></div>
 </body>
 </html>

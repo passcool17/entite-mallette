@@ -15,7 +15,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SEEDS = arg('--seeds', '1,3').split(',').map(Number);
 const OUT = arg('--out', process.env.CI ? path.join(ROOT, 'qa-out/v09') : '/workspace/qa/entite-mallette/v0.9/fullrun');
-const VIEWS = [['portrait', 412, 915], ['landscape', 915, 412]];
+const MOUSE = process.argv.includes('--mouse');
+const viewArg = arg('--views', '');
+const VIEWS = viewArg
+  ? viewArg.split(',').map((s) => { const [w, h] = s.split('x').map(Number); return [w < h ? 'portrait' : 'landscape', w, h]; })
+  : [['portrait', 412, 915], ['landscape', 915, 412]];
 mkdirSync(OUT, { recursive: true });
 
 const portOpen = (port) => new Promise((r) => { const s = net.connect({ host: '127.0.0.1', port }, () => { s.end(); r(true); }); s.on('error', () => r(false)); });
@@ -53,7 +57,7 @@ async function assertFit(page, tag) {
 }
 
 async function play(browser, base, seed, [orient, w, h]) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: w < h });
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: !MOUSE, isMobile: !MOUSE && w < h });
   const page = await ctx.newPage(); const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -96,17 +100,22 @@ async function play(browser, base, seed, [orient, w, h]) {
   const scr2 = async (x, y) => { const b = await page.locator('#scr2').boundingBox(); return { x: b.x + (x / 320) * b.width, y: b.y + (y / 240) * b.height }; };
   const tap2 = async (x, y) => { const p = await scr2(x, y); await page.mouse.click(p.x, p.y); };
   const stroke2 = async (x0, y0, x1, y1) => { const a = await scr2(x0, y0), b = await scr2(x1, y1); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 12 }); await page.mouse.up(); };
-  const tapSel = (sel) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) throw new Error('missing ' + s); el.click(); }, sel);
+  const clickLoc = async (loc) => {
+    if (!MOUSE) { await loc.evaluate((el) => { if (!el) throw new Error('missing'); el.click(); }); return; }
+    const b = await loc.boundingBox(); if (!b) throw new Error('no box');
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const tapSel = (sel) => clickLoc(page.locator(sel).first());
   const knob = (i) => page.locator('.knob').nth(i);
 
   const setWord = async (word) => {
     for (let i = 0; i < 5; i++) {
       const cur = await S(`S.enc[${i}]`), want = ALPHA.indexOf(word[i]); let d = (want - cur + 20) % 20; const sel = d <= 10 ? '.kb.up' : '.kb.dn'; if (d > 10) d = 20 - d;
-      for (let k = 0; k < d; k++) await knob(i).locator(sel).evaluate((el) => el.click());
+      for (let k = 0; k < d; k++) await clickLoc(knob(i).locator(sel));
     }
   };
-  const press = (i) => knob(i).locator('.face').evaluate((el) => el.click());
-  const keys = async (s) => { for (const k of s) await page.locator('#keypad').getByText(k, { exact: true }).evaluate((el) => el.click()); };
+  const press = (i) => clickLoc(knob(i).locator('.face'));
+  const keys = async (s) => { for (const k of s) await clickLoc(page.locator('#keypad').getByText(k, { exact: true })); };
 
   await shot('start');
   await tap2(160, 120);                                     // ▶ = briefing
@@ -115,37 +124,37 @@ async function play(browser, base, seed, [orient, w, h]) {
   // J1 + one free hint tap (level 1) to prove the '?' icon
   await inPlay('j1'); await page.waitForTimeout(300); await shot('j1');
   await page.waitForFunction(() => !document.getElementById('hintHit')?.classList.contains('off'));
-  await page.evaluate(() => document.getElementById('hintHit').click());
+  await clickLoc(page.locator('#hintHit'));
   const hint1 = await S('S.hintsUsed');
   if (hint1 !== 1) throw new Error('hint tap did not count, hintsUsed=' + hint1);
 
   await setWord(P.j1.word); await press(4);
   await inPlay('j2'); await shot('j2');
-  for (let j = 0; j < 5; j++) { await page.locator('.port').nth(P.j2.counts[j] - 1).evaluate((el) => el.click()); await page.locator('.jack').nth(j).evaluate((el) => el.click()); }
+  for (let j = 0; j < 5; j++) { await clickLoc(page.locator('.port').nth(P.j2.counts[j] - 1)); await clickLoc(page.locator('.jack').nth(j)); }
   await page.waitForTimeout(150); await shot('j2-done');
   await inPlay('j3');
   for (let r = 0; r < 2; r++) { await until(`S.g.sub === 'input' && S.g.round === ${r}`); if (r === 0) await shot('j3'); for (const n of P.j3.rounds[r]) await press(n); }
   await inPlay('j4'); await shot('j4');
   let pen = await S('S.penalty');
-  await page.locator('.jp').evaluate((el) => el.click());
+  await clickLoc(page.locator('.jp'));
   const j4pen = await S('S.penalty');
   if (j4pen < pen + 5) throw new Error(`J4 map press did not add 5 s penalty (was ${pen}, now ${j4pen})`);
   const j4eye = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
   await shot('j4-map');
   const pathDirs = await S('E.mazePath(S.P.j4)');
-  for (const d of pathDirs) await page.locator(`.jd.${d}`).evaluate((el) => el.click());
+  for (const d of pathDirs) await clickLoc(page.locator(`.jd.${d}`));
   await inPlay('j5'); await page.waitForTimeout(800); await shot('j5');
   await keys(await S('E.j5Code(S.P)')); await keys('#');
   await inPlay('j6'); await setWord('ROGUA'); await shot('j6'); await setWord('ROGUE');
   await inPlay('j7'); await until(`S.g.sub === 'input'`); await shot('j7');
   const wrongJack = P.j7.order[1], wrongPort = P.j2.counts[wrongJack] - 1;
-  await page.locator('.jack').nth(wrongJack).evaluate((el) => el.click());
+  await clickLoc(page.locator('.jack').nth(wrongJack));
   const j7red = await S('S.g.red === ' + wrongJack + ' || (S.g.replug && S.g.replug.has && S.g.replug.has(' + wrongJack + ')) || S.g.replug?.size > 0');
   if (!j7red) throw new Error(`J7 wrong cut of jack ${wrongJack} was not flagged for replug`);
   await shot('j7-wrong');
-  await page.locator('.port').nth(wrongPort).evaluate((el) => el.click()); await page.locator('.jack').nth(wrongJack).evaluate((el) => el.click());
+  await clickLoc(page.locator('.port').nth(wrongPort)); await clickLoc(page.locator('.jack').nth(wrongJack));
   await until(`S.g.sub === 'input' && (!S.g.replug || S.g.replug.size === 0)`);
-  for (const j of P.j7.order) await page.locator('.jack').nth(j).evaluate((el) => el.click());
+  for (const j of P.j7.order) await clickLoc(page.locator('.jack').nth(j));
   await inPlay('call'); await shot('call');
   await inPlay('j8'); await stroke2(160, 24, 160, 220); await page.waitForTimeout(100); await shot('j8-trace'); await stroke2(24, 120, 296, 120);
   const j8Ready = (aligned) => `S.game !== 'j8' || (S.g.sub === 'turns' && S.g.armed && performance.now() >= (S.g.rearmAt || 0) && ${aligned}E.crossAligned(S, performance.now()))`;
@@ -240,5 +249,5 @@ try {
 
 await browser.close(); srv.stop();
 console.log(`screenshots: ${OUT}`);
-console.log(fails ? `V09-FULLRUN FAIL (${fails})` : 'V09-FULLRUN PASS');
+console.log(fails ? `V09-FULLRUN FAIL (${fails})` : (MOUSE ? 'V09-FULLRUN-MOUSE PASS' : 'V09-FULLRUN PASS'));
 process.exit(fails ? 1 : 0);

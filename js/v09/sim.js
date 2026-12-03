@@ -137,7 +137,7 @@ function build() {
     cover.setAttribute('aria-label', t(id === 'arm' ? 'armCover' : 'txCover')); bat.setAttribute('aria-label', t(id === 'arm' ? 'armLever' : 'txLever'));
     cover.addEventListener('click', () => { audio.unlock(); const open = cover.getAttribute('aria-expanded') !== 'true'; cover.setAttribute('aria-expanded', String(open)); bat.disabled = !open; audio.tone('key'); });
     bat.addEventListener('click', () => {
-      if (id === 'arm') { if (bat.getAttribute('aria-checked') === 'true') return; bat.setAttribute('aria-checked', 'true'); send('ARM_ON'); return; }
+      if (id === 'arm') { if (bat.getAttribute('aria-checked') === 'true') return; bat.setAttribute('aria-checked', 'true'); clearArmHint(); send('ARM_ON'); return; }
       if (bat.getAttribute('aria-checked') === 'true') { bat.setAttribute('aria-checked', 'false'); send('TX_OFF'); return; }
       bat.setAttribute('aria-checked', 'true'); send('TX_ON');
       clearTimeout(bat._t); bat._t = setTimeout(() => { if (bat.getAttribute('aria-checked') === 'true') { bat.setAttribute('aria-checked', 'false'); send('TX_OFF'); } }, 1200);   // sim: lever springs back
@@ -182,7 +182,9 @@ function build() {
   });
   addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'h' && tid === 'kbd') { tid = null; send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); } });
   addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+  $('#case').addEventListener('pointerdown', () => { if (!S.arm) pointToArm(); }, { capture: true });
 }
+
 function onPort(p) { if (S.jacks.includes(p)) return; selPort = selPort === p ? -1 : p; audio.tone('key'); }
 function onJack(j) {
   if (S.jacks[j] != null) { send('JACK_OUT', { jack: j }); wiresDirty = true; return; }
@@ -272,7 +274,14 @@ function drawScreen2(v, now) {
   $('#cyd2 .glass').classList.toggle('hide-eye', c.mode !== 'eye2');
   if (c.mode !== 'eye2') bg(g);
   switch (c.mode) {
-    case 'start': { const k = 0.85 + Math.sin(now / 300) * 0.08; g.save(); g.translate(160, 120); g.scale(k, k); g.fillStyle = CY; g.shadowColor = CY; g.shadowBlur = 24; g.beginPath(); g.moveTo(-34, -48); g.lineTo(52, 0); g.lineTo(-34, 48); g.closePath(); g.fill(); g.restore(); g.shadowBlur = 0; break; }
+    case 'start': {
+      if (armHint) {
+        g.save(); g.fillStyle = CY; g.shadowColor = CY; g.shadowBlur = 22;
+        g.font = FONT(92); g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('ARM', 160, 120); g.restore(); g.shadowBlur = 0; break;
+      }
+      const k = 0.85 + Math.sin(now / 300) * 0.08; g.save(); g.translate(160, 120); g.scale(k, k); g.fillStyle = CY; g.shadowColor = CY; g.shadowBlur = 24; g.beginPath(); g.moveTo(-34, -48); g.lineTo(52, 0); g.lineTo(-34, 48); g.closePath(); g.fill(); g.restore(); g.shadowBlur = 0; break;
+    }
     case 'cal': case 'letters': c.letters.forEach((l, i) => glowText(g, l, slotX(i), 132, 60, c.done ? '#36f08a' : '#cfeeff')); break;
     case 'rings': c.fill.forEach((f, i) => { g.lineWidth = 4; g.strokeStyle = f ? COL[f] : 'rgba(58,178,232,.6)'; g.fillStyle = f ? COL[f] : 'transparent'; g.beginPath(); g.arc(slotX(i), 130, 24, 0, 7); if (f) { g.shadowColor = COL[f]; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0; } g.stroke(); }); break;
     case 'dots': { const gap = 70, x0 = 160 - ((c.n - 1) * gap) / 2; for (let i = 0; i < c.n; i++) { g.lineWidth = 4; g.strokeStyle = CY; g.beginPath(); g.arc(x0 + i * gap, 132, 20, 0, 7); if (i < c.filled) { g.fillStyle = '#7fdcff'; g.shadowColor = CY; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0; } g.stroke(); } break; }
@@ -335,6 +344,7 @@ function drawWires() {
   });
 }
 function renderDom(v, now) {
+  if (S.arm && armHint) clearArmHint();
   v.bars.forEach((b, i) => {
     const key = `${b.n}|${b.c}`; if (bays[i].key === key) return; bays[i].key = key;
     bays[i].leds.forEach((l, k) => { const on = k < b.n && b.c !== 'off'; l.classList.toggle('on', on); if (on) l.style.setProperty('--c', COL[b.c] || b.c); });
@@ -353,9 +363,33 @@ function renderDom(v, now) {
 }
 
 
-// ---------------- fit-to-viewport (no page scroll) + 44 CSS px screen hits ----------------
-let fitScale = 1, fitLock = false;
+// ---------------- fixed design canvas per orientation, uniformly scaled (letterboxed) ----------------
+let fitScale = 1, fitLock = false, armHint = false;
+const DESIGN = { portrait: [412, 915], landscape: [915, 412] };
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+function orientNow() { return innerWidth >= innerHeight ? 'landscape' : 'portrait'; }
+function pointToArm() {
+  if (S.arm) return;
+  armHint = true;
+  $('#arm')?.classList.add('pulse-arm');
+  const line = $('#armHint');
+  if (line) { line.hidden = false; line.textContent = t('armHint') || 'Lift the blue cover, then flip ARM.'; placeArmHint(); }
+}
+function clearArmHint() {
+  armHint = false;
+  $('#arm')?.classList.remove('pulse-arm');
+  const line = $('#armHint'); if (line) line.hidden = true;
+}
+function placeArmHint() {
+  const line = $('#armHint'), arm = $('#arm'); if (!line || line.hidden || !arm) return;
+  const r = arm.getBoundingClientRect();
+  const w = line.offsetWidth || 280, h = line.offsetHeight || 40;
+  let left = r.left + r.width / 2;
+  left = Math.min(innerWidth - 8 - w / 2, Math.max(8 + w / 2, left));
+  let top = r.bottom + 8;
+  if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  line.style.left = `${left}px`; line.style.top = `${top}px`;
+}
 function layoutHits() {
   const glass = $('#cyd2 .glass') || $('#scr2'); if (!glass) return;
   const r = glass.getBoundingClientRect();
@@ -377,21 +411,26 @@ function layoutHits() {
 }
 function fitStage() {
   if (fitLock) return; const stage = $('#stage'), fit = $('#fit'); if (!stage || !fit) return;
+  const orient = orientNow();
+  const [dw, dh] = DESIGN[orient];
+  const html = document.documentElement;
+  if (html.dataset.orient !== orient) html.dataset.orient = orient;
+  let s = Math.min((innerWidth - 2) / dw, (innerHeight - 2) / dh);
+  if (!isFinite(s) || s <= 0) s = 1;
+  if (s > 0.995 && s < 1.005) s = 1;
+  if (fitScale === s && stage.style.width === `${dw}px` && html.dataset.orient === orient) { layoutHits(); placeArmHint(); return; }
   fitLock = true;
-  stage.style.transform = 'none';
-  fit.style.width = ''; fit.style.height = '';
-  const sw = Math.max(stage.scrollWidth, stage.offsetWidth), sh = Math.max(stage.scrollHeight, stage.offsetHeight);
-  let s = Math.min(1, (innerWidth - 2) / Math.max(1, sw), (innerHeight - 2) / Math.max(1, sh));
-  if (s > 0.98) s = 1;   /* don't shrink hits by a rounding pixel */
-  fitScale = s;
-  fit.style.width = `${Math.ceil(sw * s)}px`;
-  fit.style.height = `${Math.ceil(sh * s)}px`;
+  stage.style.width = `${dw}px`; stage.style.height = `${dh}px`;
+  fit.style.width = `${Math.ceil(dw * s)}px`;
+  fit.style.height = `${Math.ceil(dh * s)}px`;
   stage.style.transformOrigin = '0 0';
-  stage.style.transform = s < 0.999 ? `scale(${s})` : 'none';
-  document.documentElement.style.setProperty('--fit-s', String(s));
-  document.documentElement.dataset.fit = s.toFixed(3);
+  stage.style.transform = s === 1 ? 'none' : `scale(${s})`;
+  fitScale = s;
+  html.style.setProperty('--fit-s', String(s));
+  html.dataset.fit = s.toFixed(3);
   wiresDirty = true;
   layoutHits();
+  placeArmHint();
   requestAnimationFrame(() => { fitLock = false; });
 }
 
@@ -427,9 +466,9 @@ async function main() {
   eye2 = createEye($('#eye2'), { config: eye2Cfg, reducedMotion: reduced, fpsCap: 24 }); eye2.start();
   const refit = () => { fitStage(); };
   addEventListener('resize', refit);
-  new ResizeObserver(refit).observe($('#case'));
+  addEventListener('orientationchange', refit);
   fitStage();
-  if (DEBUG) window.__case09 = { E, engine, S, SEED, view: () => E.view(S, performance.now()), send: (type, extra) => send(type, extra), voice, fitScale: () => fitScale };
+  if (DEBUG) window.__case09 = { E, engine, S, SEED, view: () => E.view(S, performance.now()), send: (type, extra) => send(type, extra), voice, fitScale: () => fitScale, armHint: () => armHint };
   requestAnimationFrame(() => { fitStage(); frame(); });
 }
 main();

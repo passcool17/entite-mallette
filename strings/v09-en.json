@@ -110,6 +110,7 @@
     "up": "Up", "down": "Down", "left": "Left", "right": "Right",
     "armCover": "Lift the blue ARM cover",
     "armLever": "ARM lever",
+    "armHint": "Lift the blue cover, then flip ARM.",
     "txCover": "Lift the red TRANSMIT cover",
     "txLever": "TRANSMIT lever",
     "keyI": "Key lock I",
