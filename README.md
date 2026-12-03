@@ -30,16 +30,21 @@ Archive figée de la v0.8.0 (commit 0e8377e, les 12 épreuves sur la valise 2D, 
 Archive figée de la v0.8.1 (commit e0f5585, ligne « # = enter  * = clear » sur le CYD 2, encore 12 épreuves avec le Menteur) : https://passcool17.github.io/entite-mallette-v081/
 (dépôt passcool17/entite-mallette-v081, cache séparé `entite-mallette-v081-0.8.1`).
 
+Archive figée de la v0.8.2 (commit b6b6c0c, 11 épreuves sans le Menteur, Regard et Dernière coupe en mono, voix de synthèse) : https://passcool17.github.io/entite-mallette-v082/
+(dépôt passcool17/entite-mallette-v082, cache séparé `entite-mallette-v082-0.8.2`).
+
 Archive figée de la v0.6.2 (commit 2d72acbe, 20 mots simples, indice 3 = 1re et 2e lettre) : https://passcool17.github.io/entite-mallette-v062/
 (dépôt passcool17/entite-mallette-v062, cache séparé `entite-mallette-v062-0.6.2`).
 
-## Version 0.8.3 (candidate, 2 déc. 2026) — répliques anglaises de base (MP3)
+## Version 0.8.3 (2 déc. 2026) — répliques anglaises de base (MP3)
 
-État : sur la branche `v083-voices` seulement, **pas encore en ligne**. Les 15 fichiers `voix/en/<id>.mp3` sont branchés (`voix/en/manifest.json`, `js/v08/voice-en.js`, `VOICE_VER` 0.8.3-en1). `say()` joue le MP3 s’il est prêt, sinon la synthèse. Indices, chiffres de Gaze, indices de Last Cut et les deux lignes optionnelles restent en synthèse. Les MP3 français ne sont pas touchés. Cache prévu : `entite-mallette-v0.8.3-case`.
+État : en ligne (cache `entite-mallette-v0.8.3-case`, imports `?v=0.8.3`, `VOICE_VER` 0.8.3-en1). Go de Pascal le 2 déc. (« Publie la 0.8.3 maintenant »). La v0.8.2 est gardée telle quelle dans Prototypes (archive `entite-mallette-v082`). Le service worker garde les caches des archives `v015-` à `v082-`.
+
+Les 15 fichiers `voix/en/<id>.mp3` sont branchés (`voix/en/manifest.json`, `js/v08/voice-en.js`). `say()` joue le MP3 s’il est prêt, sinon la synthèse. Indices, chiffres de Gaze, indices de Last Cut et les deux lignes optionnelles restent en synthèse. Les MP3 français ne sont pas touchés.
 
 ## Version 0.8.2 (2 déc. 2026) — plus de Menteur, Regard et Dernière coupe en mono
 
-État : en ligne (cache `entite-mallette-v0.8.2-case`, imports `?v=0.8.2`). Go de Pascal le 2 déc. à 19 h 55 (« Retire le Menteur et mets le Regard et la Dernière coupe en mono ») et le 2 déc. (« Publie la 0.8.2 maintenant »). La v0.8.1 est gardée telle quelle dans Prototypes (archive `entite-mallette-v081`). Le service worker garde les caches des archives `v015-` à `v081-`. Voix de synthèse pour l’instant ; les MP3 anglais iront dans une version suivante.
+État : remplacée par la 0.8.3, archive figée à https://passcool17.github.io/entite-mallette-v082/ (cache `entite-mallette-v082-0.8.2`). Go de Pascal le 2 déc. à 19 h 55 (« Retire le Menteur et mets le Regard et la Dernière coupe en mono ») et le 2 déc. (« Publie la 0.8.2 maintenant »). La v0.8.1 reste à https://passcool17.github.io/entite-mallette-v081/.
 
 - 11 épreuves (Liar / le Menteur retiré de l’ordre seulement : le code `ep-liar.js` est conservé). Ordre : 1 Code Breaker, 2 Next in Line, 3 Jack Logic, 4 Word Lock, 5 Bar Flip, 6 Safecracker, 7 Simon, 8 Gaze, 9 Clock Lock, 10 Last-Second Cut, 11 Final Handshake. L’écran de fin affiche n/11.
 - Trappes A/B : plus utilisées comme portes du Menteur. Safecracker ouvre encore la trappe B en récompense. Rien n’est déplacé.

@@ -1,6 +1,6 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
 const VERSION = '0.8.3';
-// 0.8.3-case candidate (2 déc. 2026) : English placeholder mp3s in voix/en/. Not live until Pascal publishes.
+// 0.8.3-case (2 déc. 2026) : 15 English placeholder mp3s in voix/en/. Nouveau nom : les téléphones en v0.8.2-case passent à cette version.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
 // Keep VOICE_EN_VER in sync with js/v08/voice-en.js VOICE_VER.
@@ -33,7 +33,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
     // anciens caches de l'app principale seulement ; jamais les archives Prototypes (même origine)
-    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-', 'entite-mallette-v080-', 'entite-mallette-v081-'];
+    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-', 'entite-mallette-v080-', 'entite-mallette-v081-', 'entite-mallette-v082-'];
     await Promise.all(keys.filter((k) => k.startsWith('entite-mallette-') && !keep.some((p) => k.startsWith(p)) && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
