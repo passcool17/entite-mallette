@@ -179,8 +179,15 @@ async function play(page, seed) {
         await page.waitForTimeout(3000);
         await kp(P.answer + '#');
       } else if (ep === 'clocklock') {
-        await page.waitForFunction((d) => { const s = document.getElementById('tm2').textContent; return +s[s.length - 1] === d; }, P.answer, { timeout: 15000, polling: 50 });
-        await keys();
+        // turn both keys just after the last digit becomes the answer (a slow page can miss a 1 s window: retry)
+        for (let attempt = 0; attempt < 3; attempt++) {
+          await page.waitForFunction((d) => { const s = document.getElementById('tm2').textContent; return +s[s.length - 1] !== d; }, P.answer, { timeout: 15000, polling: 20 });
+          await page.waitForFunction((d) => { const s = document.getElementById('tm2').textContent; return +s[s.length - 1] === d; }, P.answer, { timeout: 15000, polling: 20 });
+          await keys();
+          await page.waitForTimeout(300);
+          const moved = await ev((i) => window.__case08.R.idx > i || window.__case08.R.phase === 'end' || window.__case08.R.phase === 'between' || window.__case08.G.done, i);
+          if (moved) break;
+        }
       } else if (ep === 'lastcut') {
         await page.waitForFunction(() => document.getElementById('c2lc')?.classList.contains('hot'), null, { timeout: 15000, polling: 100 });
         await jack(P.answer.jack);
