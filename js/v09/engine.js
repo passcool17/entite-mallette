@@ -4,7 +4,7 @@
 // effects (drain) + view(state, now). Integer PRNG (mulberry32) so C++ gets the same puzzles per seed.
 import { makeRng } from '../v08/rng.js';
 
-export const VERSION = '0.9.1';
+export const VERSION = '0.9.2';
 export const ALPHA = 'ABCDEFGHIJLMNOPRSTUV';            // 20 detents of a KY-040 ring: A..V without K and Q
 export const LINE_COLOURS = ['black', 'blue', 'green', 'red', 'yellow'];   // cable of port B1..B5 (spec J2/J5)
 export const BAR_OF_LINE = ['violet', 'blue', 'green', 'red', 'yellow'];   // a bar cannot show black: violet
@@ -163,7 +163,7 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
     phase: 'idle', game: null, stage: null, stepIdx: -1, g: {}, stageT: 0,
     armAt: 0, penalty: 0, hintsUsed: 0, hintLv: {}, endElapsed: 0, endAt: 0,
     enc: [0, 0, 0, 0, 0], jacks: [null, null, null, null, null], keys: [false, false], tx: false, arm: false, crystal: false,
-    hatch: { A: 'closed', B: 'closed' }, shakeUntil: { A: 0, B: 0 }, eye2: false, briefed: false,
+    hatch: { A: 'closed', B: 'closed' }, shakeUntil: { A: 0, B: 0 }, wiggleUntil: { A: 0, B: 0 }, eye2: false, briefed: false,
     voiceQueue: [], voicePending: 0, lastSayAt: 0, tauntAt: -1e9, tauntN: 0, angryUntil: 0, blink1At: -1e9, armCued: false,
     touch: null, fragShow: null, mood: 'idle', startAt,
   };
@@ -353,7 +353,7 @@ export function createEngine({ seed = 0, flags = {}, startAt = null } = {}) {
       miss(now, kind = 'early') {
         penal(C.MISS_S); tone('ko'); vibe(300); angry(now); say(kind === 'apart' ? 'j8.apart' : 'j8.early', null, now);
         // Hatches A and B are already OPEN at J8. A full shake would close the servos. J8_MISS_SHAKE (default false) = wiggle around open only.
-        if (C.J8_MISS_SHAKE || S.flags.j8MissShake || S.flags.j8EarlyFeedback === 'wiggle') { emit({ t: 'hatch', h: 'A', act: 'wiggle' }); emit({ t: 'hatch', h: 'B', act: 'wiggle' }); }
+        if (C.J8_MISS_SHAKE || S.flags.j8MissShake || S.flags.j8EarlyFeedback === 'wiggle') { S.wiggleUntil.A = now + 600; S.wiggleUntil.B = now + 600; emit({ t: 'hatch', h: 'A', act: 'wiggle' }); emit({ t: 'hatch', h: 'B', act: 'wiggle' }); }
         const g = S.g; g.armed = true; g.first = -1; g.edgeK = -1; g.rearmAt = now + C.J8_REARM_MS;
       },
       tick(now) { const g = S.g; if (g.sub === 'turns' && g.armed && now >= (g.rearmAt || 0) && g.first >= 0 && now - g.first > C.KEYS_SYNC_MS) GAMES_IMPL.j8.miss(now, 'apart'); },
@@ -603,7 +603,7 @@ export function view(S, now) {
   if (lights) lights.tx = S.phase === 'play' && (S.game === 'call' || S.game === 'j10' || (S.game === 'j9' && S.stage === 'after'));
   return {
     bars, cyd1, cyd2, tm, lights,
-    hatch: { A: S.hatch.A, B: S.hatch.B, shakeA: now < S.shakeUntil.A, shakeB: now < S.shakeUntil.B },
+    hatch: { A: S.hatch.A, B: S.hatch.B, shakeA: now < S.shakeUntil.A, shakeB: now < S.shakeUntil.B, wiggleA: now < S.wiggleUntil.A, wiggleB: now < S.wiggleUntil.B },
     phase: S.phase, game: S.game, stage: S.stage,
     needMove: S.phase === 'play' && S.stage === 'play' && ((S.game === 'j8' && S.g.sub === 'trace') || (S.game === 'j10' && (S.g.step === 1 || S.g.holding))),
   };
