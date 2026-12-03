@@ -1,7 +1,7 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
 // URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=crystal,lights,vibe (optional add-ons)  ?debug=1  ?fast=1 (voice 0.15 s)
-import * as E from './engine.js?v=0.9.1';
+import * as E from './engine.js?v=0.9.2';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
 
@@ -343,10 +343,10 @@ function renderDom(v, now) {
   S.jacks.forEach((p, j) => { const el = bays[j].jack; el.classList.toggle('full', p != null); if (p != null) el.style.setProperty('--plug', WIRE[E.LINE_COLOURS[p]]); el.classList.toggle('armed', selPort >= 0 && p == null); el.setAttribute('aria-label', p != null ? t('jackWith', { n: j + 1, p: p + 1 }) : t('jack', { n: j + 1 })); });
   ports.forEach((el, p) => { const out = S.jacks.includes(p); el.classList.toggle('out', out); el.classList.toggle('sel', selPort === p); el.setAttribute('aria-label', out ? t('portOut', { n: p + 1 }) : t('port', { n: p + 1, c: t(`colour.${E.LINE_COLOURS[p]}`) })); });
   knobs.forEach((f, i) => { const l = E.ALPHA[S.enc[i]]; if (f.textContent !== l) { f.textContent = l; f.style.setProperty('--rot', `${S.enc[i] * 18}deg`); f.setAttribute('aria-label', t('knob', { n: i + 1, l })); } });
-  const tm = $('#tmText'); const txt = v.tm.colon ? v.tm.text : v.tm.text.replace(':', ' '); if (tm.textContent !== txt) tm.textContent = txt; $('#tm').classList.toggle('blink', v.tm.blink);
-  for (const h of ['A', 'B']) { const el = $(`#hatch${h}`); el.classList.toggle('open', v.hatch[h] === 'open'); el.classList.toggle('shake', h === 'A' ? v.hatch.shakeA : v.hatch.shakeB); el.classList.toggle('wiggle', h === 'A' ? v.hatch.wiggleA : v.hatch.wiggleB); }
+  const tm = $('#tmText'); const txt = v.tm.colon ? v.tm.text : v.tm.text.replace(':', ' '); if (tm.textContent !== txt) tm.textContent = txt; $('#tm').classList.toggle('blink', !!v.tm.blink);
+  for (const h of ['A', 'B']) { const el = $(`#hatch${h}`); el.classList.toggle('open', v.hatch[h] === 'open'); el.classList.toggle('shake', !!(h === 'A' ? v.hatch.shakeA : v.hatch.shakeB)); el.classList.toggle('wiggle', !!(h === 'A' ? v.hatch.wiggleA : v.hatch.wiggleB)); }
   [0, 1].forEach((k) => { const b = $(`#lock${k}`), has = v.hatch[k ? 'B' : 'A'] === 'open'; b.disabled = !has; b.classList.toggle('has-key', has); $(`#hatch${k ? 'B' : 'A'}`).classList.toggle('taken', has); if (b.getAttribute('aria-pressed') !== String(S.keys[k])) b.setAttribute('aria-pressed', String(S.keys[k])); });
-  $('#keypad').classList.toggle('locked', v.cyd2.mode === 'boxes' && v.cyd2.locked);
+  $('#keypad').classList.toggle('locked', !!(v.cyd2.mode === 'boxes' && v.cyd2.locked));
   if (v.lights) { $('#arm').classList.toggle('lit', v.lights.arm); $('#tx').classList.toggle('lit', v.lights.tx); }
   if (S.arm) { const b = $('#arm .lv-bat'); if (b.getAttribute('aria-checked') !== 'true') b.setAttribute('aria-checked', 'true'); }
   if (wiresDirty) { wiresDirty = false; drawWires(); }
@@ -420,7 +420,7 @@ function frame() {
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.1')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.2')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();

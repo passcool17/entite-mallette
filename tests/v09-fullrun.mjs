@@ -74,6 +74,15 @@ async function play(browser, base, seed, [orient, w, h]) {
     };
   });
   if (sizes.tm !== '12:00') throw new Error(`clock shows ${sizes.tm}, expected 12:00`);
+  const wig = await page.evaluate(async () => {
+    const seen = [];
+    for (let i = 0; i < 8; i++) {
+      seen.push([...document.querySelectorAll('.hatch')].map((el) => el.className));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return seen;
+  });
+  if (wig.some((frame) => frame.some((c) => /\bwiggle\b/.test(c) || /\bshake\b/.test(c)))) throw new Error(`hatch class flipped at idle: ${JSON.stringify(wig)}`);
   if (sizes.hint[0] < 44 || sizes.hint[1] < 44) throw new Error(`? hit target ${sizes.hint.join('×')} CSS px < 44 on ${tag} (CYD2 ${sizes.cyd2.join('×')})`);
   if (sizes.digit[0] < 44 || sizes.digit[1] < 44) throw new Error(`J9 digit ${sizes.digit.join('×')} CSS px < 44 on ${tag}`);
   if (sizes.pupil[0] < 44 || sizes.pupil[1] < 44) throw new Error(`J10 pupil ${sizes.pupil.join('×')} CSS px < 44 on ${tag}`);

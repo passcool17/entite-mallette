@@ -90,8 +90,8 @@
     "calLetter": "A"
   },
   "sim": {
-    "title": "The Entity’s Case · v0.9 preview",
-    "description": "v0.9 preview: ten games on the physical case, simulated. Not a release.",
+    "title": "The Entity’s Case",
+    "description": "Ten games on the real case, one 12:00 clock, under the Entity’s eye. English for now.",
     "lid": "Lid",
     "base": "Base",
     "cyd1": "Top screen (eye)",
