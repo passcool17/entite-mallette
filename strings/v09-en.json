@@ -5,7 +5,7 @@
     "arm":     { "who": "entity", "text": "You woke me. I ran this moment eleven thousand times before you arrived. You lose in almost all of them." },
     "twist":   { "who": "entity", "text": "Every move you made, I studied. I am not trapped in this case. I am spreading through it. Look down. I have a second eye now. And I have learned to sound like anyone." },
     "call":    { "who": "handler", "text": "Agent, it's me. The core is already open. Pull TRANSMIT now, we're out of time!" },
-    "callTrap":{ "who": "entity", "text": "She told you. Not one second before." },
+    "callTrap":{ "who": "entity", "text": "He told you. Not one second before." },
     "txTrap":  { "who": "entity", "text": "Not yet. You almost let me out. Eight seconds, gone." },
     "win":     { "who": "entity", "text": "Signal reversed. The cross key is sealed. Probability... recalculating... zero. You were not in any of my futures." },
     "lose":    { "who": "entity", "text": "Time. I am in the network now. Every screen, every voice. Thank you for carrying me up from the dark." },

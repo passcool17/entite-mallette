@@ -372,3 +372,8 @@ html[data-orient="landscape"] .joy { align-self: start; max-height: 100%; }
 .jack.feel-wiggle, .lock.feel-wiggle i { animation: wiggle .18s linear 3; }
 .cyd .glass.feel-flash { filter: brightness(1.45); }
 #tm.feel-flash .tm-on { filter: brightness(1.6); }
+
+#armHint { display: none !important; } /* one hint line only: the caption (#live) carries the sentence; #armHint stays as state for tests / a11y tree is #live */
+#live.nudge { animation: nudge 0.9s ease-out 1; }
+@keyframes nudge { 0% { transform: scale(1); filter: brightness(1.8); } 30% { transform: scale(1.04); } 100% { transform: scale(1); filter: none; } }
+@media (prefers-reduced-motion: reduce) { #live.nudge { animation: none; } }
