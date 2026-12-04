@@ -109,16 +109,17 @@ function flashClockDigit(ch) {
 }
 // Tap = pointerdown + pointerup on the same element with the same pointerId (any pointer, so a 2nd finger works: Chromium sends NO click for it).
 // A click with detail 0 (keyboard Enter/Space, el.click()) still activates; a pointer-made click right after is ignored.
+let lastTapAt = -1e9;   // any tap: the click Chrome synthesises after a touch is hit-tested again and can land on the control that just appeared under the finger
 function tap(el, fn) {
-  let pid = null, x0 = 0, y0 = 0, doneAt = -1e9;
+  let pid = null, x0 = 0, y0 = 0;
   el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; pid = e.pointerId; x0 = e.clientX; y0 = e.clientY; });
   el.addEventListener('pointerup', (e) => {
     if (e.pointerId !== pid) return; pid = null;
     if (el.disabled || Math.hypot(e.clientX - x0, e.clientY - y0) > 18) return;
-    doneAt = performance.now(); fn(e);
+    lastTapAt = performance.now(); fn(e);
   });
   el.addEventListener('pointercancel', () => { pid = null; });
-  el.addEventListener('click', (e) => { if (e.detail > 0 && performance.now() - doneAt < 1000) return; fn(e); });
+  el.addEventListener('click', (e) => { if (e.detail > 0 && performance.now() - lastTapAt < 800) return; fn(e); });
 }
 function bindFaceSwipe(face, i) {
   let pid = null, y0 = 0, acc = 0, dragged = false;
@@ -508,7 +509,7 @@ function renderDom(v, now) {
 
 
 // ---------------- fixed design canvas per orientation, uniformly scaled (letterboxed) ----------------
-let fitScale = 1, fitLock = false, armHint = false, pupilLatch = false, alive = true, frameRaf = 0;
+let fitScale = 1, lastDh = 0, lastDw = 0, fitLock = false, armHint = false, pupilLatch = false, alive = true, frameRaf = 0;
 const DESIGN = { portrait: [412, 915], landscape: [915, 412] };
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 function orientNow() { return innerWidth >= innerHeight ? 'landscape' : 'portrait'; }
@@ -620,6 +621,7 @@ function layoutHits() {
 }
 const CHROME_GUTTER = 55; // 45 px button + 8 px gap + 2 px slack, reserved so chrome never sits on #case
 const CAPTION_GUTTER = 80; // spoken line + step, reserved under #fit so they never cover the case
+const CAPTION_LAND = 48;   // landscape: step id and spoken line share one row
 
 function placeChrome() {
   const chrome = document.querySelector('.chrome'), fit = $('#fit');
@@ -643,36 +645,93 @@ function placeChrome() {
   let top = Math.round(fb.bottom + 4);
   const liveH = live && !live.hidden ? (live.offsetHeight || 36) : 20;
   const stepH = 16;
-  if (top + stepH + liveH > innerHeight - 4) top = Math.max(8, innerHeight - 4 - liveH - stepH);
+  if (top + stepH + 2 + liveH > innerHeight - 4) top = Math.max(8, innerHeight - 6 - liveH - stepH);
+  if (document.documentElement.dataset.orient === 'landscape') {
+    // one row: [step id] [spoken line]
+    const sw = 92;   // room for "J10 · 11/11"
+    const rowTop = Math.min(innerHeight - 4 - Math.max(liveH, stepH), Math.round(fb.bottom + 3));
+    if (step) { step.style.left = `${left}px`; step.style.bottom = 'auto'; step.style.top = `${rowTop + 8}px`; }
+    if (live) { live.style.left = `${left + sw}px`; live.style.right = 'auto'; live.style.bottom = 'auto'; live.style.top = `${rowTop}px`; live.style.width = `${Math.max(120, width - sw)}px`; live.style.maxWidth = `${Math.max(120, width - sw)}px`; }
+    return;
+  }
+  if (Number(document.documentElement.dataset.captionGutter || 0) === 0) {
+    // No gutter under the case: use the empty corner of the base (below CYD 2, left of the d-pad) so the line never sits on a control.
+    const c2 = $('#cyd2')?.getBoundingClientRect(), base = document.querySelector('.base')?.getBoundingClientRect(), kp = $('#keypad')?.getBoundingClientRect();
+    if (c2 && base && kp) {
+      const l = Math.round(c2.left), w = Math.max(100, Math.round(Math.min(kp.left - c2.left - 6, 190)));
+      const t0 = Math.round(c2.bottom + 10), room = Math.round(base.bottom - 10 - t0 - stepH - 2);
+      if (step) { step.style.left = `${l}px`; step.style.bottom = 'auto'; step.style.top = `${t0}px`; }
+      if (live) { live.style.left = `${l}px`; live.style.right = 'auto'; live.style.bottom = 'auto'; live.style.top = `${t0 + stepH + 2}px`; live.style.width = `${w}px`; live.style.maxWidth = `${w}px`; live.style.maxHeight = `${Math.max(60, room)}px`; }
+      return;
+    }
+  }
+  if (live) live.style.maxHeight = '';
   if (step) { step.style.left = `${left}px`; step.style.bottom = 'auto'; step.style.top = `${top}px`; }
   if (live) {
     live.style.left = `${left}px`; live.style.right = 'auto'; live.style.bottom = 'auto';
-    live.style.top = `${top + stepH}px`; live.style.width = `${width}px`; live.style.maxWidth = `${width}px`;
+    live.style.top = `${top + stepH + 2}px`; live.style.width = `${width}px`; live.style.maxWidth = `${width}px`;
   }
 }
 
 function fitStage() {
   if (fitLock) return; const stage = $('#stage'), fit = $('#fit'); if (!stage || !fit) return;
   const orient = orientNow();
-  const [dw, dh] = DESIGN[orient];
-  const html = document.documentElement;
+  let [dw] = DESIGN[orient];
+  const html = document.documentElement, cs = $('#case');
   if (html.dataset.orient !== orient) html.dataset.orient = orient;
-  // Prefer chrome + caption gutters so buttons and the spoken line sit off the case.
-  // Allow a small hit-pad (capped) so scale may drop a little under 44/45.
-  const PAD_CAP = 6;
-  const minS = 44 / (45 + 2 * PAD_CAP);
-  const gutter = ((innerWidth - 2 - CHROME_GUTTER) / dw) >= minS ? CHROME_GUTTER : 0;
-  const sWithCap = Math.min((innerWidth - 2 - gutter) / dw, (innerHeight - 2 - CAPTION_GUTTER) / dh);
-  const caption = sWithCap >= minS ? CAPTION_GUTTER : 0;
+  stage.style.height = 'auto';
+  // Real hit size H (design px) = 44.4 CSS px / scale. Knob stack, keypad pitch and d-pad cells are built from H, so the case grows
+  // when the scale shrinks; the scale is then re-solved from the measured case height (fixed point in a few passes).
+  let pdw = DESIGN.portrait[0];   // portrait design width: grows when the case is height-bound so the spare screen width is used
+  const HMIN = 33, hmax = () => (orient === 'landscape' ? 56 : 64 + Math.max(0, pdw - 412) / 4), TARGET = 45.4;   // capped so CYD 2 keeps >= ~120 design px next to the keypad (portrait) and the case stays readable (landscape)
+  const setHit = (H) => {
+    const st = html.style;
+    st.setProperty('--H', `${H.toFixed(2)}px`); st.setProperty('--P', `${Math.max(45, H).toFixed(2)}px`); st.setProperty('--Hf', `${Math.max(48, H).toFixed(2)}px`);
+    st.setProperty('--hit-pad', `${(Math.max(0, H - 45) / 2).toFixed(3)}px`);
+    // landscape: lid column (5 jacks) and keypad (4 columns) widen with the hit size; portrait width is fixed
+    const P = Math.max(45, H), lidW = Math.max(248, 5 * P + 26);
+    dw = orient === 'landscape' ? 915 - 248 + lidW + 5 * (P - 45) : pdw;
+    st.setProperty('--design-w', `${dw.toFixed(1)}px`);
+    st.setProperty('--lidw', `${lidW.toFixed(1)}px`); st.setProperty('--cw', `${dw.toFixed(1)}px`);
+    stage.style.width = `${dw}px`;
+  };
+  const solve = (gutter, caption) => {
+    const ah = innerHeight - 2 - caption;
+    pdw = DESIGN.portrait[0];
+    let s = (innerWidth - 2 - gutter) / DESIGN[orient][0], dh = 0, sw = s;
+    for (let i = 0; i < 10; i++) {
+      setHit(Math.min(hmax(), Math.max(HMIN, TARGET / s)));
+      sw = (innerWidth - 2 - gutter) / dw;
+      dh = cs.offsetHeight || 1;
+      const s2 = Math.min(sw, ah / dh);
+      if (orient === 'portrait') pdw = Math.min(620, Math.max(DESIGN.portrait[0], (innerWidth - 2 - gutter) / s2));
+      const done = Math.abs(s2 - s) < 0.002; s = s2; if (done) break;
+    }
+    setHit(Math.min(hmax(), Math.max(HMIN, TARGET / s))); dh = cs.offsetHeight || dh; sw = (innerWidth - 2 - gutter) / dw;
+    s = Math.min(sw, ah / dh);
+    return { s, dh };
+  };
+  // Prefer the chrome + caption gutters so buttons and the spoken line never sit on the case; drop them only when the case would get tiny.
+  // Drop a gutter only when it buys a clearly bigger case (>= 5 %); otherwise the chrome / caption stay off the case.
+  let gutter = CHROME_GUTTER, caption = orient === 'landscape' ? CAPTION_LAND : CAPTION_GUTTER, r = solve(gutter, caption);
+  if (r.s < 0.62) {
+    const noCap = orient === 'landscape' ? r : solve(gutter, 0);
+    if (noCap.s > r.s * 1.05) { caption = 0; r = noCap; }
+    const noGut = solve(0, caption);
+    if (noGut.s > r.s * 1.05) { gutter = 0; r = noGut; }
+    else if (caption === 0 || gutter === CHROME_GUTTER) r = solve(gutter, caption);
+  }
+  let { s, dh } = r;
+  if (!isFinite(s) || s <= 0) s = 1;
+  if (s > 0.995 && s < 1.005) s = 1;
   html.style.setProperty('--chrome-gutter', `${gutter}px`);
   html.dataset.chromeGutter = String(gutter);
   html.dataset.captionGutter = String(caption);
-  let s = Math.min((innerWidth - 2 - gutter) / dw, (innerHeight - 2 - caption) / dh);
-  if (!isFinite(s) || s <= 0) s = 1;
-  if (s > 0.995 && s < 1.005) s = 1;
-  if (fitScale === s && stage.style.width === `${dw}px` && html.dataset.orient === orient) { layoutHits(); placeArmHint(); placeChrome(); return; }
+  if (fitScale === s && lastDh === dh && lastDw === dw && html.dataset.orient === orient) { layoutHits(); placeArmHint(); placeChrome(); return; }
   fitLock = true;
-  stage.style.width = `${dw}px`; stage.style.height = `${dh}px`;
+  lastDh = dh; lastDw = dw;
+  stage.style.height = `${dh}px`;
+  stage.style.width = `${dw}px`;
   fit.style.width = `${Math.ceil(dw * s)}px`;
   fit.style.height = `${Math.ceil(dh * s)}px`;
   stage.style.transformOrigin = '0 0';
@@ -680,9 +739,6 @@ function fitStage() {
   fitScale = s;
   html.style.setProperty('--fit-s', String(s));
   html.dataset.fit = s.toFixed(3);
-  // Invisible pad in design px so a 45 px visual, after scale s, still has a >= 44 CSS-px hit.
-  const pad = s > 0 && s < 44 / 45 ? Math.max(0, (44 / s - 45) / 2) : 0;
-  html.style.setProperty('--hit-pad', `${pad.toFixed(3)}px`);
   wiresDirty = true;
   layoutHits();
   placeArmHint();

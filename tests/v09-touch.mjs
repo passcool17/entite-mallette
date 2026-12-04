@@ -203,7 +203,8 @@ note(p5.felt, `keypad 5 press feel (${p5.feltClass})`);
 // Swipe encoder face turns a letter
 const enc0 = await page.evaluate(() => window.__case09.S.enc[0]);
 const cdp = await page.context().newCDPSession(page);
-const sx = face.x + face.width / 2, sy = face.y + face.height * 0.2, ey = face.y + face.height * 0.9;
+const faceNow = await page.locator('#knobs .knob:nth-child(1) .face').boundingBox();   // re-measure: ARM may have refitted the stage
+const sx = faceNow.x + faceNow.width / 2, sy = faceNow.y + faceNow.height * 0.9, ey = faceNow.y - faceNow.height * 0.6;   // swipe UP = letter up (down from A would clamp)
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy, id: 1 }] });
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: (sy + ey) / 2, id: 1 }] });
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: ey, id: 1 }] });
@@ -223,12 +224,13 @@ const swallow = await page.evaluate(() => {
 });
 note(swallow.length === 0, `DA layers pointer-events none (offenders: ${swallow.join(', ') || 'none'})`);
 const cover = await page.evaluate(() => {
-  const live = document.getElementById('live'), fit = document.getElementById('fit'), joy = document.getElementById('joy');
-  const a = live.getBoundingClientRect(), b = fit.getBoundingClientRect(), j = joy.getBoundingClientRect();
-  const overlap = (x, y) => x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top;
-  return { hidden: live.hidden, live: { t: a.top, b: a.bottom }, fit: { t: b.top, b: b.bottom }, overFit: overlap(a, b), overJoy: overlap(a, j) };
+  const live = document.getElementById('live');
+  const a = live.getBoundingClientRect();
+  const overlap = (x, y) => x.left < y.right - 0.5 && x.right > y.left + 0.5 && x.top < y.bottom - 0.5 && x.bottom > y.top + 0.5;
+  const hit = [...document.querySelectorAll('.jack, .port, .kb, .face, .lv-cover, .lv-bat, .lock, .hatch, .keypad button, .jd, .jp, #cyd1 .glass, #cyd2 .glass, .tm, .chrome button')].filter((el) => overlap(a, el.getBoundingClientRect())).map((el) => (el.id || el.className || el.tagName).toString().slice(0, 24));
+  return { hidden: live.hidden, live: { t: a.top, b: a.bottom, l: a.left, r: a.right }, overControls: hit, inView: a.top >= 0 && a.bottom <= innerHeight && a.left >= 0 && a.right <= innerWidth };
 });
-note(!cover.overFit && !cover.overJoy, `voice line overlaps case or dpad: ${JSON.stringify(cover)}`);
+note(cover.overControls.length === 0 && cover.inView, `voice line covers no control and is on screen: ${JSON.stringify(cover)}`);
 
 
 const idleNo = rows.filter((r) => r.state === 'idle' && r.works === 'no').map((r) => r.id);

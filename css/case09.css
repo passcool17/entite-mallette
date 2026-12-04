@@ -7,7 +7,7 @@
   --cyan: #2ec8e8; --red: #ff3b30; --blue: #3d8bff; --green: #36f08a; --yellow: #ffd60a; --violet: #b44aff;
   --shell: #161718; --plate: #f3f1ea; --petg: #8c8c8a;
   --f-tech: 'Chakra Petch', system-ui, sans-serif; --f-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --gap: 6px; --hit: 45px; --hit-pad: 0px;
+  --gap: 6px; --hit: 45px; --hit-pad: 0px; --H: 45px; --P: 45px; --Hf: 48px; /* --H = real hit size in design px (44 CSS px / fit scale), set by fitStage */
   --design-w: 412px; --design-h: 915px;
 }
 * { box-sizing: border-box; }
@@ -25,7 +25,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   background: var(--plate); border: 1px solid #d4d0c4; border-radius: 2px; padding: 2px 5px;
   box-shadow: 0 1px 0 rgb(255 255 255 / .55), 0 1px 2px rgb(0 0 0 / .35); }
 
-.case { position: relative; display: grid; gap: var(--gap); padding: var(--gap); max-width: none; margin: 0; width: var(--design-w); height: var(--design-h); min-height: 0; align-content: stretch;
+.case { position: relative; display: grid; gap: var(--gap); padding: var(--gap); max-width: none; margin: 0; width: var(--design-w); height: auto; min-height: var(--design-h); align-content: stretch;
   background:
     linear-gradient(180deg, #2a2c2e, var(--shell) 42%, #0b0c0d);
   border-radius: 20px; border: 1px solid #3a3c3e;
@@ -72,23 +72,24 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* ---------- base ---------- */
 .ports, .knobs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; justify-items: center; }
+.ports { margin-bottom: var(--hit-pad); } /* keeps the plugs' invisible pad off the chevron above the knobs */
 .port { position: relative; display: grid; justify-items: center; gap: 2px; background: none; border: 0; padding: 0; min-width: var(--hit); min-height: var(--hit); }
 .port .plug { width: var(--hit); height: var(--hit); border-radius: 10px 10px 6px 6px; background: linear-gradient(90deg, rgb(0 0 0 / .3), transparent 40%, rgb(255 255 255 / .15) 60%, rgb(0 0 0 / .3)), var(--plug); border: 2px solid #000; }
 .port.black .plug { --plug: #22252a; } .port.blue .plug { --plug: #2b7cff; } .port.green .plug { --plug: #22c55e; } .port.red .plug { --plug: #e53935; } .port.yellow .plug { --plug: #f5c518; }
 .port.out .plug { opacity: .15; }
 .port.sel .plug { outline: 3px solid var(--cyan); outline-offset: 2px; transform: translateY(-4px); }
-.knobs { margin-top: 36px; margin-bottom: 16px; }
-.knob { position: relative; display: grid; justify-items: center; gap: 2px; }
-.knob .kb { position: absolute; left: 50%; z-index: 2; width: var(--hit); height: var(--hit); min-width: var(--hit); min-height: var(--hit); border: 0; background: none; display: grid; place-items: center; }
-.knob .kb.up { top: -34px; bottom: auto; transform: translateX(-50%); }
-.knob .kb.dn { top: 28px; bottom: auto; transform: translateX(-50%); }
+.knobs { margin: 0; }
+/* Knob = three stacked hit boxes of --H each (chevron up, push face, chevron down): no overlap, every box >= 44 CSS px. */
+.knob { position: relative; width: 100%; height: calc(var(--H) * 2 + var(--Hf)); }
+.knob .kb { position: absolute; left: calc(50% - var(--P) / 2); z-index: 2; width: var(--P); height: var(--H); min-width: 0; min-height: 0; border: 0; background: none; display: grid; place-items: center; padding: 0; }
+.knob .kb.up { top: 0; } .knob .kb.dn { bottom: 0; }
 .knob .kb::before { content: ''; border: 7px solid transparent; }
 .knob .kb.up::before { border-bottom: 10px solid #9aa4ac; border-top: 0; }
 .knob .kb.dn::before { border-top: 10px solid #9aa4ac; border-bottom: 0; }
-.knob .face { position: relative; z-index: 3; width: 48px; height: 48px; min-width: var(--hit); min-height: var(--hit); border-radius: 50%; border: 0; display: grid; place-items: center; font: 700 22px/1 var(--f-tech); color: #f1f5f8;
+.knob .face { position: absolute; left: calc(50% - var(--Hf) / 2); top: var(--H); z-index: 3; width: var(--Hf); height: var(--Hf); min-width: 0; min-height: 0; border-radius: 50%; border: 0; display: grid; place-items: center; padding: 0; font: 700 22px/1 var(--f-tech); color: #f1f5f8;
   background: conic-gradient(from var(--rot, 0deg), #3a434a, #1b2024 25%, #3a434a 50%, #1b2024 75%, #3a434a); box-shadow: 0 0 0 4px #0b0d0f, 0 0 0 5px #3a434a, 0 3px 6px #000; }
 .knob .face:active { transform: scale(.94); }
-.knob .silk { position: absolute; left: calc(50% + 26px); top: 16px; z-index: 4; pointer-events: none; }
+.knob .silk { position: absolute; left: calc(50% + 15px); top: calc(var(--H) * 1.5 + var(--Hf) - 9px); z-index: 4; pointer-events: none; }   /* right of the down arrow, inside the column */
 .deck { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
 .mod { display: grid; gap: 8px; align-content: start; }
 .m-left { grid-template-columns: auto auto; align-items: center; width: max-content; }
@@ -121,7 +122,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .tm-on { position: absolute; left: 9px; top: 5px; color: #ff2a1a; text-shadow: 0 0 6px rgb(255 32 20 / .95), 0 0 16px rgb(255 40 30 / .5); }
 .tm.blink .tm-on { animation: pulse .5s steps(2) infinite; }
 .locks { display: flex; gap: 10px; }
-.lock { width: 52px; height: 60px; border: 0; background: none; display: grid; justify-items: center; gap: 4px; }
+.lock { width: 52px; min-width: var(--H); height: 60px; min-height: var(--H); border: 0; background: none; display: grid; justify-items: center; gap: 4px; }
 .lock i { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #d8dde1 0 30%, #8f989f 32% 60%, #4b545b 62%); box-shadow: 0 2px 4px #000; position: relative; transition: transform .15s; }
 .lock i::after { content: ''; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 5px; margin-left: -2.5px; border-radius: 2px; background: #1b1f22; }
 .lock.has-key i::before { content: ''; position: absolute; left: 50%; top: -6px; width: 16px; height: 22px; margin-left: -8px; border-radius: 4px 4px 2px 2px; background: #c8a24a; box-shadow: 0 1px 2px #000; z-index: 1; }
@@ -140,12 +141,13 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .crystal { justify-self: center; width: 64px; height: 64px; border-radius: 50%; border: 2px dashed #3a434a; background: #0b0d0f; }
 .crystal[aria-pressed="true"] i { display: block; width: 40px; height: 40px; margin: auto; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #e8fbff, #7fdcff 40%, #3ab2e8 70%, #12506e); box-shadow: 0 0 16px #3ab2e8; }
 .m-right { grid-template-columns: 1fr; align-items: center; gap: 8px; }
-.keypad { display: grid; grid-template-columns: repeat(4, var(--hit)); justify-content: center; gap: 4px; padding: 6px; border-radius: 8px; background: #0b0d0f; border: 1px solid #000; }
-.keypad button { width: var(--hit); height: var(--hit); min-width: var(--hit); min-height: var(--hit); border: 0; border-radius: 6px; font: 700 16px/1 var(--f-tech); background: linear-gradient(180deg, #e9edf0, #b9c1c7); color: #15191c; box-shadow: 0 2px 0 #5d666d, 0 3px 4px #000; }
+.keypad { display: grid; grid-template-columns: repeat(4, var(--P)); grid-auto-rows: var(--P); justify-content: center; gap: 0; padding: 4px; border-radius: 8px; background: #0b0d0f; border: 1px solid #000; }
+.keypad button { width: var(--hit); height: var(--hit); min-width: 0; min-height: 0; justify-self: center; align-self: center; border: 0; border-radius: 6px; font: 700 16px/1 var(--f-tech); background: linear-gradient(180deg, #e9edf0, #b9c1c7); color: #15191c; box-shadow: 0 2px 0 #5d666d, 0 3px 4px #000; }
 .keypad button.alt { background: linear-gradient(180deg, #ff5b4f, #c22a20); color: #fff; }
 .keypad button:active { transform: translateY(2px); box-shadow: 0 0 0 #5d666d; }
 .keypad.locked button { filter: grayscale(1) brightness(.6); }
-.joy { display: grid; grid-template-columns: repeat(3, var(--hit)); grid-template-rows: repeat(3, var(--hit)); gap: 2px; padding: 4px; border-radius: 50%; background: radial-gradient(circle, #1b2024, #0b0d0f 70%); justify-self: center; }
+.joy { display: grid; grid-template-columns: repeat(3, var(--P)); grid-template-rows: repeat(3, var(--P)); gap: 0; padding: 4px; border-radius: 50%; background: radial-gradient(circle, #1b2024, #0b0d0f 70%); justify-self: center; }
+.joy .jd, .joy .jp { width: var(--hit); height: var(--hit); justify-self: center; align-self: center; }
 .joy .jd { border: 0; background: #2a3137; border-radius: 8px; position: relative; }
 .joy .jd::before { content: ''; position: absolute; left: 50%; top: 50%; border: 7px solid transparent; transform: translate(-50%, -50%); }
 .jd.up { grid-area: 1 / 2; } .jd.up::before { border-bottom: 10px solid #c9d0d5; border-top: 0; }
@@ -175,7 +177,7 @@ html[data-orient="landscape"] .wires { opacity: .5; }   /* wires cross the base 
 html[data-orient="portrait"] {
   --design-w: 412px; --design-h: 915px; --gap: 6px;
 }
-html[data-orient="portrait"] .case { grid-template-rows: minmax(180px, 248px) minmax(0, 1fr); }
+html[data-orient="portrait"] .case { grid-template-rows: 248px auto; min-height: 915px; }
 html[data-orient="portrait"] .lid-top { min-height: 0; flex: 1 1 auto; }
 html[data-orient="portrait"] .lid .cyd { min-height: 0; width: 197px; justify-self: center; }
 html[data-orient="portrait"] .lid .glass { width: 197px; height: 132px; max-height: 132px; aspect-ratio: auto; }
@@ -187,14 +189,13 @@ html[data-orient="portrait"] .m-mid { grid-area: mid; min-height: 0; }
 html[data-orient="portrait"] .m-right { display: contents; }
 html[data-orient="portrait"] .keypad { grid-area: keys; }
 html[data-orient="portrait"] .joy { grid-area: joy; align-self: center; }
-html[data-orient="portrait"] .knobs { margin-bottom: 16px; } /* room for down chevrons above ARM */
 
 /* Landscape design canvas: 915 x 412, then letterboxed/scaled to the viewport. */
 html[data-orient="landscape"] {
   --design-w: 915px; --design-h: 412px; --gap: 6px;
 }
-html[data-orient="landscape"] .case { width: 915px; height: 412px; grid-template-columns: minmax(232px, 248px) minmax(0, 1fr); grid-template-rows: 1fr; align-items: stretch; padding: 6px; gap: 6px; }
-html[data-orient="landscape"] .lid, html[data-orient="landscape"] .base { height: 100%; min-height: 0; }
+html[data-orient="landscape"] .case { width: var(--cw, 915px); height: auto; min-height: 412px; grid-template-columns: var(--lidw, 248px) minmax(0, 1fr); grid-template-rows: 1fr; align-items: stretch; padding: 6px; gap: 6px; }
+html[data-orient="landscape"] .lid, html[data-orient="landscape"] .base { min-height: 0; }
 html[data-orient="landscape"] .base { padding: 6px 16px 6px 6px; overflow: visible; }
 html[data-orient="landscape"] .lid-top { grid-template-columns: 28px 1fr 28px; min-height: 0; flex: 1 1 auto; }
 html[data-orient="landscape"] .bays { margin-top: 6px; flex: 0 0 auto; gap: 2px; }
@@ -208,7 +209,6 @@ html[data-orient="landscape"] .joy { grid-area: joy; align-self: start; justify-
 html[data-orient="landscape"] .cyd2 { width: 100%; min-width: 160px; max-width: 360px; justify-self: center; min-height: 0; }
 html[data-orient="landscape"] .cyd2 .glass { min-width: 160px; }
 html[data-orient="landscape"] .ports, html[data-orient="landscape"] .knobs { flex: 0 0 auto; }
-html[data-orient="landscape"] .knobs { margin-top: 36px; margin-bottom: 16px; }
 html[data-orient="landscape"] .port .silk { position: absolute; left: calc(50% + 26px); top: 14px; }
 html[data-orient="landscape"] .lid { overflow: hidden; padding: 6px; }
 html[data-orient="landscape"] .base { overflow: visible; }
@@ -241,17 +241,13 @@ html[data-orient="landscape"] .lv-plate { top: 5px; }
 #armHint[hidden], #holdHint[hidden] { display: none; }
 
 /* Invisible hit padding: visual size stays --hit; the clickable box grows so letterbox scale still yields >= 44 CSS px. */
-#stage .port, #stage .jack, #stage .face, #stage .lv-bat, #stage .lock, #stage .keypad button, #stage .jd, #stage .jp, #stage .plug { position: relative; }
-#stage .port::after, #stage .jack::after, #stage .kb::after, #stage .face::after, #stage .lv-bat::after, #stage .lv-cover::after, #stage .lock::after, #stage .keypad button::after, #stage .jd::after, #stage .jp::after, #stage .plug::after {
+#stage .port, #stage .jack, #stage .lv-bat, #stage .lock, #stage .keypad button, #stage .jd, #stage .jp, #stage .plug { position: relative; }
+#stage .port::after, #stage .jack::after, #stage .lv-bat::after, #stage .lv-cover::after, #stage .lock::after, #stage .keypad button::after, #stage .jd::after, #stage .jp::after, #stage .plug::after {
   content: "";
   position: absolute;
   inset: calc(-1 * var(--hit-pad));
   pointer-events: auto;
 }
-/* Chevron pads grow away from the face so they cannot steal the press. */
-#stage .knob .kb.up::after { bottom: 0; }
-#stage .knob .kb.dn::after { top: 0; }
-#stage .knob .face::after { top: 0; bottom: 0; }
 #stage .lv-bat:disabled, #stage .lv-bat:disabled::after { pointer-events: none; }
 #stage .lock:disabled::after { pointer-events: none; }
 #stage .jack.full::after {
@@ -272,16 +268,17 @@ html[data-orient="landscape"] .latch.l-top { top: 50%; left: 2px; margin: -14px 
 html[data-orient="landscape"] .latch.l-bot { top: 50%; bottom: auto; left: auto; right: 2px; margin: -14px 0 0 0; width: 14px; height: 28px; }
 .shell-rim { display: none; }
 
-.spk .plate { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); white-space: nowrap; z-index: 2; font-size: 12px; padding: 1px 4px; max-width: none; overflow: visible; }
+.spk .plate { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); white-space: normal; text-align: center; width: max-content; max-width: calc(100% + 6px); line-height: 1.15; z-index: 2; font-size: 11px; letter-spacing: .04em; padding: 1px 3px; overflow: visible; }
 html[data-orient="landscape"] .spk .plate { display: none; }
 
 .band-s28 { margin: 6px 10px 2px; flex: 0 0 18px; display: grid; place-items: center; pointer-events: none;
   font: 700 10px/1 var(--f-mono); letter-spacing: .1em; color: #f0d000; text-transform: uppercase;
   background: repeating-linear-gradient(-45deg, #111 0 6px, #e8c000 6px 12px);
   border: 1px solid #000; border-radius: 2px; box-shadow: inset 0 0 0 3px #0a0a0a, 0 1px 2px #000; z-index: 3; }
-.band-s28 { color: transparent; position: relative; }
-.band-s28::after { content: "DO NOT TRANSMIT BEFORE CORE OPEN"; position: absolute; inset: 3px 8px; display: grid; place-items: center;
+.band-s28 { color: transparent; position: relative; container-type: inline-size; }
+.band-s28::after { content: "DO NOT TRANSMIT BEFORE CORE OPEN"; position: absolute; inset: 3px 8px; display: grid; place-items: center; white-space: nowrap; overflow: hidden;
   background: #0a0a0a; color: #f0d000; font: 700 10px/1 var(--f-mono); letter-spacing: .08em; }
+@container (max-width: 260px) { .band-s28::after { letter-spacing: .015em; font-size: min(10px, 4.4cqw); } }
 
 .sticker.recovered { position: absolute; z-index: 3; pointer-events: none; width: max-content; max-width: 130px; padding: 5px 6px 4px;
   background: #f4f0e4; color: #161616; border: 1px solid #2a2a2a; border-radius: 2px;
@@ -309,7 +306,8 @@ html[data-orient="portrait"] .sticker.core-access { display: none; }
 html[data-orient="landscape"] .bar { aspect-ratio: 4.4 / 1; width: 86%; }
 
 .m-mid { position: relative; }
-.hatch-plates { position: absolute; left: 0; right: 0; top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; justify-items: center; pointer-events: none; z-index: 3; }
+.hatch-plates { position: absolute; left: 0; right: 0; top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; justify-items: center; pointer-events: none; z-index: 3; }
+.hatch-plates .plate { white-space: nowrap; font-size: 10px; letter-spacing: .02em; padding: 1px 3px; }
 
 /* Entity light spill from the eye / CYD / LED only (no studio fill). */
 .cyd .glass { outline: 1px solid rgb(46 200 232 / .15); }
@@ -377,3 +375,5 @@ html[data-orient="landscape"] .joy { align-self: start; max-height: 100%; }
 #live.nudge { animation: nudge 0.9s ease-out 1; }
 @keyframes nudge { 0% { transform: scale(1); filter: brightness(1.8); } 30% { transform: scale(1.04); } 100% { transform: scale(1); filter: none; } }
 @media (prefers-reduced-motion: reduce) { #live.nudge { animation: none; } }
+
+html[data-orient="landscape"] #live.voice-line { max-height: 2.7em; padding: 5px 10px; font-size: 12px; line-height: 1.25; }

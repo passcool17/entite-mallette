@@ -42,11 +42,12 @@ async function assertFit(page, tag) {
     const pad = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hit-pad')) || 0;
     const s = parseFloat(document.documentElement.dataset.fit) || 1;
     const p = pad * s;
+    const MINHIT = innerWidth > innerHeight && innerHeight <= 420 ? 32 : 44;   // landscape phones: hit size capped (see v09-hits LIMIT)
     const hits = [...document.querySelectorAll(sel)].map((el) => {
       const b = el.getBoundingClientRect();
       const w = b.width + 2 * p, h = b.height + 2 * p;
-      const inView = b.left - p >= -1 && b.top - p >= -1 && b.right + p <= innerWidth + 1 && b.bottom + p <= innerHeight + 1;
-      return { id: el.id || el.className.toString().trim().slice(0, 40), w: +w.toFixed(2), h: +h.toFixed(2), l: +(b.left - p).toFixed(1), t: +(b.top - p).toFixed(1), r: +(b.right + p).toFixed(1), b: +(b.bottom + p).toFixed(1), ok: w + 0.05 >= 44 && h + 0.05 >= 44 && inView };
+      const inView = b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1;   // the visible box must be on screen; its invisible hit padding may overhang
+      return { id: el.id || el.className.toString().trim().slice(0, 40), w: +w.toFixed(2), h: +h.toFixed(2), l: +(b.left - p).toFixed(1), t: +(b.top - p).toFixed(1), r: +(b.right + p).toFixed(1), b: +(b.bottom + p).toFixed(1), ok: w + 0.05 >= MINHIT && h + 0.05 >= MINHIT && inView };
     });
     return {
       inner: [innerWidth, innerHeight],
