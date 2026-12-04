@@ -779,16 +779,19 @@ function fitStage() {
     html.dataset.land = '';
     const a = solve(gutter, caption);
     if (a.H * a.s >= HIT_OK) return a;
-    html.dataset.land = 'wide';
-    const w = solve(gutter, caption);
-    if (w.H * w.s >= HIT_OK) return w;
     html.dataset.land = '';
+    if (gutter > 0) {   // the wide case with the chrome column dropped would put the buttons over the keypad / d-pad: never
+      html.dataset.land = 'wide';
+      const w = solve(gutter, caption);
+      if (w.H * w.s >= HIT_OK) return w;
+      html.dataset.land = '';
+    }
     return solve(gutter, caption);
   };
   // Prefer the chrome + caption gutters so buttons and the spoken line never sit on the case; drop them only when the case would get tiny.
   // Drop a gutter only when it buys a clearly bigger case (>= 5 %); otherwise the chrome / caption stay off the case.
   let gutter = CHROME_GUTTER, caption = orient === 'landscape' ? CAPTION_LAND : CAPTION_GUTTER, r = solveLand(gutter, caption);
-  if (r.s < 0.62) {
+  if (r.s < 0.62 && !(orient === 'landscape' && r.H * r.s >= HIT_OK)) {   // a landscape result that already gives 44 px is never traded for a bigger case
     const noCap = orient === 'landscape' ? r : solveLand(gutter, 0);
     if (noCap.s > r.s * 1.05) { caption = 0; r = noCap; }
     const noGut = solveLand(0, caption);
