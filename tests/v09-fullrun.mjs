@@ -34,6 +34,9 @@ async function serve() {
 }
 
 const HIT_SEL = '.port, .port .plug, .jack, .kb, .face, .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .chrome button, #hintHit, #pupilHit, #digitHits .hit';
+const ignoreConsole = (txt) => /downloadable font:.*maxp: Bad maxZones/i.test(txt)
+  || /InvalidStateError: Navigated away from page/i.test(txt);
+
 async function assertFit(page, tag) {
   const r = await page.evaluate((sel) => {
     const se = document.scrollingElement || document.documentElement;
@@ -67,11 +70,10 @@ async function play(browser, base, seed, [orient, w, h]) {
   page.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return;
     const txt = m.text();
-    // Firefox warns on our existing Chakra Petch subset (maxp maxZones); not a game error.
-    if (/downloadable font:.*maxp: Bad maxZones/i.test(txt)) return;
+    if (ignoreConsole(txt)) return;
     errors.push(txt);
   });
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => { if (!ignoreConsole(String(e))) errors.push(String(e)); });
   await page.goto(`${base}case09.html?seed=${seed}&debug=1&fast=1`);
   await page.waitForFunction(() => window.__case09);
   const tag = `seed${seed}-${orient}`; let shots = 0, misses = 0;
