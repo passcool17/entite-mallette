@@ -33,9 +33,11 @@ const audio = (() => {
     // One in-flight resume() only. Firefox keeps AudioContext suspended until a gesture
     // settles; calling resume() on every send() stacked hundreds of promises, then
     // rejected each with InvalidStateError "Navigated away from page" on Reset.
+    if (ac.state === 'closed' || ac.state === 'closing') return;
     if (ac.state === 'suspended' && !resumeP) {
-      try { resumeP = ac.resume().finally(() => { resumeP = null; }); }
-      catch { resumeP = null; }
+      try {
+        resumeP = ac.resume().catch(() => {}).finally(() => { resumeP = null; });
+      } catch { resumeP = null; }
     }
   };
   const osc = (type, f, t0, dur, gain, f1) => {
@@ -88,7 +90,7 @@ const voice = (() => {
   function pump() {
     if (busy || !queue.length) return;
     const { id, vars } = queue.shift(), text = textOf(id, vars), who = STR.voice[id]?.who || 'entity', g = gen;
-    busy = true; cur = { id, who, t0: performance.now() }; $('#live').textContent = ''; if (who === 'entity') $('#case').classList.add('talk');
+    busy = true; cur = { id, who, t0: performance.now() }; showVoiceLine(text); if (who === 'entity') $('#case').classList.add('talk');
     const ms = estimate(text);
     if (FAST || audio.muted || !window.speechSynthesis || !text) { setTimeout(() => done(g), ms); return; }
     const u = new SpeechSynthesisUtterance(text); const v = pref(who); if (v) u.voice = v; u.lang = v?.lang || 'en-US';
@@ -103,6 +105,55 @@ const voice = (() => {
     get cur() { return cur; },
   };
 })();
+
+// ---------------- sim-only local feel + spoken line (engine parity unchanged) ----------------
+function showVoiceLine(text) {
+  const el = $('#live'); if (!el) return;
+  el.textContent = text || '';
+  el.hidden = !text;
+}
+function feel(el, kind = 'press') {
+  if (!el) return;
+  try { audio.tone('key'); } catch { /* none */ }
+  el.classList.remove('feel-press', 'feel-wiggle', 'feel-flash');
+  void el.offsetWidth;
+  el.classList.add(kind === 'wiggle' ? 'feel-wiggle' : kind === 'flash' ? 'feel-flash' : 'feel-press');
+  clearTimeout(el._feelT);
+  el._feelT = setTimeout(() => el.classList.remove('feel-press', 'feel-wiggle', 'feel-flash'), 220);
+}
+function flashClockDigit(ch) {
+  const tm = $('#tm'); if (!tm) return;
+  tm.dataset.flash = ch;
+  tm.classList.add('feel-flash');
+  clearTimeout(tm._feelT);
+  tm._feelT = setTimeout(() => tm.classList.remove('feel-flash'), 180);
+}
+function bindFaceSwipe(face, i) {
+  let pid = null, y0 = 0, acc = 0, dragged = false;
+  face.addEventListener('pointerdown', (e) => {
+    pid = e.pointerId; y0 = e.clientY; acc = 0; dragged = false;
+    try { face.setPointerCapture(e.pointerId); } catch { /* none */ }
+  });
+  face.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pid) return;
+    const dy = e.clientY - y0; y0 = e.clientY; acc += dy;
+    const step = 16;
+    while (acc <= -step) { acc += step; dragged = true; send('ENC_TURN', { i, d: 1 }); }
+    while (acc >= step) { acc -= step; dragged = true; send('ENC_TURN', { i, d: -1 }); }
+  });
+  let fromPtr = false;
+  const end = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    if (!dragged) { fromPtr = true; send('ENC_PRESS', { i }); }
+  };
+  face.addEventListener('pointerup', end);
+  face.addEventListener('pointercancel', () => { pid = null; });
+  face.addEventListener('click', () => {
+    if (fromPtr) { fromPtr = false; return; }
+    if (!dragged) send('ENC_PRESS', { i });
+  });
+}
 
 // ---------------- build the case ----------------
 const bays = [], ports = [], knobs = [];
@@ -127,13 +178,13 @@ function build() {
     k.innerHTML = `<button type="button" class="kb up" aria-label="${t('knobUp', { n: i + 1 })}"></button><button type="button" class="face"></button><button type="button" class="kb dn" aria-label="${t('knobDown', { n: i + 1 })}"></button><span class="silk">E${i + 1}</span>`;
     const [up, face, dn] = k.querySelectorAll('button');
     up.addEventListener('click', () => send('ENC_TURN', { i, d: 1 })); dn.addEventListener('click', () => send('ENC_TURN', { i, d: -1 }));
-    face.addEventListener('click', () => send('ENC_PRESS', { i }));
+    bindFaceSwipe(face, i);
     face.addEventListener('wheel', (e) => { e.preventDefault(); send('ENC_TURN', { i, d: e.deltaY < 0 ? 1 : -1 }); }, { passive: false });
     $('#knobs').append(k); knobs.push(face);
   }
   for (const key of ['1', '2', '3', 'A', '4', '5', '6', 'B', '7', '8', '9', 'C', '*', '0', '#', 'D']) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = key; if ('ABCD'.includes(key)) b.className = 'alt';
-    b.addEventListener('click', () => send('KEYPAD', { key })); $('#keypad').append(b);
+    b.addEventListener('click', () => { flashClockDigit(key); send('KEYPAD', { key }); }); $('#keypad').append(b);
   }
   $('#keypad').setAttribute('aria-label', t('keypad'));
   const dh = $('#digitHits');
@@ -180,8 +231,23 @@ function build() {
       clearTimeout(bat._t); bat._t = setTimeout(() => { if (bat.getAttribute('aria-checked') === 'true') { bat.setAttribute('aria-checked', 'false'); send('TX_OFF'); } }, 1200);   // sim: lever springs back
     });
   }
-  [0, 1].forEach((k) => { const b = $(`#lock${k}`); b.setAttribute('aria-label', t(k ? 'keyII' : 'keyI')); b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); send('KEY', { k, on }); }); });
-  $('#hatchA').setAttribute('aria-label', t('hatchA')); $('#hatchB').setAttribute('aria-label', t('hatchB'));
+  [0, 1].forEach((k) => {
+    const b = $(`#lock${k}`); b.setAttribute('aria-label', t(k ? 'keyII' : 'keyI'));
+    b.addEventListener('click', () => {
+      const ready = b.getAttribute('aria-disabled') !== 'true';
+      if (!ready) { feel(b, 'wiggle'); return; }
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', String(on));
+      send('KEY', { k, on });
+    });
+  });
+  for (const h of ['A', 'B']) {
+    const el = $(`#hatch${h}`);
+    el.setAttribute('aria-label', t(h === 'A' ? 'hatchA' : 'hatchB'));
+    const nudge = () => feel(el, 'wiggle');
+    el.addEventListener('pointerdown', nudge);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nudge(); } });
+  }
   $('#tm').setAttribute('aria-label', t('clock'));
   $('#cyd1').setAttribute('aria-label', t('cyd1')); $('#cyd2').setAttribute('aria-label', t('cyd2'));
   if (HW.has('lights')) $('#case').classList.add('flag-lights');
@@ -238,13 +304,28 @@ function build() {
   });
   addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'h' && tid === 'kbd') { tid = null; send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); } });
   addEventListener('pointerdown', (e) => { audio.unlock(); if (e.pointerType === 'mouse' || e.pointerType === 'pen') sawFinePtr = true; }, { capture: true });
-  $('#case').addEventListener('pointerdown', () => { if (!S.arm) pointToArm(); }, { capture: true });
+  $('#case').addEventListener('pointerdown', (e) => {
+    if (!S.arm) pointToArm();
+    const hatch = e.target.closest?.('.hatch');
+    const cyd = e.target.closest?.('#cyd2, #scr2, #cyd1, #scr1');
+    const lock = e.target.closest?.('.lock');
+    const btn = e.target.closest?.('button, .port, .jack, .face, .kb, .jd, .jp, .lv-cover, .lv-bat');
+    if (hatch) return; // hatch has its own wiggle
+    if (cyd) feel(cyd.classList?.contains('glass') ? cyd : cyd.querySelector?.('.glass') || cyd, 'flash');
+    else if (lock && lock.getAttribute('aria-disabled') === 'true') feel(lock, 'wiggle');
+    else if (btn) feel(btn, 'press');
+  }, { capture: true });
+  $('#case').addEventListener('contextmenu', (e) => e.preventDefault());
+  $('#case').addEventListener('selectstart', (e) => e.preventDefault());
+  document.querySelector('.chrome')?.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('button'); if (btn) feel(btn, 'press');
+  }, { capture: true });
 }
 
 function onPort(p) { if (S.jacks.includes(p)) return; selPort = selPort === p ? -1 : p; audio.tone('key'); }
 function onJack(j) {
   if (S.jacks[j] != null) { send('JACK_OUT', { jack: j }); wiresDirty = true; return; }
-  if (selPort < 0) return;
+  if (selPort < 0) { feel(bays[j]?.jack, 'wiggle'); return; }
   send('JACK_IN', { jack: j, port: selPort }); selPort = -1; wiresDirty = true;
 }
 
@@ -411,8 +492,16 @@ function renderDom(v, now) {
   knobs.forEach((f, i) => { const l = E.ALPHA[S.enc[i]]; if (f.textContent !== l) { f.textContent = l; f.style.setProperty('--rot', `${S.enc[i] * 18}deg`); f.setAttribute('aria-label', t('knob', { n: i + 1, l })); } });
   const tm = $('#tmText'); const txt = v.tm.colon ? v.tm.text : v.tm.text.replace(':', ' '); if (tm.textContent !== txt) tm.textContent = txt; $('#tm').classList.toggle('blink', !!v.tm.blink);
   for (const h of ['A', 'B']) { const el = $(`#hatch${h}`); el.classList.toggle('open', v.hatch[h] === 'open'); el.classList.toggle('shake', !!(h === 'A' ? v.hatch.shakeA : v.hatch.shakeB)); el.classList.toggle('wiggle', !!(h === 'A' ? v.hatch.wiggleA : v.hatch.wiggleB)); }
-  [0, 1].forEach((k) => { const b = $(`#lock${k}`), has = v.hatch[k ? 'B' : 'A'] === 'open'; b.disabled = !has; b.classList.toggle('has-key', has); $(`#hatch${k ? 'B' : 'A'}`).classList.toggle('taken', has); if (b.getAttribute('aria-pressed') !== String(S.keys[k])) b.setAttribute('aria-pressed', String(S.keys[k])); });
+  [0, 1].forEach((k) => { const b = $(`#lock${k}`), has = v.hatch[k ? 'B' : 'A'] === 'open'; b.disabled = false; b.setAttribute('aria-disabled', String(!has)); b.classList.toggle('has-key', has); $(`#hatch${k ? 'B' : 'A'}`).classList.toggle('taken', has); if (b.getAttribute('aria-pressed') !== String(S.keys[k])) b.setAttribute('aria-pressed', String(S.keys[k])); });
   $('#keypad').classList.toggle('locked', !!(v.cyd2.mode === 'boxes' && v.cyd2.locked));
+  const step = $('#stepId');
+  if (step) {
+    const label = !S.arm ? 'ARM' : (S.game === 'cal' ? 'CAL' : (S.game || '').toUpperCase());
+    const n = S.arm && S.stepIdx >= 0 ? ` · ${S.stepIdx + 1}/11` : '';
+    const txt = label + n;
+    if (step.textContent !== txt) step.textContent = txt;
+    step.hidden = false;
+  }
   if (v.lights) { $('#arm').classList.toggle('lit', v.lights.arm); $('#tx').classList.toggle('lit', v.lights.tx); }
   if (S.arm) { const b = $('#arm .lv-bat'); if (b.getAttribute('aria-checked') !== 'true') b.setAttribute('aria-checked', 'true'); }
   if (pupilLatch && !(v.cyd2.mode === 'eye2' && v.cyd2.pupil)) { pupilLatch = false; send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); }
@@ -433,7 +522,7 @@ function placeSimHint(line, near) {
   if (!line || line.hidden || !near) return;
   const w = line.offsetWidth || 280, h = line.offsetHeight || 40;
   const r = near.getBoundingClientRect();
-  const blockers = [$('#joy'), ...$$('.jd'), $$('.jp')[0], $('#keypad'), $('#tm')].filter(Boolean).map((el) => el.getBoundingClientRect());
+  const blockers = [$('#joy'), ...$$('.jd'), $$('.jp')[0], $('#keypad'), $('#tm'), $('#cyd1'), $('#cyd2'), $('#cyd1 .plate'), $('#cyd2 .plate'), ...$$('.port'), ...$$('.knob .face')].filter(Boolean).map((el) => el.getBoundingClientRect());
   const land = orientNow() === 'landscape';
   // Landscape: prefer left or above the target so the line does not sit on the D-pad under ARM.
   const raw = land
@@ -460,6 +549,9 @@ function placeSimHint(line, near) {
     if (blockers.every((b) => !rectsOverlap(box, b))) { chosen = c; break; }
   }
   line.style.left = `${chosen.left}px`; line.style.top = `${chosen.top}px`;
+  const h2 = line.offsetHeight || h;
+  const top2 = Math.min(innerHeight - 8 - h2, Math.max(8, chosen.top));
+  if (top2 !== chosen.top) line.style.top = `${top2}px`;
 }
 function pointToArm() {
   if (S.arm) return;
@@ -475,6 +567,24 @@ function clearArmHint() {
 }
 function placeArmHint() {
   const line = $('#armHint'), arm = $('#arm'); if (!line || line.hidden || !arm) return;
+  const cap = parseFloat(document.documentElement.dataset.captionGutter || '0') || 0;
+  const fit = $('#fit')?.getBoundingClientRect();
+  // Keep the balloon off the case (and off the ports / CYD 1) when a caption gutter exists.
+  if (cap > 0 && fit) {
+    const h = line.offsetHeight || 40;
+    const live = $('#live');
+    const liveBox = live && !live.hidden ? live.getBoundingClientRect() : null;
+    let top = Math.round(fit.bottom + 8);
+    if (liveBox && liveBox.bottom + 4 + h <= innerHeight - 4) top = Math.round(liveBox.bottom + 4);
+    else if (liveBox) top = Math.max(8, Math.round(liveBox.top));
+    top = Math.min(innerHeight - 8 - h, Math.max(8, top));
+    line.style.left = `${Math.round(innerWidth / 2)}px`;
+    line.style.top = `${top}px`;
+    const h2 = line.offsetHeight || h;
+    const top2 = Math.min(innerHeight - 8 - h2, Math.max(8, top));
+    if (top2 !== top) line.style.top = `${top2}px`;
+    return;
+  }
   placeSimHint(line, arm);
 }
 let sawFinePtr = false;
@@ -511,14 +621,36 @@ function layoutHits() {
   $$('#digitHits .hit').forEach((el, i) => { const d = E.C.J9_DIGIT_RECTS[i]; place(el, d[0], d[1], d[2], d[3], v.cyd2.mode === 'digits'); });
 }
 const CHROME_GUTTER = 55; // 45 px button + 8 px gap + 2 px slack, reserved so chrome never sits on #case
+const CAPTION_GUTTER = 80; // spoken line + step, reserved under #fit so they never cover the case
 
 function placeChrome() {
   const chrome = document.querySelector('.chrome'), fit = $('#fit');
   if (!chrome || !fit) return;
   const fb = fit.getBoundingClientRect();
+  const gutter = parseFloat(document.documentElement.dataset.chromeGutter || '0') || 0;
   chrome.style.right = 'auto';
-  chrome.style.left = `${Math.round(fb.right + 8)}px`;
-  chrome.style.top = `${Math.max(8, Math.round(fb.top))}px`;
+  if (gutter > 0 && fb.right + 8 + 45 <= innerWidth) {
+    chrome.style.flexDirection = 'column';
+    chrome.style.left = `${Math.round(fb.right + 8)}px`;
+    chrome.style.top = `${Math.max(8, Math.round(fb.top))}px`;
+  } else {
+    chrome.style.flexDirection = 'row';
+    const w = chrome.offsetWidth || 151;
+    chrome.style.left = `${Math.max(8, Math.round(innerWidth - w - 8))}px`;
+    chrome.style.top = `${Math.max(4, Math.round(fb.top) - 2)}px`;
+  }
+  const live = $('#live'), step = $('#stepId');
+  const left = Math.max(8, Math.round(fb.left));
+  const width = Math.max(160, Math.round(Math.min(fb.width, innerWidth - left - 8)));
+  let top = Math.round(fb.bottom + 4);
+  const liveH = live && !live.hidden ? (live.offsetHeight || 36) : 20;
+  const stepH = 16;
+  if (top + stepH + liveH > innerHeight - 4) top = Math.max(8, innerHeight - 4 - liveH - stepH);
+  if (step) { step.style.left = `${left}px`; step.style.bottom = 'auto'; step.style.top = `${top}px`; }
+  if (live) {
+    live.style.left = `${left}px`; live.style.right = 'auto'; live.style.bottom = 'auto';
+    live.style.top = `${top + stepH}px`; live.style.width = `${width}px`; live.style.maxWidth = `${width}px`;
+  }
 }
 
 function fitStage() {
@@ -527,9 +659,17 @@ function fitStage() {
   const [dw, dh] = DESIGN[orient];
   const html = document.documentElement;
   if (html.dataset.orient !== orient) html.dataset.orient = orient;
-  const gutter = CHROME_GUTTER;
+  // Prefer chrome + caption gutters so buttons and the spoken line sit off the case.
+  // Allow a small hit-pad (capped) so scale may drop a little under 44/45.
+  const PAD_CAP = 6;
+  const minS = 44 / (45 + 2 * PAD_CAP);
+  const gutter = ((innerWidth - 2 - CHROME_GUTTER) / dw) >= minS ? CHROME_GUTTER : 0;
+  const sWithCap = Math.min((innerWidth - 2 - gutter) / dw, (innerHeight - 2 - CAPTION_GUTTER) / dh);
+  const caption = sWithCap >= minS ? CAPTION_GUTTER : 0;
   html.style.setProperty('--chrome-gutter', `${gutter}px`);
-  let s = Math.min((innerWidth - 2 - gutter) / dw, (innerHeight - 2) / dh);
+  html.dataset.chromeGutter = String(gutter);
+  html.dataset.captionGutter = String(caption);
+  let s = Math.min((innerWidth - 2 - gutter) / dw, (innerHeight - 2 - caption) / dh);
   if (!isFinite(s) || s <= 0) s = 1;
   if (s > 0.995 && s < 1.005) s = 1;
   if (fitScale === s && stage.style.width === `${dw}px` && html.dataset.orient === orient) { layoutHits(); placeArmHint(); placeChrome(); return; }
@@ -578,9 +718,10 @@ function frame() {
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3b')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3c')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
+  if (!S.arm) showVoiceLine(t('armHint') || 'Lift the blue cover, then flip ARM.');
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();
   eye2 = createEye($('#eye2'), { config: eye2Cfg, reducedMotion: reduced, fpsCap: 24 }); eye2.start();
   const refit = () => { fitStage(); };

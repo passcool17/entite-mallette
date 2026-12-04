@@ -34,8 +34,7 @@ async function serve() {
 }
 
 const HIT_SEL = '.port, .port .plug, .jack, .kb, .face, .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .chrome button, #hintHit, #pupilHit, #digitHits .hit';
-const ignoreConsole = (txt) => /downloadable font:.*maxp: Bad maxZones/i.test(txt)
-  || /InvalidStateError: Navigated away from page/i.test(txt);
+const ignoreConsole = (txt) => false;
 
 async function assertFit(page, tag) {
   const r = await page.evaluate((sel) => {

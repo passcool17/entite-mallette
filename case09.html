@@ -12,8 +12,8 @@ if (/[?&]frames=turq/.test(location.search)) document.documentElement.dataset.fr
 <meta name="description" content="Ten games on the real case, one 12:00 clock, under the Entity’s eye. English for now.">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/case09.css?v=0.9.3b">
-<script type="module" src="js/v09/sim.js?v=0.9.3b"></script>
+<link rel="stylesheet" href="css/case09.css?v=0.9.3c">
+<script type="module" src="js/v09/sim.js?v=0.9.3c"></script>
 </head>
 <body>
 <div id="fit"><div id="stage">
@@ -47,12 +47,12 @@ if (/[?&]frames=turq/.test(location.search)) document.documentElement.dataset.fr
         </div>
         <div class="tm" id="tm" role="timer"><span class="tm-ghost" aria-hidden="true">88:88</span><span class="tm-on" id="tmText">12:00</span></div>
         <div class="locks">
-          <button class="lock" id="lock0" type="button" aria-pressed="false" disabled><i></i><span class="silk">I</span></button>
-          <button class="lock" id="lock1" type="button" aria-pressed="false" disabled><i></i><span class="silk">II</span></button>
+          <button class="lock" id="lock0" type="button" aria-pressed="false" aria-disabled="true"><i></i><span class="silk">I</span></button>
+          <button class="lock" id="lock1" type="button" aria-pressed="false" aria-disabled="true"><i></i><span class="silk">II</span></button>
         </div>
       </div>
       <div class="mod m-mid">
-        <div class="hatches"><div class="hatch" id="hatchA"><i class="h-key" aria-hidden="true"></i><span class="h-door">A</span></div><div class="hatch" id="hatchB"><i class="h-key" aria-hidden="true"></i><span class="h-door">B</span></div></div>
+        <div class="hatches"><div class="hatch" id="hatchA" role="button" tabindex="0"><i class="h-key" aria-hidden="true"></i><span class="h-door">A</span></div><div class="hatch" id="hatchB" role="button" tabindex="0"><i class="h-key" aria-hidden="true"></i><span class="h-door">B</span></div></div>
         <div class="hatch-plates" aria-hidden="true"><span class="plate">HATCH A</span><span class="plate">HATCH B</span></div>
         <div class="cyd cyd2" id="cyd2"><div class="glass"><canvas id="eye2" aria-hidden="true"></canvas><canvas id="scr2" class="scr" width="320" height="240"></canvas></div><span class="plate">CYD 2</span></div>
       </div>
@@ -74,9 +74,10 @@ if (/[?&]frames=turq/.test(location.search)) document.documentElement.dataset.fr
   <button type="button" id="pupilHit" class="hit off" aria-label="Hold the pupil"></button>
   <div id="digitHits"></div>
 </div>
-<div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnFrames" aria-pressed="false"></button><button type="button" id="btnAgain"></button></div>
+<div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnFrames" aria-pressed="false"></button><button type="button" id="btnAgain"></button><span id="buildId" class="build-id" title="Build">0.9.3c</span></div>
 <p id="armHint" hidden></p>
 <p id="holdHint" hidden></p>
-<div id="live" class="sr-only" aria-live="polite"></div>
+<div id="live" class="voice-line" aria-live="polite" hidden></div>
+<p id="stepId" class="step-id" hidden></p>
 </body>
 </html>

@@ -5,7 +5,7 @@
   "description": "Outils de test (Playwright). Pas utilis\u00e9 par le jeu servi sur GitHub Pages.",
   "scripts": {
     "qa": "node tests/v08-solvers.mjs 1000 && node tests/v08-fullrun.mjs",
-    "check:v09": "node tests/v09-logic.mjs 1000 && node tests/v09-fullrun.mjs && node tests/v09-desktop.mjs && node tests/v09-fullrun.mjs --mouse --seeds 1 --views 1280x800 && node tests/v09-fullrun.mjs --mouse --seeds 1 --views 1280x800 --browser firefox && node tests/v09-fullrun.mjs --mouse --seeds 1 --views 1024x500",
+    "check:v09": "node tests/v09-logic.mjs 1000 && node tests/v09-touch.mjs && node tests/v09-hits.mjs && node tests/v09-fullrun.mjs && node tests/v09-desktop.mjs && node tests/v09-fullrun.mjs --mouse --seeds 1 --views 1280x800 && node tests/v09-fullrun.mjs --mouse --seeds 1 --views 1280x800 --browser firefox && node tests/v09-fullrun.mjs --mouse --seeds 1 --views 1024x500",
     "check:v09:final": "node tests/v09-logic.mjs 10000 && node tests/v09-fullrun.mjs",
     "protocol:v09": "node tools/v09-protocol.mjs"
   },

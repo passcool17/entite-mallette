@@ -13,6 +13,15 @@ for (const d of ['css', 'js', 'strings', 'fonts', 'icons', 'docs']) if (existsSy
 for (const f of FILES) { mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); cpSync(path.join(ROOT, f), path.join(OUT, f)); }
 cpSync(path.join(ROOT, 'case09.html'), path.join(OUT, 'index.html'));
 const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT }).toString().trim();
+const stamp = (file) => {
+  const fp = path.join(OUT, file);
+  if (!existsSync(fp)) return;
+  let s = readFileSync(fp, 'utf8');
+  s = s.replace(/\?v=0\.9\.3[a-z0-9]*/g, '?v=' + sha);
+  s = s.replace(/id="buildId"([^>]*)>0\.9\.3c/, 'id="buildId"$1>' + sha);
+  writeFileSync(fp, s);
+};
+stamp('case09.html'); stamp('index.html'); stamp('js/v09/sim.js');
 writeFileSync(path.join(OUT, '.nojekyll'), '');
 writeFileSync(path.join(OUT, 'README.md'), `# Entité v0.9 · preview (not a release)
 
