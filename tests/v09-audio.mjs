@@ -131,7 +131,9 @@ await tapSel('#arm .lv-cover'); await page.waitForTimeout(100); await tapSel('#a
 await page.waitForFunction(() => window.__case09.voice.cur, { timeout: 6000 }).catch(() => {});
 await page.waitForTimeout(1200);
 const v3 = await page.evaluate(() => window.__case09.voice.cur?.src ?? null);
-note(reqs.length === 0, `?assets=0 fetches no audio files (${reqs.length})`);
+// the page's own resource timing: immune to late requests of the previous document (Firefox CI race)
+const own = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/audio/')).map((e) => e.name));
+note(own.length === 0, `?assets=0 fetches no audio files (${own.length}; ${reqs.length} request events seen incl. stale ones from the previous page)`);
 note(v3 === 'tts' || v3 === null, `?assets=0 voice falls back to TTS (src=${v3})`);
 
 // 8. console + network
