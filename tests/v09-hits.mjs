@@ -10,9 +10,9 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium, firefox } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = process.env.HITS_OUT || '/workspace/qa/entite-mallette/v0.9.3-da/hits';
+const OUT = process.env.CI ? path.join(ROOT, 'qa-out/v09-hits') : (process.env.HITS_OUT || '/workspace/qa/entite-mallette/v0.9.3-da/hits');
 mkdirSync(OUT, { recursive: true });
-const chromePath = existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : (existsSync('/opt/google/chrome/chrome') ? '/opt/google/chrome/chrome' : undefined);
+const chromePath = process.env.CI ? undefined : (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : (existsSync('/opt/google/chrome/chrome') ? '/opt/google/chrome/chrome' : undefined));
 
 const VIEWS = [
   [360, 800], [390, 844], [412, 915], [480, 854],
@@ -176,7 +176,7 @@ await browser.close();
 const fxPath = existsSync('/usr/bin/firefox') ? '/usr/bin/firefox' : undefined;
 let fxErrors = [];
 try {
-  const fx = await firefox.launch(fxPath ? { executablePath: fxPath } : {});
+  const fx = await firefox.launch((!process.env.CI && fxPath) ? { executablePath: fxPath } : {});
   const fctx = await fx.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await fctx.newPage();
   const errs = [];
