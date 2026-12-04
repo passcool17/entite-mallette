@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>document.documentElement.dataset.orient = innerWidth >= innerHeight ? "landscape" : "portrait";</script>
+<script>document.documentElement.dataset.orient = innerWidth >= innerHeight ? "landscape" : "portrait";
+if (/[?&]frames=turq/.test(location.search)) document.documentElement.dataset.frames = "turq";</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Entity’s Case</title>
 <meta name="theme-color" content="#06080a">
@@ -11,24 +12,30 @@
 <meta name="description" content="Ten games on the real case, one 12:00 clock, under the Entity’s eye. English for now.">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/case09.css?v=0.9.2b">
-<script type="module" src="js/v09/sim.js?v=0.9.2b"></script>
+<link rel="stylesheet" href="css/case09.css?v=0.9.3">
+<script type="module" src="js/v09/sim.js?v=0.9.3"></script>
 </head>
 <body>
 <div id="fit"><div id="stage">
 <main class="case" id="case">
+  <span class="latch l-top" aria-hidden="true"></span><span class="latch l-bot" aria-hidden="true"></span><span class="latch l-mid" aria-hidden="true"></span>
   <h1 class="sr-only" id="title">The Entity’s Case</h1>
   <section class="half lid" aria-label="Lid">
+    <span class="shell-rim" aria-hidden="true"></span>
     <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
+    <div class="sticker recovered lid-rec" aria-hidden="true"><strong>RECOVERED</strong><span>DEEP SALVAGE · CORE TERMINAL</span></div>
+    <div class="sticker core-access" aria-hidden="true"><strong>CORE ACCESS</strong><span>CROSS KEY REQUIRED · I + II</span></div>
     <div class="lid-top">
-      <div class="spk" aria-hidden="true"><i></i></div>
-      <div class="cyd" id="cyd1"><div class="glass"><canvas id="eye1" aria-hidden="true"></canvas><canvas id="scr1" class="scr" width="320" height="240"></canvas></div><span class="silk">CYD 1</span></div>
-      <div class="spk" aria-hidden="true"><i></i></div>
+      <div class="spk" aria-hidden="true"><i></i><span class="plate">SONAR · PORT</span></div>
+      <div class="cyd" id="cyd1"><div class="glass"><canvas id="eye1" aria-hidden="true"></canvas><canvas id="scr1" class="scr" width="320" height="240"></canvas></div><span class="plate">CYD 1</span></div>
+      <div class="spk" aria-hidden="true"><i></i><span class="plate">SONAR · STBD</span></div>
     </div>
     <div class="bays" id="bays"></div>
+    <p class="band-s28" aria-hidden="true">DO NOT TRANSMIT BEFORE CORE OPEN</p>
   </section>
 
   <section class="half base" aria-label="Base">
+    <span class="shell-rim" aria-hidden="true"></span>
     <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
     <div class="ports" id="ports" role="group" aria-label="Cable ports B1 to B5"></div>
     <div class="knobs" id="knobs" role="group" aria-label="Knobs E1 to E5"></div>
@@ -46,7 +53,8 @@
       </div>
       <div class="mod m-mid">
         <div class="hatches"><div class="hatch" id="hatchA"><i class="h-key" aria-hidden="true"></i><span class="h-door">A</span></div><div class="hatch" id="hatchB"><i class="h-key" aria-hidden="true"></i><span class="h-door">B</span></div></div>
-        <div class="cyd cyd2" id="cyd2"><div class="glass"><canvas id="eye2" aria-hidden="true"></canvas><canvas id="scr2" class="scr" width="320" height="240"></canvas></div><span class="silk">CYD 2</span></div>
+        <div class="hatch-plates" aria-hidden="true"><span class="plate">HATCH A</span><span class="plate">HATCH B</span></div>
+        <div class="cyd cyd2" id="cyd2"><div class="glass"><canvas id="eye2" aria-hidden="true"></canvas><canvas id="scr2" class="scr" width="320" height="240"></canvas></div><span class="plate">CYD 2</span></div>
       </div>
       <div class="mod m-right">
         <div class="keypad" id="keypad" role="group" aria-label="Keypad"></div>
@@ -66,7 +74,7 @@
   <button type="button" id="pupilHit" class="hit off" aria-label="Hold the pupil"></button>
   <div id="digitHits"></div>
 </div>
-<div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnAgain"></button></div>
+<div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnFrames" aria-pressed="false"></button><button type="button" id="btnAgain"></button></div>
 <p id="armHint" hidden></p>
 <p id="holdHint" hidden></p>
 <div id="live" class="sr-only" aria-live="polite"></div>

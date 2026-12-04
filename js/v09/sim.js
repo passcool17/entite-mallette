@@ -1,6 +1,6 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
-// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)
+// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)
 import * as E from './engine.js?v=0.9.2';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
@@ -170,6 +170,25 @@ function build() {
   mute.addEventListener('click', () => { audio.setMuted(!audio.muted); paintMute(); }); paintMute();
   const again = $('#btnAgain'); again.setAttribute('aria-label', t('again')); again.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>';
   again.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('seed'); u.searchParams.delete('ep'); u.searchParams.delete('arm'); location.href = u.toString(); });
+  const framesBtn = $('#btnFrames');
+  if (framesBtn) {
+    const paintFrames = () => {
+      const on = document.documentElement.dataset.frames === 'turq';
+      framesBtn.setAttribute('aria-pressed', String(on));
+      framesBtn.setAttribute('aria-label', t('frames'));
+      framesBtn.textContent = 'FR';
+    };
+    framesBtn.addEventListener('click', () => {
+      const on = document.documentElement.dataset.frames !== 'turq';
+      if (on) document.documentElement.dataset.frames = 'turq';
+      else delete document.documentElement.dataset.frames;
+      const u = new URL(location.href);
+      if (on) u.searchParams.set('frames', 'turq'); else u.searchParams.delete('frames');
+      history.replaceState(null, '', u);
+      paintFrames();
+    });
+    paintFrames();
+  }
   // touch screens: one packet per CYD2 gesture (logical 320 x 240 landscape, rot 3 USB west)
   const scr2 = $('#scr2'); let tid = null, g0 = null, gLast = null, holdT = 0, holding = false;
   const HOLD_MS = 350, STROKE_PX = 48;
@@ -524,7 +543,7 @@ function frame() {
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.2b')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();

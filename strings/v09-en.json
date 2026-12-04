@@ -121,6 +121,7 @@
     "clock": "Red clock",
     "mute": "Mute sound",
     "again": "Play again",
+    "frames": "Turquoise screen frames",
     "colour": { "black": "black", "blue": "blue", "green": "green", "red": "red", "yellow": "yellow" }
   }
 }
