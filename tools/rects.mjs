@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2];
 const views = process.argv.slice(3).map((v) => v.split('x').map(Number));
 const chromePath = existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined;
-const port = 8931;
+const port = +(process.env.RECT_PORT || 8931);
 const child = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: process.env.RECT_ROOT || ROOT, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 const b = await chromium.launch(chromePath ? { executablePath: chromePath } : {});
