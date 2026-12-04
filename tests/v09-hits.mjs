@@ -214,8 +214,16 @@ for (const [w, h] of VIEWS) {
       const tw = ctx2.measureText(txt).width + ls * txt.length, bw = band.getBoundingClientRect().width / (parseFloat(document.documentElement.dataset.fit) || 1) - 16;
       bandFit = { text: +tw.toFixed(1), box: +bw.toFixed(1), font: ps.fontSize, ws: ps.whiteSpace };
     }
-    return { chromeOver, joyOver: joy && inner ? +(joy.bottom - inner.b).toFixed(1) : null, plates, bandFit, gutter: document.documentElement.dataset.chromeGutter, caption: document.documentElement.dataset.captionGutter };
+    // 0.9.4: no control is cut off by the screen or by a clipping panel (lid), measured on the visible rect
+    const clipped = [...document.querySelectorAll('.jack, .port, .kb, .face, .lv-cover, .lv-bat, .lock, .keypad button, .jd, .jp, .hatch, .tm, #cyd1 .glass, #cyd2 .glass')].filter((el) => {
+      const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false;
+      let l = 0, t = 0, rr = innerWidth, b = innerHeight;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue; const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); rr = Math.min(rr, q.right); b = Math.min(b, q.bottom); }
+      return r.left < l - 0.5 || r.top < t - 0.5 || r.right > rr + 0.5 || r.bottom > b + 0.5;
+    }).map((el) => (el.id || el.className || el.tagName).toString().slice(0, 24));
+    return { clipped, chromeOver, joyOver: joy && inner ? +(joy.bottom - inner.b).toFixed(1) : null, plates, bandFit, gutter: document.documentElement.dataset.chromeGutter, caption: document.documentElement.dataset.captionGutter };
   });
+  note(lay.clipped.length === 0, `${tag} controls cut off by the screen or a panel: ${lay.clipped.length} ${lay.clipped.slice(0, 6).join(', ') || 'none'}`);
   note(lay.chromeOver === 0, `${tag} chrome buttons over the case: ${lay.chromeOver} (gutter ${lay.gutter})`);
   note((lay.joyOver ?? 0) <= 0.5, `${tag} d-pad bottom overhangs base inner box by ${lay.joyOver} px`);
   note(lay.plates.every((p) => p.clipL <= 0.5 && p.clipR <= 0.5 && p.clipB <= 0.5), `${tag} SONAR plates inside the lid: ${JSON.stringify(lay.plates)}`);
