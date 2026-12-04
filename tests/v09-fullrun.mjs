@@ -101,12 +101,12 @@ async function play(browser, base, seed, [orient, w, h]) {
   });
   if (wig.some((frame) => frame.some((c) => /\bwiggle\b/.test(c) || /\bshake\b/.test(c)))) throw new Error(`hatch class flipped at idle: ${JSON.stringify(wig)}`);
   if (sizes.hint[0] < 44 || sizes.hint[1] < 44) throw new Error(`? hit target ${sizes.hint.join('×')} CSS px < 44 on ${tag} (CYD2 ${sizes.cyd2.join('×')})`);
-  if (sizes.digit[0] < 44 || sizes.digit[1] < 44) throw new Error(`J9 digit ${sizes.digit.join('×')} CSS px < 44 on ${tag}`);
+  if (sizes.digit[1] < 44 || sizes.digit[0] < 18) throw new Error(`J9 digit ${sizes.digit.join('×')} CSS px (need h>=44, w>=18; 6 digits share the CYD 2 width) on ${tag}`);
   if (sizes.pupil[0] < 44 || sizes.pupil[1] < 44) throw new Error(`J10 pupil ${sizes.pupil.join('×')} CSS px < 44 on ${tag}`);
   console.log(`  fit ${tag}: scale ${fit.fit}, scroll ${fit.scroll.join('×')} vs ${fit.inner.join('×')}, CYD2 ${sizes.cyd2.join('×')}, ? ${sizes.hint.join('×')}, J9 ${sizes.digit.join('×')}, J10 pupil ${sizes.pupil.join('×')}, tm ${sizes.tm}, eye ${sizes.eye}, hits ${fit.hits.length}`);
   const shot = async (name) => { await page.screenshot({ path: path.join(OUT, `${tag}-${String(++shots).padStart(2, '0')}-${name}.png`) }); };
   const S = (expr) => page.evaluate(`(() => { const { S, E } = window.__case09; return ${expr}; })()`);
-  const until = (expr, timeout = 60000) => page.waitForFunction(`(() => { const { S, E } = window.__case09; return ${expr}; })()`, null, { timeout, polling: 'raf' });
+  const until = (expr, timeout = 60000) => page.waitForFunction(`(() => { const { S, E } = window.__case09; return ${expr}; })()`, null, { timeout, polling: 'raf' }).catch(async (e) => { const st = await page.evaluate(() => { const { S } = window.__case09; return JSON.stringify({ game: S.game, stage: S.stage, phase: S.phase, enc: S.enc, sub: S.g && S.g.sub, live: document.getElementById('live')?.textContent?.slice(0, 80) }); }).catch(() => '?'); e.message = `${e.message.split('\n')[0]} waiting for ${expr} state=${st}`; throw e; });
   const inPlay = (g) => until(`S.game === '${g}' && S.stage === 'play'`);
   const P = await S('S.P');
   const ALPHA = await S('E.ALPHA');
@@ -194,6 +194,8 @@ async function play(browser, base, seed, [orient, w, h]) {
   await inPlay('j9'); await shot('j9');
   const twin = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
   if (twin !== 'twin') throw new Error(`J9 6th eye state should be twin, got ${twin}`);
+  const own = await page.evaluate(() => [...document.querySelectorAll('#digitHits .hit')].map((el, i) => { const b = el.getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e === el; }));
+  if (own.some((o) => !o)) throw new Error(`J9 digit hit boxes overlap (centre owned: ${JSON.stringify(own)}) on ${tag}`);
   const trueIdx = P.j9.screen.findIndex((k) => k !== 4);
   const Rt = await S(`E.C.J9_DIGIT_RECTS[${trueIdx}]`);
   pen = await S('S.penalty');
@@ -267,7 +269,7 @@ for (const seed of SEEDS) for (const v of VIEWS) {
     const ok = r.phase === 'won' && r.errors.length === 0 && r.hint1 === 1;
     if (!ok) fails++;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${r.tag}: ${r.phase}, clock used ${(r.elapsed / 1000).toFixed(1)} s, penalty ${r.penalty} s (J8 key misses ${r.misses}), hints ${r.hints}, console errors ${r.errors.length}${r.errors.length ? ' ' + JSON.stringify(r.errors.slice(0, 3)) : ''}, ${r.shots} shots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  } catch (e) { fails++; console.log(`FAIL seed${seed}-${v[0]}: ${e.message.split('\n')[0]}`); }
+  } catch (e) { fails++; console.log(`FAIL seed${seed}-${v[0]}: ${e.message.split("\n")[0]} @ ${(e.stack||"").split("\n").filter((l)=>l.includes("v09-fullrun")).slice(0,2).join(" | ")}`); }
 }
 // 6th-state counterpart: boom must be visually distinct (data-eye=boom) after a time-up
 try {

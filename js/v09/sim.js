@@ -604,9 +604,9 @@ function layoutHits() {
   const glass = $('#cyd2 .glass') || $('#scr2'); if (!glass) return;
   const r = glass.getBoundingClientRect();
   const sx = r.width / 320, sy = r.height / 240;
-  const place = (el, x, y, w, h, on) => {
+  const place = (el, x, y, w, h, on, cell) => {
     if (!el) return;
-    const W = Math.max(44, w * sx), H = Math.max(44, h * sy);
+    const W = cell ? w * sx : Math.max(44, w * sx), H = Math.max(44, h * sy);   // cell: side-by-side targets (J9 digits) keep their own width so neighbours never overlap
     el.style.left = `${r.left + x * sx + (w * sx - W) / 2}px`;
     el.style.top = `${r.top + y * sy + (h * sy - H) / 2}px`;
     el.style.width = `${W}px`; el.style.height = `${H}px`;
@@ -617,7 +617,7 @@ function layoutHits() {
   place($('#hintHit'), hx, hy, hw, hh, !!v.cyd2.hint);
   const pup = E.C.PUPIL2;
   place($('#pupilHit'), pup.x - pup.r, pup.y - pup.r, pup.r * 2, pup.r * 2, v.cyd2.mode === 'eye2' && !!v.cyd2.pupil);
-  $$('#digitHits .hit').forEach((el, i) => { const d = E.C.J9_DIGIT_RECTS[i]; place(el, d[0], d[1], d[2], d[3], v.cyd2.mode === 'digits'); });
+  $$('#digitHits .hit').forEach((el, i) => { const d = E.C.J9_DIGIT_RECTS[i]; place(el, d[0], d[1], d[2], d[3], v.cyd2.mode === 'digits', true); });
 }
 const CHROME_GUTTER = 55; // 45 px button + 8 px gap + 2 px slack, reserved so chrome never sits on #case
 const CAPTION_GUTTER = 80; // spoken line + step, reserved under #fit so they never cover the case
