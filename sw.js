@@ -1,7 +1,7 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
 const VERSION = '0.9.4';
-// 0.9.4-case (4 déc. 2026) : voix chargées par étape (+ nouvel essai si un fichier échoue), musique décodée à 32 kHz,
-// zones tactiles CYD 2 écrites seulement quand elles changent, muet retenu, zones tactiles plus grandes en paysage.
+// 0.9.4-case (4 déc. 2026) : voix chargées par étape (+ nouvel essai si un fichier échoue, 404 retenu), musique décodée à 32 kHz,
+// zones tactiles CYD 2 écrites seulement quand elles changent, muet retenu, disposition paysage large (44 px dès 915 px de large).
 // Nouveau nom : les téléphones en v0.9.3-case passent à cette version. L'archive v0.9.3 reste à /entite-mallette-v093/.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
