@@ -248,6 +248,11 @@ html[data-orient="landscape"] .lv-plate { top: 5px; }
   inset: calc(-1 * var(--hit-pad));
   pointer-events: auto;
 }
+/* 0.9.4 landscape: per-side hit growth set by landHits() in sim.js (invisible only; visual sizes and places unchanged) */
+html[data-orient="landscape"] #stage .knob .kb::after { content: ""; position: absolute; pointer-events: auto; }
+html[data-orient="landscape"] #stage :is(.port, .jack:not(.full), .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .knob .kb)::after {
+  inset: calc(-1 * var(--ht, var(--hit-pad))) calc(-1 * var(--hr, var(--hit-pad))) calc(-1 * var(--hb, var(--hit-pad))) calc(-1 * var(--hl, var(--hit-pad)));
+}
 #stage .lv-bat:disabled, #stage .lv-bat:disabled::after { pointer-events: none; }
 #stage .lock:disabled::after { pointer-events: none; }
 #stage .jack.full::after {
@@ -377,3 +382,28 @@ html[data-orient="landscape"] .joy { align-self: start; max-height: 100%; }
 @media (prefers-reduced-motion: reduce) { #live.nudge { animation: none; } }
 
 html[data-orient="landscape"] #live.voice-line { max-height: 2.7em; padding: 5px 10px; font-size: 12px; line-height: 1.25; }
+
+/* ---------- 0.9.4 wide landscape (phones 915 x 412): data-land="wide", chosen by fitStage() only when the original landscape layout cannot give 44 CSS px ----------
+   Same parts, same look; rearranged so no stack is taller than the screen allows with 44 px hit boxes:
+     lid (CYD 1 + jacks) | knobs (ports above, levers + clock + locks below) | keypad (hatches + CYD 2 below) | d-pad.
+   Cell sizes come from --H / --P (design px = 44.4 CSS px / fit scale), like portrait. */
+html[data-orient="landscape"][data-land="wide"] .base { display: grid; grid-template-columns: calc(5 * var(--H) + 16px) auto auto; grid-template-rows: auto auto 1fr; column-gap: 4px; row-gap: 0; align-content: start; justify-content: start; padding: 6px 16px 6px 6px; }
+html[data-orient="landscape"][data-land="wide"] .ports { grid-area: 1 / 1; margin-bottom: var(--hit-pad); }
+html[data-orient="landscape"][data-land="wide"] .knobs { grid-area: 2 / 1; }
+html[data-orient="landscape"][data-land="wide"] .deck, html[data-orient="landscape"][data-land="wide"] .m-right { display: contents; }
+html[data-orient="landscape"][data-land="wide"] .m-left { grid-area: 3 / 1; align-self: start; margin-top: 6px; }
+html[data-orient="landscape"][data-land="wide"] .keypad { grid-area: 1 / 2 / 3 / 3; align-self: start; margin-left: 16px; }
+html[data-orient="landscape"][data-land="wide"] .m-mid { grid-area: 3 / 2 / 4 / 4; display: grid; grid-template-columns: calc(4 * var(--P) + 10px) auto; column-gap: 4px; align-items: start; align-self: start; min-width: 0; margin: 6px 0 0 16px; }
+html[data-orient="landscape"][data-land="wide"] .hatches { align-self: start; }
+html[data-orient="landscape"][data-land="wide"] .hatch-plates { right: auto; width: calc(4 * var(--P) + 10px); }
+html[data-orient="landscape"][data-land="wide"] .joy { grid-area: 1 / 3 / 3 / 4; align-self: center; justify-self: start; margin-left: 4px; }
+html[data-orient="landscape"][data-land="wide"] .cyd2 { width: 160px; min-width: 0; max-width: none; justify-self: center; }
+html[data-orient="landscape"][data-land="wide"] .cyd2 .glass { min-width: 0; }
+html[data-orient="landscape"][data-land="wide"] .hatch { height: max(36px, var(--H)); }
+html[data-orient="landscape"][data-land="wide"] .hatch-plates { top: max(18px, calc(var(--H) / 2 - 8px)); }
+html[data-orient="landscape"][data-land="wide"] .lever { width: max(62px, var(--H)); }
+html[data-orient="landscape"][data-land="wide"] .port .silk { position: static; justify-self: center; margin-top: 1px; }
+/* knob faces keep the 0.9.3 look (~52 design px); the 44 px hit box is an invisible ::after around them */
+html[data-orient="landscape"][data-land="wide"] .knob .face { width: 52px; height: 52px; left: calc(50% - 26px); top: calc(var(--H) + (var(--Hf) - 52px) / 2); }
+html[data-orient="landscape"][data-land="wide"] .knob .face::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--Hf); height: var(--Hf); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: auto; }
+html[data-orient="landscape"][data-land="wide"] .lid-top { padding-top: 46px; }

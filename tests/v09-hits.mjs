@@ -16,7 +16,7 @@ const chromePath = process.env.CI ? undefined : (existsSync('/usr/bin/google-chr
 
 const VIEWS = [
   [360, 800], [390, 844], [412, 915], [480, 854],
-  [915, 412], [1024, 500], [1280, 800], [1920, 1080], [800, 360],
+  [915, 412], [915, 388], [915, 360], [960, 390], [1024, 500], [1280, 800], [1920, 1080], [800, 360], [844, 390], [740, 360], [880, 360],
 ];
 
 const portOpen = (port) => new Promise((r) => { const s = net.connect({ host: '127.0.0.1', port }, () => { s.end(); r(true); }); s.on('error', () => r(false)); });
@@ -137,6 +137,8 @@ for (const [w, h] of VIEWS) {
   // Both width and height must be >= 43.5 CSS px. Levers are measured closed (cover) and open (bat + cover strip).
   const hits = await page.evaluate(() => {
     const MAXR = 130;
+    const CTRL = '.jack, .port, .kb, .face, .lv-cover, .lv-bat, .lock, .keypad button, .jd, .jp, .chrome button, .hatch, .tm, #cyd1, #cyd2';
+    const FIXED = '.jack.full, .face, .chrome button, .hatch, .tm, #cyd1, #cyd2';   // targets that keep their box: a neighbour may use the whole gap to them
     const owner = (el, x, y) => { const t = document.elementFromPoint(x, y); return !!(t && (el === t || el.contains(t))); };
     const run = (el, cx, cy, dx, dy) => { let n = 0; for (let k = 1; k <= MAXR; k++) { const x = cx + dx * k, y = cy + dy * k; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || !owner(el, x, y)) break; n++; } return n; };
     const measure = (el, tag) => {
@@ -145,11 +147,28 @@ for (const [w, h] of VIEWS) {
       const centerHit = owner(el, cx, cy);
       const rw = run(el, cx, cy, -1, 0) + run(el, cx, cy, 1, 0) + 1, rh = run(el, cx, cy, 0, -1) + run(el, cx, cy, 0, 1) + 1;
       const id = `${tag}${(el.id ? '#' + el.id : '')} ${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 18)}`.trim();
-      return { id, vis: `${b.width.toFixed(0)}x${b.height.toFixed(0)}`, w: rw, h: rh, centerHit, sizeOk: rw >= 43.5 && rh >= 43.5 };
+      // pitch: the best box this control could get by growing its invisible hit zone only (visuals fixed) is its visual size plus
+      // half the gap to the neighbour control on each side (all of it when that side is free). Overlapping pairs (cover over bat) are a stack, not neighbours.
+      const others = [...document.querySelectorAll(CTRL)].filter((o) => o !== el && !o.contains(el) && !el.contains(o));
+      const gap = { L: 1e4, R: 1e4, U: 1e4, D: 1e4 };
+      for (const o of others) {
+        const q = o.getBoundingClientRect(); if (q.width < 2 || q.height < 2) continue;
+        const ovx = q.left < b.right && q.right > b.left, ovy = q.top < b.bottom && q.bottom > b.top;
+        if (ovx && ovy) continue;
+        const k = o.matches(FIXED) ? 1 : 0.5;
+        if (ovy) { if (q.right <= b.left) gap.L = Math.min(gap.L, (b.left - q.right) * k); else gap.R = Math.min(gap.R, (q.left - b.right) * k); }
+        if (ovx) { if (q.bottom <= b.top) gap.U = Math.min(gap.U, (b.top - q.bottom) * k); else gap.D = Math.min(gap.D, (q.top - b.bottom) * k); }
+      }
+      let cl = 0, ct = 0, cr = innerWidth, cb = innerHeight;   // the screen edge and any clipping panel (lid / base) bound too
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue; const q = p.getBoundingClientRect(); cl = Math.max(cl, q.left); ct = Math.max(ct, q.top); cr = Math.min(cr, q.right); cb = Math.min(cb, q.bottom); }
+      gap.L = Math.min(gap.L, b.left - cl); gap.R = Math.min(gap.R, cr - b.right); gap.U = Math.min(gap.U, b.top - ct); gap.D = Math.min(gap.D, cb - b.bottom);
+      const bestW = b.width + gap.L + gap.R, bestH = b.height + gap.U + gap.D;
+      const pitchBound = (rw < 43.5 && bestW < 43.5) || (rh < 43.5 && bestH < 43.5);
+      return { id, vis: `${b.width.toFixed(0)}x${b.height.toFixed(0)}`, w: rw, h: rh, centerHit, sizeOk: rw >= 43.5 && rh >= 43.5, pitchBound, best: `${Math.min(999, bestW).toFixed(0)}x${Math.min(999, bestH).toFixed(0)}` };
     };
     const out = [];
     const add = (sel, tag) => document.querySelectorAll(sel).forEach((el) => { if (el.disabled || el.getAttribute('aria-disabled') === 'true' && false) return; const m = measure(el, tag || sel); if (m) out.push(m); });
-    add('.port', 'port'); add('.jack', 'jack'); add('.kb', 'kb'); add('.face', 'face'); add('.lv-cover', 'cover'); add('.lock', 'lock'); add('.keypad button', 'key'); add('.jd', 'jd'); add('.jp', 'jp'); add('.chrome button', 'chrome');
+    add('.port', 'port'); add('.jack', 'jack'); add('.kb', 'kb'); add('.face', 'face'); add('.lv-cover', 'cover'); add('.lock', 'lock'); add('.keypad button', 'key'); add('.jd', 'jd'); add('.jp', 'jp'); add('.chrome button', 'chrome'); if (document.documentElement.dataset.land === 'wide') add('.hatch', 'hatch');   // hatches are 36 design px tall in the original layouts (not part of the earlier 44 px list)
     // open the covers, measure bat + cover strip
     document.querySelectorAll('.lv-cover').forEach((c) => c.click());
     document.querySelectorAll('.lv-cover').forEach((c) => { const m = measure(c, 'cover-open'); if (m) { m.info = true; m.sizeOk = true; m.centerHit = true; out.push(m); } });   // closing the cover is cosmetic (engine never reads it): reported, not asserted
@@ -160,9 +179,20 @@ for (const [w, h] of VIEWS) {
   const badSize = hits.filter((x) => !x.sizeOk);
   const badCenter = hits.filter((x) => !x.centerHit);
   // Landscape phones (<= 412 px tall) cannot hold 3 stacked 44 px knob boxes + a 4-row keypad: hit size is capped (56 design px) so the case stays readable. Reported as LIMIT with a regression floor.
-  const LIMIT = { '915x412': 37, '800x360': 32 }[tag0] || 0;   // landscape phones: height-starved, hit size capped at 56 design px
+  // 0.9.4: landscape >= 900 px wide uses the wide layout (data-land=wide) and must give 0 boxes under 44. Narrower landscape phones cannot: 5 jacks + 5 knob columns + a 4-wide keypad + the d-pad need ~880 CSS px of width at 44 px pitch.
+  const LIMIT = { '800x360': 32, '844x390': 32, '740x360': 30, '880x360': 30 }[tag0] || 0;
   const minRun = Math.min(...hits.filter((x) => !x.info).map((x) => Math.min(x.w, x.h)));
-  if (LIMIT) { note(minRun >= LIMIT, `${tag0} LIMIT (landscape phone, hits capped): smallest real hit ${minRun} px (floor ${LIMIT}); ${badSize.length}/${hits.length} controls < 43.5`); }
+  if (LIMIT) {
+    // 0.9.4: every control that could reach 44 px by growing its invisible hit zone alone (visuals fixed) must reach it.
+    // Controls whose centre pitch to a neighbour is < 44 px can only get there if the visuals move: needs Pascal's OK; reported, regression floor kept.
+    // sim.js keeps 1 px between neighbour hit zones, so a control can stop at 42-43 px: listed as NEAR, not a pass at 44.
+    const grow = badSize.filter((x) => !x.pitchBound), pitch = badSize.filter((x) => x.pitchBound);
+    const freeBad = grow.filter((x) => Math.min(x.w, x.h) < 42), near = grow.filter((x) => Math.min(x.w, x.h) >= 42);
+    note(freeBad.length === 0, `${tag0} landscape: hit boxes < 42 that could grow without moving visuals: ${freeBad.length} ${freeBad.slice(0, 12).map((x) => `${x.id} ${x.w}x${x.h} (best ${x.best})`).join(', ') || 'none'}`);
+    if (near.length) console.log(`NEAR ${tag0} (42-43 px, 1 px gap kept to the neighbour): ${near.map((x) => `${x.id} ${x.w}x${x.h}`).join(', ')}`);
+    note(minRun >= LIMIT, `${tag0} LIMIT (landscape phone, centre pitch < 44 px; needs Pascal's OK to move visuals): ${pitch.length}/${hits.length} pitch-bound, smallest ${minRun} px (floor ${LIMIT})`);
+    if (pitch.length) console.log(`LIMIT ${tag0} pitch-bound (Pascal's OK needed): ${[...new Set(pitch.map((x) => x.id.split(' ')[0].replace(/#.*/, '')))].join(', ')}`);
+  }
   else note(badSize.length === 0, `${tag0} real hit box < 43.5 in w or h: ${badSize.length}/${hits.length} ${badSize.slice(0, 10).map((x) => `${x.id} ${x.w}x${x.h}`).join(', ') || 'none'}`);
   note(badCenter.length === 0, `${tag} centre not on control: ${badCenter.slice(0, 8).map((x) => x.id).join(', ') || 'none'}`);
   hitStats.push({ tag, total: hits.length, bad: badSize.length, min: Math.min(...hits.map((x) => Math.min(x.w, x.h))) });
@@ -184,8 +214,16 @@ for (const [w, h] of VIEWS) {
       const tw = ctx2.measureText(txt).width + ls * txt.length, bw = band.getBoundingClientRect().width / (parseFloat(document.documentElement.dataset.fit) || 1) - 16;
       bandFit = { text: +tw.toFixed(1), box: +bw.toFixed(1), font: ps.fontSize, ws: ps.whiteSpace };
     }
-    return { chromeOver, joyOver: joy && inner ? +(joy.bottom - inner.b).toFixed(1) : null, plates, bandFit, gutter: document.documentElement.dataset.chromeGutter, caption: document.documentElement.dataset.captionGutter };
+    // 0.9.4: no control is cut off by the screen or by a clipping panel (lid), measured on the visible rect
+    const clipped = [...document.querySelectorAll('.jack, .port, .kb, .face, .lv-cover, .lv-bat, .lock, .keypad button, .jd, .jp, .hatch, .tm, #cyd1 .glass, #cyd2 .glass')].filter((el) => {
+      const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false;
+      let l = 0, t = 0, rr = innerWidth, b = innerHeight;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue; const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); rr = Math.min(rr, q.right); b = Math.min(b, q.bottom); }
+      return r.left < l - 0.5 || r.top < t - 0.5 || r.right > rr + 0.5 || r.bottom > b + 0.5;
+    }).map((el) => (el.id || el.className || el.tagName).toString().slice(0, 24));
+    return { clipped, chromeOver, joyOver: joy && inner ? +(joy.bottom - inner.b).toFixed(1) : null, plates, bandFit, gutter: document.documentElement.dataset.chromeGutter, caption: document.documentElement.dataset.captionGutter };
   });
+  note(lay.clipped.length === 0, `${tag} controls cut off by the screen or a panel: ${lay.clipped.length} ${lay.clipped.slice(0, 6).join(', ') || 'none'}`);
   note(lay.chromeOver === 0, `${tag} chrome buttons over the case: ${lay.chromeOver} (gutter ${lay.gutter})`);
   note((lay.joyOver ?? 0) <= 0.5, `${tag} d-pad bottom overhangs base inner box by ${lay.joyOver} px`);
   note(lay.plates.every((p) => p.clipL <= 0.5 && p.clipR <= 0.5 && p.clipB <= 0.5), `${tag} SONAR plates inside the lid: ${JSON.stringify(lay.plates)}`);

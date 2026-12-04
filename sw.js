@@ -1,7 +1,8 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
-const VERSION = '0.9.3';
-// 0.9.3-case (4 déc. 2026) : toucher S20, J10 à deux doigts, musique, voix anglaises temporaires, « He told you ».
-// Nouveau nom : les téléphones en v0.9.2-case passent à cette version. L'archive v0.9.2 reste à /entite-mallette-v092/.
+const VERSION = '0.9.4';
+// 0.9.4-case (4 déc. 2026) : voix chargées par étape (+ nouvel essai si un fichier échoue, 404 retenu), musique décodée à 32 kHz,
+// zones tactiles CYD 2 écrites seulement quand elles changent, muet retenu, disposition paysage large (44 px dès 915 px de large).
+// Nouveau nom : les téléphones en v0.9.3-case passent à cette version. L'archive v0.9.3 reste à /entite-mallette-v093/.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
 const ASSETS = [
@@ -10,6 +11,7 @@ const ASSETS = [
   `./js/v09/sim.js?v=${VERSION}`,
   `./js/v09/engine.js?v=${VERSION}`,
   `./js/v09/audio.js?v=${VERSION}`,
+  `./js/v09/prefetch.js?v=${VERSION}`,
   `./js/v09/protocol.json?v=${VERSION}`,
   './js/v08/rng.js',
   './js/eye.js?v=0.8.3',
@@ -30,7 +32,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
     // anciens caches de l'app principale seulement ; jamais les archives Prototypes (même origine)
-    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-', 'entite-mallette-v080-', 'entite-mallette-v081-', 'entite-mallette-v082-', 'entite-mallette-v083-', 'entite-mallette-v092-'];
+    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-', 'entite-mallette-v080-', 'entite-mallette-v081-', 'entite-mallette-v082-', 'entite-mallette-v083-', 'entite-mallette-v092-', 'entite-mallette-v093-'];
     await Promise.all(keys.filter((k) => k.startsWith('entite-mallette-') && !keep.some((p) => k.startsWith(p)) && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
@@ -41,7 +43,7 @@ self.addEventListener('fetch', (e) => {
   const path = new URL(req.url).pathname;
   if (/\.(js|css|json|webmanifest)$/.test(path)) { e.respondWith(networkFirst(req)); return; }
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; })
+    e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); } return res; })   // 0.9.4: never cache a failed page
       .catch(() => caches.match('./index.html')));
     return;
   }
