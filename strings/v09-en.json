@@ -111,6 +111,7 @@
     "armCover": "Lift the blue ARM cover",
     "armLever": "ARM lever",
     "armHint": "Lift the blue cover, then flip ARM.",
+    "holdHint": "Click the eye to hold it, then pull TRANSMIT.",
     "txCover": "Lift the red TRANSMIT cover",
     "txLever": "TRANSMIT lever",
     "keyI": "Key lock I",

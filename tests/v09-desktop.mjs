@@ -61,19 +61,37 @@ async function layoutCheck(browser, base) {
       const stage = document.getElementById('stage');
       const cyd2 = document.querySelector('#cyd2 .glass')?.getBoundingClientRect();
       const arm = document.getElementById('arm')?.getBoundingClientRect();
-      const hits = [...document.querySelectorAll('.port, .jack, .kb, .face, .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .chrome button')].map((el) => {
+      const pad = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hit-pad')) || 0;
+      const s = parseFloat(document.documentElement.dataset.fit) || 1;
+      const p = pad * s;
+      const hitBox = (el) => {
         const b = el.getBoundingClientRect();
-        return { id: el.id || el.className.toString().trim().slice(0, 32), w: b.width, h: b.height, ok: b.width + 0.05 >= 44 && b.height + 0.05 >= 44 };
+        return { left: b.left - p, top: b.top - p, right: b.right + p, bottom: b.bottom + p, w: b.width + 2 * p, h: b.height + 2 * p };
+      };
+      const hits = [...document.querySelectorAll('.port, .jack, .kb, .face, .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .chrome button')].map((el) => {
+        const b = hitBox(el);
+        return { id: el.id || el.className.toString().trim().slice(0, 32), w: +b.w.toFixed(2), h: +b.h.toFixed(2), ok: b.w + 0.05 >= 44 && b.h + 0.05 >= 44 };
+      });
+      const base = document.querySelector('.base')?.getBoundingClientRect();
+      const keys = [...document.querySelectorAll('.keypad button')].map((el) => {
+        const b = el.getBoundingClientRect();
+        const midX = b.right - Math.min(4, b.width / 5);
+        const midY = b.top + b.height / 2;
+        const top = document.elementFromPoint(midX, midY);
+        const hit = top && (el === top || el.contains(top) || top === el);
+        return { id: el.textContent, right: +b.right.toFixed(1), baseRight: base ? +base.right.toFixed(1) : null, hit, inside: base ? b.right <= base.right - 1 && b.bottom <= base.bottom - 1 && b.left >= base.left + 1 : false };
       });
       return {
         orient: document.documentElement.dataset.orient,
         fit: document.documentElement.dataset.fit,
+        hitPad: pad,
         stage: [stage.offsetWidth, stage.offsetHeight],
         scroll: [se.scrollWidth, se.scrollHeight],
         inner: [innerWidth, innerHeight],
         cyd2: cyd2 ? [+cyd2.width.toFixed(1), +cyd2.height.toFixed(1)] : null,
         arm: arm ? [+arm.width.toFixed(1), +arm.height.toFixed(1)] : null,
         hits,
+        keys,
         triangle: document.querySelector('#scr2') != null,
       };
     });
@@ -83,11 +101,25 @@ async function layoutCheck(browser, base) {
     const overX = m.scroll[0] - w, overY = m.scroll[1] - h;
     if (overX > 1 || overY > 1) throw new Error(`layout ${tag}: scroll ${m.scroll} vs ${w}x${h}`);
     if (!m.cyd2 || m.cyd2[0] < 100 || m.cyd2[1] < 75) throw new Error(`layout ${tag}: CYD2 too small ${m.cyd2}`);
-    const scaleOk = s >= 44 / 45 - 0.002;
     const bad = m.hits.filter((h) => !h.ok);
-    if (scaleOk && bad.length) throw new Error(`layout ${tag}: hits < 44 (s=${s.toFixed(3)}): ${JSON.stringify(bad.slice(0, 6))}`);
-    if (!scaleOk) notes.push(`${tag}: s=${s.toFixed(3)} visual hits may be ${ (45 * s).toFixed(1)} px (< 44)`);
-    console.log(`PASS layout ${tag}: orient ${m.orient} stage ${m.stage.join('×')} fit ${m.fit} CYD2 ${m.cyd2.join('×')} arm ${m.arm && m.arm.join('×')} hits ${m.hits.length}${scaleOk ? '' : ' (s<1, 44px not required)'}`);
+    if (bad.length) throw new Error(`layout ${tag}: hits < 44 (s=${s.toFixed(3)}, pad=${m.hitPad}): ${JSON.stringify(bad.slice(0, 6))}`);
+    const clipped = (m.keys || []).filter((k) => !k.inside || !k.hit);
+    if (clipped.length) throw new Error(`layout ${tag}: keypad clipped by base: ${JSON.stringify(clipped)}`);
+    if (land) {
+      const box = await page.locator('#scr2').boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(200);
+      const over = await page.evaluate(() => {
+        const hint = document.getElementById('armHint');
+        if (!hint || hint.hidden) return { shown: false };
+        const a = hint.getBoundingClientRect(), up = document.querySelector('.jd.up')?.getBoundingClientRect();
+        const overlap = up && a.left < up.right && a.right > up.left && a.top < up.bottom && a.bottom > up.top;
+        return { shown: true, overlap, hint: [+a.left.toFixed(1), +a.top.toFixed(1), +a.right.toFixed(1), +a.bottom.toFixed(1)], up: up && [+up.left.toFixed(1), +up.top.toFixed(1), +up.right.toFixed(1), +up.bottom.toFixed(1)] };
+      });
+      if (!over.shown) throw new Error(`layout ${tag}: ARM hint did not show after triangle click`);
+      if (over.overlap) throw new Error(`layout ${tag}: ARM hint overlaps dpad up: ${JSON.stringify(over)}`);
+    }
+    console.log(`PASS layout ${tag}: orient ${m.orient} stage ${m.stage.join('×')} fit ${m.fit} CYD2 ${m.cyd2.join('×')} arm ${m.arm && m.arm.join('×')} hits ${m.hits.length} pad ${m.hitPad}`);
     await ctx.close();
   }
   return notes;
@@ -122,6 +154,13 @@ async function armHintPath(browserName, launch, base, { w, h, hasTouch, useTouch
   if (afterTap.tm !== '12:00') throw new Error(`${tag}: clock moved after triangle (${afterTap.tm})`);
   if (!afterTap.hint || !afterTap.pulse) throw new Error(`${tag}: no ARM hint after triangle (hint=${afterTap.hint} pulse=${afterTap.pulse})`);
   if (!/Lift the blue cover, then flip ARM/i.test(afterTap.text)) throw new Error(`${tag}: hint text was ${afterTap.text}`);
+  const overJoy = await page.evaluate(() => {
+    const a = document.getElementById('armHint')?.getBoundingClientRect();
+    const up = document.querySelector('.jd.up')?.getBoundingClientRect();
+    if (!a || !up) return false;
+    return a.left < up.right && a.right > up.left && a.top < up.bottom && a.bottom > up.top;
+  });
+  if (overJoy) throw new Error(`${tag}: ARM hint overlaps dpad up`);
 
   // cover + lever starts the clock
   if (useTouch) {

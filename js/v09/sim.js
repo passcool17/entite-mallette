@@ -124,9 +124,26 @@ function build() {
   });
   $('#hintHit').addEventListener('click', () => send('HINT'));
   const pup = $('#pupilHit');
-  pup.addEventListener('pointerdown', (e) => { e.preventDefault(); send('HOLD_START', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); });
-  pup.addEventListener('pointerup', () => send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }));
-  pup.addEventListener('pointercancel', () => send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }));
+  const pupXY = () => ({ x: E.C.PUPIL2.x, y: E.C.PUPIL2.y });
+  const latchPtr = (e) => e.pointerType === 'mouse' || e.pointerType === 'pen';
+  const releasePupil = () => {
+    if (!pupilLatch) return;
+    pupilLatch = false;
+    send('HOLD_END', pupXY());
+  };
+  pup.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (latchPtr(e)) {
+      if (pupilLatch) releasePupil();
+      else { pupilLatch = true; send('HOLD_START', pupXY()); }
+      return;
+    }
+    send('HOLD_START', pupXY());
+  });
+  pup.addEventListener('pointerup', (e) => { if (!latchPtr(e)) send('HOLD_END', pupXY()); });
+  pup.addEventListener('pointercancel', (e) => { if (!latchPtr(e)) send('HOLD_END', pupXY()); });
+  addEventListener('pagehide', releasePupil);
+  addEventListener('blur', releasePupil);
 
   document.querySelectorAll('.jd').forEach((b) => { b.setAttribute('aria-label', t(b.dataset.dir)); b.addEventListener('click', () => send('JOY_DIR', { dir: b.dataset.dir })); });
   $('#joyPress').setAttribute('aria-label', t('joyPress')); $('#joyPress').addEventListener('click', () => send('JOY_PRESS'));
@@ -181,7 +198,7 @@ function build() {
     else if (e.key.toLowerCase() === 'h' && !e.repeat && tid == null) { tid = 'kbd'; send('HOLD_START', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); }
   });
   addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'h' && tid === 'kbd') { tid = null; send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); } });
-  addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+  addEventListener('pointerdown', (e) => { audio.unlock(); if (e.pointerType === 'mouse' || e.pointerType === 'pen') sawFinePtr = true; }, { capture: true });
   $('#case').addEventListener('pointerdown', () => { if (!S.arm) pointToArm(); }, { capture: true });
 }
 
@@ -359,15 +376,52 @@ function renderDom(v, now) {
   $('#keypad').classList.toggle('locked', !!(v.cyd2.mode === 'boxes' && v.cyd2.locked));
   if (v.lights) { $('#arm').classList.toggle('lit', v.lights.arm); $('#tx').classList.toggle('lit', v.lights.tx); }
   if (S.arm) { const b = $('#arm .lv-bat'); if (b.getAttribute('aria-checked') !== 'true') b.setAttribute('aria-checked', 'true'); }
+  if (pupilLatch && !(v.cyd2.mode === 'eye2' && v.cyd2.pupil)) { pupilLatch = false; send('HOLD_END', { x: E.C.PUPIL2.x, y: E.C.PUPIL2.y }); }
+  updateHoldHint(v);
   if (wiresDirty) { wiresDirty = false; drawWires(); }
 }
 
 
 // ---------------- fixed design canvas per orientation, uniformly scaled (letterboxed) ----------------
-let fitScale = 1, fitLock = false, armHint = false;
+let fitScale = 1, fitLock = false, armHint = false, pupilLatch = false;
 const DESIGN = { portrait: [412, 915], landscape: [915, 412] };
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 function orientNow() { return innerWidth >= innerHeight ? 'landscape' : 'portrait'; }
+function rectsOverlap(a, b, pad = 6) {
+  return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+}
+function placeSimHint(line, near) {
+  if (!line || line.hidden || !near) return;
+  const w = line.offsetWidth || 280, h = line.offsetHeight || 40;
+  const r = near.getBoundingClientRect();
+  const blockers = [$('#joy'), ...$$('.jd'), $$('.jp')[0], $('#keypad'), $('#tm')].filter(Boolean).map((el) => el.getBoundingClientRect());
+  const land = orientNow() === 'landscape';
+  // Landscape: prefer left or above the target so the line does not sit on the D-pad under ARM.
+  const raw = land
+    ? [
+      { left: r.left - w / 2 - 10, top: r.top + (r.height - h) / 2 },
+      { left: r.left + r.width / 2, top: r.top - h - 8 },
+      { left: r.right + w / 2 + 10, top: r.top + (r.height - h) / 2 },
+      { left: innerWidth / 2, top: 8 },
+      { left: innerWidth / 2, top: innerHeight - h - 8 },
+      { left: r.left + r.width / 2, top: r.bottom + 8 },
+    ]
+    : [
+      { left: r.left + r.width / 2, top: r.bottom + 8 },
+      { left: r.left + r.width / 2, top: r.top - h - 8 },
+      { left: r.left - w / 2 - 10, top: r.top + (r.height - h) / 2 },
+      { left: r.right + w / 2 + 10, top: r.top + (r.height - h) / 2 },
+      { left: innerWidth / 2, top: innerHeight - h - 8 },
+    ];
+  let chosen = raw[raw.length - 1];
+  for (const c of raw) {
+    c.left = Math.min(innerWidth - 8 - w / 2, Math.max(8 + w / 2, c.left));
+    c.top = Math.min(innerHeight - 8 - h, Math.max(8, c.top));
+    const box = { left: c.left - w / 2, right: c.left + w / 2, top: c.top, bottom: c.top + h };
+    if (blockers.every((b) => !rectsOverlap(box, b))) { chosen = c; break; }
+  }
+  line.style.left = `${chosen.left}px`; line.style.top = `${chosen.top}px`;
+}
 function pointToArm() {
   if (S.arm) return;
   armHint = true;
@@ -382,13 +436,21 @@ function clearArmHint() {
 }
 function placeArmHint() {
   const line = $('#armHint'), arm = $('#arm'); if (!line || line.hidden || !arm) return;
-  const r = arm.getBoundingClientRect();
-  const w = line.offsetWidth || 280, h = line.offsetHeight || 40;
-  let left = r.left + r.width / 2;
-  left = Math.min(innerWidth - 8 - w / 2, Math.max(8 + w / 2, left));
-  let top = r.bottom + 8;
-  if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
-  line.style.left = `${left}px`; line.style.top = `${top}px`;
+  placeSimHint(line, arm);
+}
+let sawFinePtr = false;
+try { sawFinePtr = matchMedia('(pointer: fine)').matches || matchMedia('(hover: hover)').matches; } catch { /* headless */ }
+function isFinePointer() {
+  try { if (matchMedia('(pointer: fine)').matches || matchMedia('(hover: hover)').matches) return true; } catch { /* headless */ }
+  return sawFinePtr;
+}
+function updateHoldHint(v) {
+  const line = $('#holdHint'); if (!line) return;
+  const show = isFinePointer() && v.game === 'j10' && (S.stage === 'play' || S.stage === 'intro' || !S.stage) && S.g?.step === 1 && !S.g?.holding && !pupilLatch;
+  if (!show) { if (!line.hidden) line.hidden = true; return; }
+  line.hidden = false;
+  line.textContent = t('holdHint') || 'Click the eye to hold it, then pull TRANSMIT.';
+  placeSimHint(line, $('#cyd2') || $('#pupilHit'));
 }
 function layoutHits() {
   const glass = $('#cyd2 .glass') || $('#scr2'); if (!glass) return;
@@ -428,6 +490,9 @@ function fitStage() {
   fitScale = s;
   html.style.setProperty('--fit-s', String(s));
   html.dataset.fit = s.toFixed(3);
+  // Invisible pad in design px so a 45 px visual, after scale s, still has a >= 44 CSS-px hit.
+  const pad = s > 0 && s < 44 / 45 ? Math.max(0, (44 / s - 45) / 2) : 0;
+  html.style.setProperty('--hit-pad', `${pad.toFixed(3)}px`);
   wiresDirty = true;
   layoutHits();
   placeArmHint();
@@ -459,7 +524,7 @@ function frame() {
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.2')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.2b')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();

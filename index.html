@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/case09.css?v=0.9.2">
-<script type="module" src="js/v09/sim.js?v=0.9.2"></script>
+<link rel="stylesheet" href="css/case09.css?v=0.9.2b">
+<script type="module" src="js/v09/sim.js?v=0.9.2b"></script>
 <script>
 try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {}); } catch (e) { /* no SW */ }
 </script>
@@ -72,6 +72,7 @@ try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigat
 </div>
 <div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnAgain"></button></div>
 <p id="armHint" hidden></p>
+<p id="holdHint" hidden></p>
 <div id="live" class="sr-only" aria-live="polite"></div>
 </body>
 </html>

@@ -10,12 +10,13 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SEEDS = arg('--seeds', '1,3').split(',').map(Number);
 const OUT = arg('--out', process.env.CI ? path.join(ROOT, 'qa-out/v09') : '/workspace/qa/entite-mallette/v0.9/fullrun');
 const MOUSE = process.argv.includes('--mouse');
+const BROWSER = arg('--browser', 'chromium');
 const viewArg = arg('--views', '');
 const VIEWS = viewArg
   ? viewArg.split(',').map((s) => { const [w, h] = s.split('x').map(Number); return [w < h ? 'portrait' : 'landscape', w, h]; })
@@ -36,10 +37,14 @@ const HIT_SEL = '.port, .port .plug, .jack, .kb, .face, .lv-bat, .lv-cover, .loc
 async function assertFit(page, tag) {
   const r = await page.evaluate((sel) => {
     const se = document.scrollingElement || document.documentElement;
+    const pad = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hit-pad')) || 0;
+    const s = parseFloat(document.documentElement.dataset.fit) || 1;
+    const p = pad * s;
     const hits = [...document.querySelectorAll(sel)].map((el) => {
       const b = el.getBoundingClientRect();
-      const inView = b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1;
-      return { id: el.id || el.className.toString().trim().slice(0, 40), w: +b.width.toFixed(2), h: +b.height.toFixed(2), l: +b.left.toFixed(1), t: +b.top.toFixed(1), r: +b.right.toFixed(1), b: +b.bottom.toFixed(1), ok: b.width + 0.05 >= 44 && b.height + 0.05 >= 44 && inView };
+      const w = b.width + 2 * p, h = b.height + 2 * p;
+      const inView = b.left - p >= -1 && b.top - p >= -1 && b.right + p <= innerWidth + 1 && b.bottom + p <= innerHeight + 1;
+      return { id: el.id || el.className.toString().trim().slice(0, 40), w: +w.toFixed(2), h: +h.toFixed(2), l: +(b.left - p).toFixed(1), t: +(b.top - p).toFixed(1), r: +(b.right + p).toFixed(1), b: +(b.bottom + p).toFixed(1), ok: w + 0.05 >= 44 && h + 0.05 >= 44 && inView };
     });
     return {
       inner: [innerWidth, innerHeight],
@@ -59,7 +64,13 @@ async function assertFit(page, tag) {
 async function play(browser, base, seed, [orient, w, h]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: !MOUSE, isMobile: !MOUSE && w < h });
   const page = await ctx.newPage(); const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return;
+    const txt = m.text();
+    // Firefox warns on our existing Chakra Petch subset (maxp maxZones); not a game error.
+    if (/downloadable font:.*maxp: Bad maxZones/i.test(txt)) return;
+    errors.push(txt);
+  });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`${base}case09.html?seed=${seed}&debug=1&fast=1`);
   await page.waitForFunction(() => window.__case09);
@@ -193,8 +204,33 @@ async function play(browser, base, seed, [orient, w, h]) {
   await keys(await S('E.j9Code(S.P)')); await keys('#');
   await inPlay('j10'); await setWord('EUGOR'); await press(4);
   await until('S.g.step === 1');
-  await page.evaluate(() => { const el = document.getElementById('pupilHit'); el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true })); });
-  await until('S.g.step === 2', 5000); await shot('j10-hold');
+  if (MOUSE) {
+    await page.waitForFunction(() => {
+      const el = document.getElementById('holdHint');
+      return el && !el.hidden && /Click the eye to hold it, then pull TRANSMIT/i.test(el.textContent || '');
+    }, null, { timeout: 5000 }).catch(async (err) => {
+      const cue = await page.evaluate(() => ({
+        hidden: !!document.getElementById('holdHint')?.hidden,
+        text: document.getElementById('holdHint')?.textContent || '',
+        exists: !!document.getElementById('holdHint'),
+        game: window.__case09?.S?.game,
+        stage: window.__case09?.S?.stage,
+        step: window.__case09?.S?.g?.step,
+        holding: window.__case09?.S?.g?.holding,
+      }));
+      throw new Error(`J10 mouse hold hint missing: ${JSON.stringify(cue)}`);
+    });
+    const pup = await page.locator('#pupilHit').boundingBox();
+    if (!pup) throw new Error('J10 pupil hit missing');
+    await page.mouse.click(pup.x + pup.width / 2, pup.y + pup.height / 2);
+  } else {
+    await page.evaluate(() => { const el = document.getElementById('pupilHit'); el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true })); });
+  }
+  await until('S.g.step === 2 && S.g.holding', 5000); await shot('j10-hold');
+  if (MOUSE) {
+    const still = await page.evaluate(() => window.__case09.S.g.holding);
+    if (!still) throw new Error('J10 mouse click did not latch the pupil hold');
+  }
   await tapSel('#tx .lv-cover'); await tapSel('#tx .lv-bat');
   await until(`S.phase === 'won'`, 10000); await page.waitForTimeout(1500); await shot('end');
   const defused = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
@@ -215,7 +251,10 @@ async function play(browser, base, seed, [orient, w, h]) {
 }
 
 const srv = await serve();
-const browser = await chromium.launch(process.env.CI ? {} : { executablePath: existsSync('/opt/google/chrome/chrome') ? '/opt/google/chrome/chrome' : undefined });
+const chromePath = existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : (existsSync('/opt/google/chrome/chrome') ? '/opt/google/chrome/chrome' : undefined);
+const browser = BROWSER === 'firefox'
+  ? await firefox.launch()
+  : await chromium.launch(process.env.CI ? {} : { executablePath: chromePath });
 let fails = 0;
 for (const seed of SEEDS) for (const v of VIEWS) {
   const t0 = Date.now();
