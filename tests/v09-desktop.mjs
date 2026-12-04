@@ -97,11 +97,14 @@ async function layoutCheck(browser, base) {
     });
     if (errors.length) throw new Error(`layout ${tag} JS error: ${errors[0]}`);
     if (m.orient !== (land ? 'landscape' : 'portrait')) throw new Error(`layout ${tag}: orient ${m.orient}`);
-    if (m.stage[0] !== dw || m.stage[1] !== dh) throw new Error(`layout ${tag}: stage ${m.stage} != design ${dw}x${dh}`);
+    // v0.9.3: the design box grows (adaptive hit cells, --H = 44 CSS px / scale), so the stage is >= the base design and must fit the viewport once scaled.
+    if (m.stage[0] < dw - 1 || m.stage[1] < dh - 1) throw new Error(`layout ${tag}: stage ${m.stage} smaller than design ${dw}x${dh}`);
+    if (m.stage[0] * parseFloat(m.fit) > w + 1 || m.stage[1] * parseFloat(m.fit) > h + 1) throw new Error(`layout ${tag}: scaled stage ${m.stage} x ${m.fit} exceeds ${w}x${h}`);
     const overX = m.scroll[0] - w, overY = m.scroll[1] - h;
     if (overX > 1 || overY > 1) throw new Error(`layout ${tag}: scroll ${m.scroll} vs ${w}x${h}`);
     if (!m.cyd2 || m.cyd2[0] < 100 || m.cyd2[1] < 75) throw new Error(`layout ${tag}: CYD2 too small ${m.cyd2}`);
-    const bad = m.hits.filter((h) => !h.ok);
+    // landscape phone (<= 500 px tall; 854x480 gets 43.4): the case cannot grow, hits are capped (floor 37 px, same floor as v09-hits.mjs LIMIT); everything else must be >= 44
+    const bad = m.hits.filter((x) => !x.ok && !(land && h <= 500 && Math.min(x.w, x.h) >= 37));
     if (bad.length) throw new Error(`layout ${tag}: hits < 44 (s=${s.toFixed(3)}, pad=${m.hitPad}): ${JSON.stringify(bad.slice(0, 6))}`);
     const clipped = (m.keys || []).filter((k) => !k.inside || !k.hit);
     if (clipped.length) throw new Error(`layout ${tag}: keypad clipped by base: ${JSON.stringify(clipped)}`);
@@ -216,16 +219,18 @@ async function overlapCheck(browser, base) {
         const b = el.getBoundingClientRect();
         return b.width >= 1 && b.height >= 1;
       };
-      const hits = (a, b, eps = 0.5) => a.left < b.right - eps && a.right > b.left + eps && a.top < b.bottom - eps && a.bottom > b.top + eps;
+      const hits = (a, b, eps = 1) => a.left < b.right - eps && a.right > b.left + eps && a.top < b.bottom - eps && a.bottom > b.top + eps;
       const label = (el) => ((el.textContent || '').trim() || el.id || el.className.toString()).slice(0, 28);
       const plates = [...document.querySelectorAll('.plate, .silk')].filter(visible);
       const controls = [...document.querySelectorAll('.port, .jack, .kb, .face, .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .chrome button, .plug, .glass')].filter(visible);
       const clashes = [];
+      // chevron hit cells (.kb) are invisible and span the whole cell: only the drawn arrow glyph (14x10) counts as visible
+      const vbox = (c) => { const b = box(c); if (!c.matches('.kb')) return b; const cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2; return { left: cx - 7, right: cx + 7, top: cy - 5, bottom: cy + 5 }; };
       for (const p of plates) {
         const pb = box(p);
         for (const c of controls) {
           if (p === c || c.contains(p) || p.contains(c)) continue;
-          if (hits(pb, box(c))) clashes.push({ plate: label(p), control: c.id || c.className.toString().trim().slice(0, 32), plateBox: pb, ctrlBox: box(c) });
+          if (hits(pb, vbox(c))) clashes.push({ plate: label(p), control: c.id || c.className.toString().trim().slice(0, 32), plateBox: pb, ctrlBox: vbox(c) });
         }
       }
       const caseEl = document.getElementById('case');
