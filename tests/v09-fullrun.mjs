@@ -47,7 +47,7 @@ async function assertFit(page, tag) {
       const b = el.getBoundingClientRect();
       const w = b.width + 2 * p, h = b.height + 2 * p;
       const inView = b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1;   // the visible box must be on screen; its invisible hit padding may overhang
-      return { id: el.id || el.className.toString().trim().slice(0, 40), w: +w.toFixed(2), h: +h.toFixed(2), l: +(b.left - p).toFixed(1), t: +(b.top - p).toFixed(1), r: +(b.right + p).toFixed(1), b: +(b.bottom + p).toFixed(1), ok: w + 0.05 >= MINHIT && h + 0.05 >= MINHIT && inView };
+      return { id: el.id || el.className.toString().trim().slice(0, 40), w: +w.toFixed(2), h: +h.toFixed(2), l: +(b.left - p).toFixed(1), t: +(b.top - p).toFixed(1), r: +(b.right + p).toFixed(1), b: +(b.bottom + p).toFixed(1), ok: w + 0.05 >= (el.matches('#digitHits .hit') ? 20 : MINHIT) && h + 0.05 >= MINHIT && inView };
     });
     return {
       inner: [innerWidth, innerHeight],
@@ -101,7 +101,7 @@ async function play(browser, base, seed, [orient, w, h]) {
   });
   if (wig.some((frame) => frame.some((c) => /\bwiggle\b/.test(c) || /\bshake\b/.test(c)))) throw new Error(`hatch class flipped at idle: ${JSON.stringify(wig)}`);
   if (sizes.hint[0] < 44 || sizes.hint[1] < 44) throw new Error(`? hit target ${sizes.hint.join('×')} CSS px < 44 on ${tag} (CYD2 ${sizes.cyd2.join('×')})`);
-  if (sizes.digit[1] < 44 || sizes.digit[0] < 18) throw new Error(`J9 digit ${sizes.digit.join('×')} CSS px (need h>=44, w>=18; 6 digits share the CYD 2 width) on ${tag}`);
+  if (sizes.digit[1] < 44 || sizes.digit[0] < 20) throw new Error(`J9 digit ${sizes.digit.join('×')} CSS px (need h>=44, w>=20; 6 digits share the CYD 2 width) on ${tag}`);
   if (sizes.pupil[0] < 44 || sizes.pupil[1] < 44) throw new Error(`J10 pupil ${sizes.pupil.join('×')} CSS px < 44 on ${tag}`);
   console.log(`  fit ${tag}: scale ${fit.fit}, scroll ${fit.scroll.join('×')} vs ${fit.inner.join('×')}, CYD2 ${sizes.cyd2.join('×')}, ? ${sizes.hint.join('×')}, J9 ${sizes.digit.join('×')}, J10 pupil ${sizes.pupil.join('×')}, tm ${sizes.tm}, eye ${sizes.eye}, hits ${fit.hits.length}`);
   const shot = async (name) => { await page.screenshot({ path: path.join(OUT, `${tag}-${String(++shots).padStart(2, '0')}-${name}.png`) }); };
@@ -195,6 +195,8 @@ async function play(browser, base, seed, [orient, w, h]) {
   const twin = await page.evaluate(() => document.getElementById('cyd1')?.dataset.eye);
   if (twin !== 'twin') throw new Error(`J9 6th eye state should be twin, got ${twin}`);
   const own = await page.evaluate(() => [...document.querySelectorAll('#digitHits .hit')].map((el, i) => { const b = el.getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e === el; }));
+  const dw = await page.evaluate(() => [...document.querySelectorAll('#digitHits .hit')].map((el) => Math.round(el.getBoundingClientRect().width * 10) / 10));
+  console.log(`  J9 digit hit widths ${dw.join('/')} x h ${(await page.evaluate(() => Math.round(document.querySelector('#digitHits .hit').getBoundingClientRect().height)))} on ${tag}`);
   if (own.some((o) => !o)) throw new Error(`J9 digit hit boxes overlap (centre owned: ${JSON.stringify(own)}) on ${tag}`);
   const trueIdx = P.j9.screen.findIndex((k) => k !== 4);
   const Rt = await S(`E.C.J9_DIGIT_RECTS[${trueIdx}]`);

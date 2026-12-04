@@ -171,7 +171,7 @@ html[data-orient="landscape"] .wires { opacity: .5; }   /* wires cross the base 
 #hintHit { border-radius: 50%; }
 #hintHit.on:not(.off) { background: rgb(2 7 13 / .55); box-shadow: 0 0 0 2px rgb(58 178 232 / .7); }
 #pupilHit { border-radius: 50%; }
-#digitHits .hit { border-radius: 6px; }
+#digitHits .hit { border-radius: 6px; min-width: 0; }   /* six side-by-side cells: keep own width so neighbours never overlap */
 
 /* Portrait design canvas: 412 x 915, then letterboxed/scaled to the viewport (no breakpoint reflow). */
 html[data-orient="portrait"] {
