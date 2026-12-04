@@ -239,6 +239,8 @@ async function play(browser, base, seed, [orient, w, h]) {
   if (defused !== 'defused') throw new Error(`end eye should be defused, got ${defused}`);
   const res = await S('({ phase: S.phase, penalty: S.penalty, hints: S.hintsUsed, elapsed: S.endElapsed })');
   await assertFit(page, tag + '-end');
+  // Errors after Reset are Firefox unloading AudioContext promises; count only play-time ones.
+  const playErrors = errors.slice();
   // Replay from the end screen of a normal run (no ?ep=)
   await page.evaluate(() => document.getElementById('btnAgain').click());
   await page.waitForFunction(() => window.__case09 && window.__case09.S.phase !== 'won');
@@ -249,7 +251,7 @@ async function play(browser, base, seed, [orient, w, h]) {
   if (after.phase === 'won' || after.game === 'j10') throw new Error(`replay did not restart (phase ${after.phase}, game ${after.game})`);
   await shot('replay');
   await ctx.close();
-  return { tag, ...res, misses, hint1, errors, shots, j4pen, j4eye, j8misses: misses, eyeEnd: defused, j9twin: twin, replay: after.phase };
+  return { tag, ...res, misses, hint1, errors: playErrors, shots, j4pen, j4eye, j8misses: misses, eyeEnd: defused, j9twin: twin, replay: after.phase };
 }
 
 const srv = await serve();

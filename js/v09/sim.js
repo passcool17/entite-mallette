@@ -19,12 +19,25 @@ const t = (k, vars) => { let s = k.split('.').reduce((o, p) => o?.[p], STR.sim) 
 
 const engine = E.createEngine({ seed: SEED, flags: { crystal: false, lights: HW.has('lights'), vibe: HW.has('vibe') }, startAt: START_AT });
 const S = engine.state;
-const send = (type, extra = {}) => { audio.unlock(); engine.send({ type, ...extra }, performance.now()); };
+const send = (type, extra = {}) => { if (!alive) return; audio.unlock(); engine.send({ type, ...extra }, performance.now()); };
 
 // ---------------- audio: tones + placeholder TTS voices ----------------
 const audio = (() => {
-  let ac = null, master = null, muted = q.get('mute') === '1';
-  const unlock = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination); } catch { ac = null; } };
+  let ac = null, master = null, muted = q.get('mute') === '1', dead = false, resumeP = null;
+  const unlock = () => {
+    if (dead) return;
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination); }
+      catch { ac = null; return; }
+    }
+    // One in-flight resume() only. Firefox keeps AudioContext suspended until a gesture
+    // settles; calling resume() on every send() stacked hundreds of promises, then
+    // rejected each with InvalidStateError "Navigated away from page" on Reset.
+    if (ac.state === 'suspended' && !resumeP) {
+      try { resumeP = ac.resume().finally(() => { resumeP = null; }); }
+      catch { resumeP = null; }
+    }
+  };
   const osc = (type, f, t0, dur, gain, f1) => {
     if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
@@ -48,8 +61,15 @@ const audio = (() => {
   return {
     unlock, get muted() { return muted; },
     setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.5; if (m) speechSynthesis?.cancel?.(); },
-    tone(k) { if (!ac) return; TONES[k]?.(ac.currentTime + 0.01); },
-    note(n) { if (!ac) return; const f = E.NOTES_HZ[n], t0 = ac.currentTime + 0.01; osc('sine', f, t0, 0.9, 0.35); osc('sine', f * 2, t0, 0.25, 0.06); osc('sine', f, t0 + 0.28, 0.7, 0.08); },
+    tone(k) { if (dead || !ac) return; TONES[k]?.(ac.currentTime + 0.01); },
+    note(n) { if (dead || !ac) return; const f = E.NOTES_HZ[n], t0 = ac.currentTime + 0.01; osc('sine', f, t0, 0.9, 0.35); osc('sine', f * 2, t0, 0.25, 0.06); osc('sine', f, t0 + 0.28, 0.7, 0.08); },
+    shutdown() {
+      dead = true; resumeP = null;
+      try { speechSynthesis?.cancel?.(); } catch { /* unloading */ }
+      if (!ac) return;
+      try { const p = ac.close?.(); p?.catch?.(() => {}); } catch { /* unloading */ }
+      ac = null; master = null;
+    },
   };
 })();
 
@@ -169,7 +189,7 @@ function build() {
   const mute = $('#btnMute'); const paintMute = () => { mute.setAttribute('aria-pressed', String(audio.muted)); mute.setAttribute('aria-label', t('mute')); mute.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${audio.muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'}</svg>`; };
   mute.addEventListener('click', () => { audio.setMuted(!audio.muted); paintMute(); }); paintMute();
   const again = $('#btnAgain'); again.setAttribute('aria-label', t('again')); again.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>';
-  again.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('seed'); u.searchParams.delete('ep'); u.searchParams.delete('arm'); location.href = u.toString(); });
+  again.addEventListener('click', () => { shutdown(); const u = new URL(location.href); u.searchParams.delete('seed'); u.searchParams.delete('ep'); u.searchParams.delete('arm'); location.href = u.toString(); });
   const framesBtn = $('#btnFrames');
   if (framesBtn) {
     const paintFrames = () => {
@@ -402,7 +422,7 @@ function renderDom(v, now) {
 
 
 // ---------------- fixed design canvas per orientation, uniformly scaled (letterboxed) ----------------
-let fitScale = 1, fitLock = false, armHint = false, pupilLatch = false;
+let fitScale = 1, fitLock = false, armHint = false, pupilLatch = false, alive = true, frameRaf = 0;
 const DESIGN = { portrait: [412, 915], landscape: [915, 412] };
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 function orientNow() { return innerWidth >= innerHeight ? 'landscape' : 'portrait'; }
@@ -546,6 +566,7 @@ function onEffect(f) {
   }
 }
 function frame() {
+  if (!alive) return;
   const now = performance.now();
   engine.tick(now);
   for (const f of engine.drain()) onEffect(f);
@@ -553,11 +574,11 @@ function frame() {
   if (eye1) { eye1.setMood(v.cyd1.mood || 'idle'); eye1.lookAt(v.cyd1.look?.x || 0, v.cyd1.look?.y || 0); const vc = voice.cur; eye1.setVoice(vc && vc.who === 'entity' && v.cyd1.mode === 'eye' ? 0.35 + 0.3 * Math.abs(Math.sin((now - vc.t0) / 90)) : 0); }
   if (eye2) eye2.setMood(v.game === 'call' || v.cyd2.holding ? 'angry' : 'watching');
   drawScreen1(v, now); drawScreen2(v, now); renderDom(v, now); layoutHits();
-  requestAnimationFrame(frame);
+  if (alive) frameRaf = requestAnimationFrame(frame);
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3a')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3b')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();
@@ -566,7 +587,17 @@ async function main() {
   addEventListener('resize', refit);
   addEventListener('orientationchange', refit);
   fitStage();
-  if (DEBUG) window.__case09 = { E, engine, S, SEED, view: () => E.view(S, performance.now()), send: (type, extra) => send(type, extra), voice, fitScale: () => fitScale, armHint: () => armHint };
-  requestAnimationFrame(() => { fitStage(); frame(); });
+  if (DEBUG) window.__case09 = { E, engine, S, SEED, view: () => E.view(S, performance.now()), send: (type, extra) => send(type, extra), voice, fitScale: () => fitScale, armHint: () => armHint, shutdown };
+  addEventListener('pagehide', shutdown);
+  frameRaf = requestAnimationFrame(() => { fitStage(); frame(); });
+}
+function shutdown() {
+  if (!alive) return;
+  alive = false;
+  cancelAnimationFrame(frameRaf); frameRaf = 0;
+  try { eye1?.stop(); } catch { /* unloading */ }
+  try { eye2?.stop(); } catch { /* unloading */ }
+  try { voice.stop(); } catch { /* unloading */ }
+  try { audio.shutdown(); } catch { /* unloading */ }
 }
 main();
