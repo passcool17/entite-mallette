@@ -775,7 +775,7 @@ function fitStage() {
   // knob boxes + a 4-row keypad need more than the screen height), so try the wide layout; if neither reaches 44, keep the original.
   const HIT_OK = 44.2;
   const solveLand = (gutter, caption) => {
-    if (orient !== 'landscape') return solve(gutter, caption);
+    if (orient !== 'landscape') { html.dataset.land = ''; return solve(gutter, caption); }
     html.dataset.land = '';
     const a = solve(gutter, caption);
     if (a.H * a.s >= HIT_OK) return a;
