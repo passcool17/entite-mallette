@@ -402,9 +402,8 @@ html[data-orient="landscape"][data-land="wide"] .cyd2 .glass { min-width: 0; }
 html[data-orient="landscape"][data-land="wide"] .hatch { height: max(36px, var(--H)); }
 html[data-orient="landscape"][data-land="wide"] .hatch-plates { top: max(18px, calc(var(--H) / 2 - 8px)); }
 html[data-orient="landscape"][data-land="wide"] .lever { width: max(62px, var(--H)); }
-html[data-orient="landscape"][data-land="wide"] .port .silk { left: 50%; top: auto; bottom: 3px; transform: translateX(-50%); }
+html[data-orient="landscape"][data-land="wide"] .port .silk { position: static; justify-self: center; margin-top: 1px; }
 /* knob faces keep the 0.9.3 look (~52 design px); the 44 px hit box is an invisible ::after around them */
 html[data-orient="landscape"][data-land="wide"] .knob .face { width: 52px; height: 52px; left: calc(50% - 26px); top: calc(var(--H) + (var(--Hf) - 52px) / 2); }
 html[data-orient="landscape"][data-land="wide"] .knob .face::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--Hf); height: var(--Hf); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: auto; }
-html[data-orient="landscape"][data-land="wide"] .port .silk { z-index: 3; bottom: 7px; }
 html[data-orient="landscape"][data-land="wide"] .lid-top { padding-top: 46px; }
