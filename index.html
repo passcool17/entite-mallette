@@ -13,8 +13,8 @@ if (/[?&]frames=turq/.test(location.search)) document.documentElement.dataset.fr
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/case09.css?v=0.9.3">
-<script type="module" src="js/v09/sim.js?v=0.9.3"></script>
+<link rel="stylesheet" href="css/case09.css?v=0.9.3a">
+<script type="module" src="js/v09/sim.js?v=0.9.3a"></script>
 <script>
 try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {}); } catch (e) { /* no SW */ }
 </script>
@@ -46,8 +46,8 @@ try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigat
     <div class="deck">
       <div class="mod m-left">
         <div class="levers">
-          <div class="lever blue" id="arm"><button class="lv-cover" type="button" aria-expanded="false"><span>ARM</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
-          <div class="lever red" id="tx"><button class="lv-cover" type="button" aria-expanded="false"><span>TRANSMIT</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
+          <div class="lever blue" id="arm"><span class="plate lv-plate">ARM</span><button class="lv-cover" type="button" aria-expanded="false"><span>ARM</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
+          <div class="lever red" id="tx"><span class="plate lv-plate">TRANSMIT</span><button class="lv-cover" type="button" aria-expanded="false"><span>TRANSMIT</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
         </div>
         <div class="tm" id="tm" role="timer"><span class="tm-ghost" aria-hidden="true">88:88</span><span class="tm-on" id="tmText">12:00</span></div>
         <div class="locks">

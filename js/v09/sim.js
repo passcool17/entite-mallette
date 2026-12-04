@@ -100,7 +100,7 @@ function build() {
   }
   E.LINE_COLOURS.forEach((c, p) => {
     const el = document.createElement('button'); el.type = 'button'; el.className = `port ${c}`; el.dataset.port = p;
-    el.innerHTML = `<span class="plug"></span><span class="silk">B${p + 1}</span>`; el.addEventListener('click', () => onPort(p)); $('#ports').append(el); ports.push(el);
+    el.innerHTML = `<span class="silk">B${p + 1}</span><span class="plug"></span>`; el.addEventListener('click', () => onPort(p)); $('#ports').append(el); ports.push(el);
   });
   for (let i = 0; i < 5; i++) {
     const k = document.createElement('div'); k.className = 'knob';
@@ -490,16 +490,29 @@ function layoutHits() {
   place($('#pupilHit'), pup.x - pup.r, pup.y - pup.r, pup.r * 2, pup.r * 2, v.cyd2.mode === 'eye2' && !!v.cyd2.pupil);
   $$('#digitHits .hit').forEach((el, i) => { const d = E.C.J9_DIGIT_RECTS[i]; place(el, d[0], d[1], d[2], d[3], v.cyd2.mode === 'digits'); });
 }
+const CHROME_GUTTER = 55; // 45 px button + 8 px gap + 2 px slack, reserved so chrome never sits on #case
+
+function placeChrome() {
+  const chrome = document.querySelector('.chrome'), fit = $('#fit');
+  if (!chrome || !fit) return;
+  const fb = fit.getBoundingClientRect();
+  chrome.style.right = 'auto';
+  chrome.style.left = `${Math.round(fb.right + 8)}px`;
+  chrome.style.top = `${Math.max(8, Math.round(fb.top))}px`;
+}
+
 function fitStage() {
   if (fitLock) return; const stage = $('#stage'), fit = $('#fit'); if (!stage || !fit) return;
   const orient = orientNow();
   const [dw, dh] = DESIGN[orient];
   const html = document.documentElement;
   if (html.dataset.orient !== orient) html.dataset.orient = orient;
-  let s = Math.min((innerWidth - 2) / dw, (innerHeight - 2) / dh);
+  const gutter = CHROME_GUTTER;
+  html.style.setProperty('--chrome-gutter', `${gutter}px`);
+  let s = Math.min((innerWidth - 2 - gutter) / dw, (innerHeight - 2) / dh);
   if (!isFinite(s) || s <= 0) s = 1;
   if (s > 0.995 && s < 1.005) s = 1;
-  if (fitScale === s && stage.style.width === `${dw}px` && html.dataset.orient === orient) { layoutHits(); placeArmHint(); return; }
+  if (fitScale === s && stage.style.width === `${dw}px` && html.dataset.orient === orient) { layoutHits(); placeArmHint(); placeChrome(); return; }
   fitLock = true;
   stage.style.width = `${dw}px`; stage.style.height = `${dh}px`;
   fit.style.width = `${Math.ceil(dw * s)}px`;
@@ -515,7 +528,8 @@ function fitStage() {
   wiresDirty = true;
   layoutHits();
   placeArmHint();
-  requestAnimationFrame(() => { fitLock = false; });
+  placeChrome();
+  requestAnimationFrame(() => { fitLock = false; placeChrome(); });
 }
 
 // ---------------- effects + loop ----------------
@@ -543,7 +557,7 @@ function frame() {
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3a')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();

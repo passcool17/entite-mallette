@@ -191,6 +191,59 @@ async function armHintPath(browserName, launch, base, { w, h, hasTouch, useTouch
   await browser.close();
 }
 
+
+const OVERLAP_SIZES = [
+  [412, 915], [915, 412], [1024, 500], [1280, 800], [1920, 1080],
+];
+
+async function overlapCheck(browser, base) {
+  for (const [w, h] of OVERLAP_SIZES) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: false });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`${base}case09.html?fast=1`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(400);
+    const tag = `${w}x${h}`;
+    const r = await page.evaluate(() => {
+      const box = (el) => {
+        const b = el.getBoundingClientRect();
+        return { left: +b.left.toFixed(1), top: +b.top.toFixed(1), right: +b.right.toFixed(1), bottom: +b.bottom.toFixed(1) };
+      };
+      const visible = (el) => {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+        const b = el.getBoundingClientRect();
+        return b.width >= 1 && b.height >= 1;
+      };
+      const hits = (a, b, eps = 0.5) => a.left < b.right - eps && a.right > b.left + eps && a.top < b.bottom - eps && a.bottom > b.top + eps;
+      const label = (el) => ((el.textContent || '').trim() || el.id || el.className.toString()).slice(0, 28);
+      const plates = [...document.querySelectorAll('.plate, .silk')].filter(visible);
+      const controls = [...document.querySelectorAll('.port, .jack, .kb, .face, .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .chrome button, .plug, .glass')].filter(visible);
+      const clashes = [];
+      for (const p of plates) {
+        const pb = box(p);
+        for (const c of controls) {
+          if (p === c || c.contains(p) || p.contains(c)) continue;
+          if (hits(pb, box(c))) clashes.push({ plate: label(p), control: c.id || c.className.toString().trim().slice(0, 32), plateBox: pb, ctrlBox: box(c) });
+        }
+      }
+      const caseEl = document.getElementById('case');
+      const caseBox = box(caseEl);
+      const chromeHits = [...document.querySelectorAll('.chrome button')].filter(visible).flatMap((btn) => {
+        const b = box(btn);
+        return hits(b, caseBox) ? [{ id: btn.id, btn: b, case: caseBox }] : [];
+      });
+      return { clashes: clashes.slice(0, 12), clashCount: clashes.length, chromeHits };
+    });
+    if (errors.length) throw new Error(`overlap ${tag} JS error: ${errors[0]}`);
+    if (r.clashCount) throw new Error(`overlap ${tag}: ${r.clashCount} plate/control intersections: ${JSON.stringify(r.clashes)}`);
+    if (r.chromeHits.length) throw new Error(`overlap ${tag}: chrome intersects #case: ${JSON.stringify(r.chromeHits)}`);
+    console.log(`PASS overlap ${tag}`);
+    await ctx.close();
+  }
+}
+
 const srv = await serve();
 let fails = 0;
 const chrome = await chromium.launch(chromeOpts);
@@ -199,6 +252,9 @@ try {
   if (notes.length) console.log('NOTES:', notes.join(' | '));
   writeFileSync(path.join(OUT, 'layout-notes.txt'), notes.join('\n') + '\n');
 } catch (e) { fails++; console.log('FAIL layout:', e.message.split('\n')[0]); }
+try {
+  await overlapCheck(chrome, srv.base);
+} catch (e) { fails++; console.log('FAIL overlap:', e.message.split('\n')[0]); }
 await chrome.close();
 
 try {
