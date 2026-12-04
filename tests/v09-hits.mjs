@@ -16,7 +16,7 @@ const chromePath = process.env.CI ? undefined : (existsSync('/usr/bin/google-chr
 
 const VIEWS = [
   [360, 800], [390, 844], [412, 915], [480, 854],
-  [915, 412], [1024, 500], [1280, 800], [1920, 1080], [800, 360],
+  [915, 412], [915, 388], [915, 360], [960, 390], [1024, 500], [1280, 800], [1920, 1080], [800, 360], [844, 390], [740, 360],
 ];
 
 const portOpen = (port) => new Promise((r) => { const s = net.connect({ host: '127.0.0.1', port }, () => { s.end(); r(true); }); s.on('error', () => r(false)); });
@@ -168,7 +168,7 @@ for (const [w, h] of VIEWS) {
     };
     const out = [];
     const add = (sel, tag) => document.querySelectorAll(sel).forEach((el) => { if (el.disabled || el.getAttribute('aria-disabled') === 'true' && false) return; const m = measure(el, tag || sel); if (m) out.push(m); });
-    add('.port', 'port'); add('.jack', 'jack'); add('.kb', 'kb'); add('.face', 'face'); add('.lv-cover', 'cover'); add('.lock', 'lock'); add('.keypad button', 'key'); add('.jd', 'jd'); add('.jp', 'jp'); add('.chrome button', 'chrome');
+    add('.port', 'port'); add('.jack', 'jack'); add('.kb', 'kb'); add('.face', 'face'); add('.lv-cover', 'cover'); add('.lock', 'lock'); add('.keypad button', 'key'); add('.jd', 'jd'); add('.jp', 'jp'); add('.chrome button', 'chrome'); if (document.documentElement.dataset.land === 'wide') add('.hatch', 'hatch');   // hatches are 36 design px tall in the original layouts (not part of the earlier 44 px list)
     // open the covers, measure bat + cover strip
     document.querySelectorAll('.lv-cover').forEach((c) => c.click());
     document.querySelectorAll('.lv-cover').forEach((c) => { const m = measure(c, 'cover-open'); if (m) { m.info = true; m.sizeOk = true; m.centerHit = true; out.push(m); } });   // closing the cover is cosmetic (engine never reads it): reported, not asserted
@@ -179,7 +179,8 @@ for (const [w, h] of VIEWS) {
   const badSize = hits.filter((x) => !x.sizeOk);
   const badCenter = hits.filter((x) => !x.centerHit);
   // Landscape phones (<= 412 px tall) cannot hold 3 stacked 44 px knob boxes + a 4-row keypad: hit size is capped (56 design px) so the case stays readable. Reported as LIMIT with a regression floor.
-  const LIMIT = { '915x412': 37, '800x360': 32 }[tag0] || 0;   // landscape phones: height-starved, hit size capped at 56 design px
+  // 0.9.4: landscape >= 900 px wide uses the wide layout (data-land=wide) and must give 0 boxes under 44. Narrower landscape phones cannot: 5 jacks + 5 knob columns + a 4-wide keypad + the d-pad need ~880 CSS px of width at 44 px pitch.
+  const LIMIT = { '800x360': 32, '844x390': 32, '740x360': 30 }[tag0] || 0;
   const minRun = Math.min(...hits.filter((x) => !x.info).map((x) => Math.min(x.w, x.h)));
   if (LIMIT) {
     // 0.9.4: every control that could reach 44 px by growing its invisible hit zone alone (visuals fixed) must reach it.

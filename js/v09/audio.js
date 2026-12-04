@@ -31,11 +31,12 @@ export function createAudio({ muted: muted0 = false, assets = true, musicRate = 
   const stats = { ctx: 'none', musicCtx: 'none', musicRate: 0, sfxLoaded: 0, sfxPlayed: 0, sfxFallback: 0, voiceFile: 0, voiceMiss: 0, musicKey: null, musicStarts: 0, musicErr: 0,
     ducked: false, files: [], sfxLast: [], fetchTry: 0, fetchFail: 0, fetchGaveUp: 0, fetched: [], window: [] };
   const sfxBuf = new Map(), lastAt = new Map(), raw = new Map(), decoded = new Map();
+  const missing = new Set();                                                                         // 404 for this visit: optional variants that do not exist are not asked again by later windows
 
   // Fetch with retry. A failure is never kept: the next ask (playVoice, a new prefetch window) fetches again.
   // 404 = the file does not exist (an optional variant): not retried.
   const fetchRaw = (rel) => {
-    if (!assets || dead) return Promise.resolve(null);
+    if (!assets || dead || missing.has(rel)) return Promise.resolve(null);
     let p = raw.get(rel);
     if (!p) {
       p = (async () => {
@@ -46,7 +47,7 @@ export function createAudio({ muted: muted0 = false, assets = true, musicRate = 
           try {
             const r = await fetch(base + rel);
             if (r.ok) { const ab = await r.arrayBuffer(); stats.fetched.push(rel); return ab; }
-            stats.fetchFail++; if (r.status === 404) break;
+            stats.fetchFail++; if (r.status === 404) { missing.add(rel); stats.missing = missing.size; break; }
           } catch { stats.fetchFail++; }
         }
         return null;

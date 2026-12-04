@@ -750,7 +750,7 @@ function fitStage() {
     // landscape: lid column (5 jacks) and keypad (4 columns) widen with the hit size; portrait width is fixed
     const P = Math.max(45, H), lidW = Math.max(248, 5 * P + 26);
     // 0.9.4 wide landscape (data-land=wide): lid | knobs+levers | keypad+CYD 2 | d-pad. Width = padding + lid + 5 knob tracks + keypad + d-pad (see case09.css)
-    dw = orient === 'landscape' ? (html.dataset.land === 'wide' ? lidW + 5 * H + 7 * P + 86 : 915 - 248 + lidW + 5 * (P - 45)) : pdw;
+    dw = orient === 'landscape' ? (html.dataset.land === 'wide' ? lidW + 5 * H + 7 * P + 98 : 915 - 248 + lidW + 5 * (P - 45)) : pdw;
     st.setProperty('--design-w', `${dw.toFixed(1)}px`);
     st.setProperty('--lidw', `${lidW.toFixed(1)}px`); st.setProperty('--cw', `${dw.toFixed(1)}px`);
     stage.style.width = `${dw}px`;

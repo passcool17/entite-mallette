@@ -67,6 +67,8 @@ const st = () => page.evaluate(() => { const a = window.__case09.audio; return {
 let introHits = 0, tauntHits = 0;
 await page.route('**/audio/v/j1.intro.mp3', (r) => { introHits++; return introHits <= 2 ? r.fulfill({ status: 503, body: 'busy' }) : r.continue(); });
 await page.route('**/audio/v/taunt3.mp3', (r) => { tauntHits++; return r.fulfill({ status: 503, body: 'busy' }); });
+let missHits = 0;   // a 404 (file that does not exist) is asked once, then remembered for the visit, whatever later windows say
+await page.route('**/audio/v/taunt2.mp3', (r) => { missHits++; return r.fulfill({ status: 404, body: 'no' }); });
 await open('seed=1&debug=1');
 await tapSel('#cyd2');                                   // first gesture (START: brief)
 await page.waitForTimeout(6500);
@@ -97,6 +99,10 @@ await page.waitForTimeout(3500);
 const j3 = [...new Set(reqs.filter((p) => /^v\/j[34]\./.test(p)))];
 note(j3.some((f) => f.startsWith('v/j3.')) && j3.some((f) => f.startsWith('v/j4.')), `J3 in play: J3 + J4 lines fetched (${j3.length})`);
 note(!reqs.some((p) => /^v\/j[5-9]\.|^v\/j10\./.test(p)), 'J3 in play: nothing from J5..J10');
+await page.evaluate(() => window.__case09.audio.prefetch?.(['v/taunt2.mp3']));
+await page.waitForTimeout(500);
+const missReqs = reqs.filter((p) => p === 'v/taunt2.mp3').length;   // counted at the network, so it also sees requests after the route was removed
+note(missHits === 1 && missReqs === 1, `404 on v/taunt2.mp3: requested once, not asked again by later windows or a direct ask (route hits ${missHits}, network requests ${missReqs})`);
 
 // 2b. ?musicrate=main: old path (music on the main context)
 await open('seed=1&debug=1&musicrate=main');
