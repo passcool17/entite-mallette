@@ -43,7 +43,7 @@ self.addEventListener('fetch', (e) => {
   const path = new URL(req.url).pathname;
   if (/\.(js|css|json|webmanifest)$/.test(path)) { e.respondWith(networkFirst(req)); return; }
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; })
+    e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); } return res; })   // 0.9.4: never cache a failed page
       .catch(() => caches.match('./index.html')));
     return;
   }
