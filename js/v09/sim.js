@@ -1,8 +1,9 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
 // URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)
-import * as E from './engine.js?v=0.9.2';
-import { createAudio } from './audio.js?v=0.9.3c';
+import * as E from './engine.js?v=0.9.4';
+import { createAudio } from './audio.js?v=0.9.4';
+import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=0.9.4';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
 
@@ -23,8 +24,14 @@ const S = engine.state;
 const send = (type, extra = {}) => { if (!alive) return; audio.unlock(); engine.send({ type, ...extra }, performance.now()); };
 
 // ---------------- audio: samples (SFX, music, EN placeholder voices) + synth/TTS fallback; see js/v09/audio.js ----------------
-// ?mute=1 starts muted; ?assets=0 skips every sample (synth tones + browser TTS only).
-const audio = createAudio({ muted: q.get('mute') === '1', assets: q.get('assets') !== '0' });
+// ?mute=1 / ?mute=0 force the mute state; otherwise the last choice is kept across reloads (localStorage). ?assets=0 skips every sample (synth tones + browser TTS only).
+const MUTE_KEY = 'entite-mallette.v09.muted';
+const store = {
+  get() { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } },   // private mode / storage off: start unmuted, as before
+  set(m) { try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* not kept; mute still works for this visit */ } },
+};
+// ?musicrate=main: music on the main AudioContext (0.9.3 path), for an A/B listen against the 0.9.4 32 kHz music context.
+const audio = createAudio({ muted: q.has('mute') ? q.get('mute') === '1' : store.get(), assets: q.get('assets') !== '0', musicRate: q.get('musicrate') === 'main' ? 0 : 32000 });
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => audio.warm(), { timeout: 4000 }); else setTimeout(() => audio.warm(), 1500);
 
 const voice = (() => {
@@ -247,7 +254,7 @@ function build() {
   if (HW.has('lights')) $('#case').classList.add('flag-lights');
   // chrome (sim only, outside the case)
   const mute = $('#btnMute'); const paintMute = () => { mute.setAttribute('aria-pressed', String(audio.muted)); mute.setAttribute('aria-label', t('mute')); mute.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${audio.muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'}</svg>`; };
-  tap(mute, () => { audio.setMuted(!audio.muted); if (audio.muted) { try { speechSynthesis?.cancel?.(); } catch { /* none */ } } paintMute(); }); paintMute();
+  tap(mute, () => { audio.setMuted(!audio.muted); store.set(audio.muted); if (audio.muted) { try { speechSynthesis?.cancel?.(); } catch { /* none */ } } paintMute(); }); paintMute();
   const again = $('#btnAgain'); again.setAttribute('aria-label', t('again')); again.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>';
   tap(again, () => { shutdown(); const u = new URL(location.href); u.searchParams.delete('seed'); u.searchParams.delete('ep'); u.searchParams.delete('arm'); location.href = u.toString(); });
   const framesBtn = $('#btnFrames');
@@ -600,8 +607,15 @@ function updateHoldHint(v) {
   line.textContent = t('holdHint') || 'Click the eye to hold it, then pull TRANSMIT.';
   placeSimHint(line, $('#cyd2') || $('#pupilHit'));
 }
-function layoutHits() {
+// CYD 2 touch targets (hint bulb, pupil, J9 digits). Written only when the screen mode / flags change or after fitStage (scale, resize):
+// before 0.9.4 this ran every frame: E.view() again, a glass rect read and 4 style writes on 12 elements (~1,700 accesses/s).
+let hitsKey = '', hitsGen = 0;
+function layoutHits(v) {
+  v = v || E.view(S, performance.now());
+  const key = `${hitsGen}|${scrollX}|${scrollY}|${!!v.cyd2.hint}|${v.cyd2.mode}|${!!v.cyd2.pupil}`;
+  if (key === hitsKey) return;
   const glass = $('#cyd2 .glass') || $('#scr2'); if (!glass) return;
+  hitsKey = key;
   const r = glass.getBoundingClientRect();
   const sx = r.width / 320, sy = r.height / 240;
   const place = (el, x, y, w, h, on, cell) => {
@@ -612,7 +626,6 @@ function layoutHits() {
     el.style.width = `${W}px`; el.style.height = `${H}px`;
     el.classList.toggle('off', !on); el.classList.toggle('on', !!on);
   };
-  const v = E.view(S, performance.now());
   const [hx, hy, hw, hh] = E.C.HINT_RECT;
   place($('#hintHit'), hx, hy, hw, hh, !!v.cyd2.hint);
   const pup = E.C.PUPIL2;
@@ -673,6 +686,52 @@ function placeChrome() {
   }
 }
 
+// Landscape phones: grow each control's invisible hit zone (its ::after) towards 44 CSS px, never past half the gap to a neighbour
+// control, so visuals keep their approved size and place. Run once per fit (resize / rotation), not per frame. Portrait: CSS default (--hit-pad).
+const LAND_HIT = '#stage .port, #stage .jack:not(.full), #stage .lv-bat, #stage .lv-cover, #stage .lock, #stage .keypad button, #stage .jd, #stage .jp, #stage .knob .kb';
+const LAND_FIXED = '#stage .jack.full, #stage .knob .face, #stage .hatch, #stage .tm, #cyd1, #cyd2, .chrome button';   // touch targets that do not grow: their whole gap is free
+const HIT_SIDES = ['--hl', '--hr', '--ht', '--hb'];
+function clipOf(el) {
+  let l = 0, t = 0, r = innerWidth, b = innerHeight;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const cs = getComputedStyle(p); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+    const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); r = Math.min(r, q.right); b = Math.min(b, q.bottom);
+  }
+  return { left: l, top: t, right: r, bottom: b };
+}
+function landHits(orient, s) {
+  const els = [...document.querySelectorAll(LAND_HIT)];
+  if (orient !== 'landscape') { for (const el of els) for (const k of HIT_SIDES) el.style.removeProperty(k); return; }
+  const grows = new Set(els);
+  const near = [...document.querySelectorAll(`${LAND_HIT}, ${LAND_FIXED}`)].map((el) => ({ el, r: el.getBoundingClientRect(), share: grows.has(el) ? 0.5 : 1 })).filter((o) => o.r.width > 1 && o.r.height > 1);
+  const pad = Math.max(0, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hit-pad')) || 0) * s;   // today's pad, CSS px
+  const WANT = 45;
+  for (const el of els) {
+    const b = el.getBoundingClientRect(); if (b.width < 1 || b.height < 1) continue;
+    const g = { l: Infinity, r: Infinity, t: Infinity, b: Infinity };
+    for (const o of near) {
+      if (o.el === el || o.el.contains(el) || el.contains(o.el)) continue;
+      const q = o.r, ovx = q.left < b.right && q.right > b.left, ovy = q.top < b.bottom && q.bottom > b.top;
+      if (ovx && ovy) continue;                                                                                   // stacked (cover over bat): not a neighbour
+      // a fixed neighbour leaves the whole gap; a growing one leaves half of it, and never its own pad zone
+      const room = (gp) => Math.max(0, (o.share === 1 ? gp : Math.min(gp / 2, gp - (o.el.matches('.kb') ? 0 : pad))) - 1);
+      if (ovy) { if (q.right <= b.left) g.l = Math.min(g.l, room(b.left - q.right)); else g.r = Math.min(g.r, room(q.left - b.right)); }
+      if (ovx) { if (q.bottom <= b.top) g.t = Math.min(g.t, room(b.top - q.bottom)); else g.b = Math.min(g.b, room(q.top - b.bottom)); }
+    }
+    const c = clipOf(el);                                                                                         // the lid / base panels clip their children
+    g.l = Math.min(g.l, b.left - c.left); g.r = Math.min(g.r, c.right - b.right); g.t = Math.min(g.t, b.top - c.top); g.b = Math.min(g.b, c.bottom - b.bottom);
+    const floor = el.matches('.kb') ? 0 : pad;                                                                   // chevrons had no pad before 0.9.4
+    const axis = (size, lo, hi) => {                                                                             // share the missing px, give the rest to the free side
+      const need = Math.max(0, WANT - size) / 2;
+      let a = Math.min(lo, need), c = Math.min(hi, need);
+      a = Math.min(lo, a + (need - c)); c = Math.min(hi, c + (need - a));
+      return [Math.max(floor, a), Math.max(floor, c)];                                                                // never below today's pad (no control loses ground)
+    };
+    const [l, r] = axis(b.width, g.l, g.r), [t, bt] = axis(b.height, g.t, g.b);
+    [l, r, t, bt].forEach((px, i) => el.style.setProperty(HIT_SIDES[i], `${(px / s).toFixed(2)}px`));   // ::after lives in design px (stage is scaled)
+  }
+}
+
 function fitStage() {
   if (fitLock) return; const stage = $('#stage'), fit = $('#fit'); if (!stage || !fit) return;
   const orient = orientNow();
@@ -727,7 +786,7 @@ function fitStage() {
   html.style.setProperty('--chrome-gutter', `${gutter}px`);
   html.dataset.chromeGutter = String(gutter);
   html.dataset.captionGutter = String(caption);
-  if (fitScale === s && lastDh === dh && lastDw === dw && html.dataset.orient === orient) { layoutHits(); placeArmHint(); placeChrome(); return; }
+  if (fitScale === s && lastDh === dh && lastDw === dw && html.dataset.orient === orient) { hitsGen++; layoutHits(); placeArmHint(); placeChrome(); return; }
   fitLock = true;
   lastDh = dh; lastDw = dw;
   stage.style.height = `${dh}px`;
@@ -740,9 +799,10 @@ function fitStage() {
   html.style.setProperty('--fit-s', String(s));
   html.dataset.fit = s.toFixed(3);
   wiresDirty = true;
-  layoutHits();
+  hitsGen++; layoutHits();
   placeArmHint();
   placeChrome();
+  landHits(orient, s);
   requestAnimationFrame(() => { fitLock = false; placeChrome(); });
 }
 
@@ -763,6 +823,18 @@ function onEffect(f) {
 // Briefing/menu until ARM; act 1 = J1-J4, act 2 = J5-J7, act 3 = fake call + J8-J10 (also the last 60 s); stings on win / lose.
 const ACT1 = new Set(['j1', 'j2', 'j3', 'j4']), ACT2 = new Set(['j5', 'j6', 'j7']);
 let lastSecs = -1;
+// ---------------- voice prefetch window (0.9.4): the current step + the next one, not all 119 files ----------------
+let winKey = '', winRetryAt = 0;
+function prefetchVoices(secs) {
+  const key = `${S.phase}|${S.game}|${S.phase === 'play' && secs >= 0 && secs <= LOSE_SOON_S}`;
+  if (key === winKey || performance.now() < winRetryAt) return;
+  winKey = key;
+  audio.voiceFiles().then((all) => {
+    if (winKey !== key || !alive) return;
+    if (!all.length) { winKey = ''; winRetryAt = performance.now() + 5000; return; }   // manifest failed: ask again in 5 s (files still load on demand)
+    audio.prefetch(voiceWindow(all, { phase: S.phase, game: S.game, secs, dry: DRY }));
+  });
+}
 function musicAndClock(v) {
   if (!audio.ready) return;
   const m = /^(\d+):(\d+)$/.exec(v.tm?.text || ''), secs = m ? +m[1] * 60 + +m[2] : -1;
@@ -777,6 +849,7 @@ function musicAndClock(v) {
     else if (g && g !== 'cal') key = 'm4';
   }
   audio.setMusic(key);
+  prefetchVoices(secs);
   if (S.phase === 'play' && secs !== lastSecs) {
     lastSecs = secs;
     if (secs > 0 && secs <= 10) audio.sfx('alarm_last10');
@@ -791,13 +864,13 @@ function frame() {
   const v = E.view(S, now);
   if (eye1) { eye1.setMood(v.cyd1.mood || 'idle'); eye1.lookAt(v.cyd1.look?.x || 0, v.cyd1.look?.y || 0); const vc = voice.cur; eye1.setVoice(vc && vc.who === 'entity' && v.cyd1.mode === 'eye' ? 0.35 + 0.3 * Math.abs(Math.sin((now - vc.t0) / 90)) : 0); }
   if (eye2) eye2.setMood(v.game === 'call' || v.cyd2.holding ? 'angry' : 'watching');
-  drawScreen1(v, now); drawScreen2(v, now); renderDom(v, now); layoutHits();
+  drawScreen1(v, now); drawScreen2(v, now); renderDom(v, now); layoutHits(v);
   musicAndClock(v);
   if (alive) frameRaf = requestAnimationFrame(frame);
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.3c')).json(); } catch { /* keep ids */ }
+  try { STR = await (await fetch('strings/v09-en.json?v=0.9.4')).json(); } catch { /* keep ids */ }
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
   if (!S.arm) showVoiceLine(t('armHint') || 'Lift the blue cover, then flip ARM.');

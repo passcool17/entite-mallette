@@ -62,6 +62,7 @@ else {
   note(s.sfxLoaded >= 20, `sfx decoded after first tap (${s.sfxLoaded}/28)`);
   note(s.musicKey === 'm1' && s.musicStarts >= 1, `briefing music m1 started (key=${s.musicKey} starts=${s.musicStarts})`);
   note(s.musicErr === 0, `no music decode errors (${s.musicErr})`);
+  note(s.musicCtx === 'running' && s.musicRate > 0, `music context running (rate ${s.musicRate} Hz${s.musicFallback ? `, fell back to the main context: 32 kHz one was ${s.musicFallback}` : ''})`);
 }
 
 // 3. SFX mapping through real taps

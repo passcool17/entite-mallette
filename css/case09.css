@@ -248,6 +248,11 @@ html[data-orient="landscape"] .lv-plate { top: 5px; }
   inset: calc(-1 * var(--hit-pad));
   pointer-events: auto;
 }
+/* 0.9.4 landscape: per-side hit growth set by landHits() in sim.js (invisible only; visual sizes and places unchanged) */
+html[data-orient="landscape"] #stage .knob .kb::after { content: ""; position: absolute; pointer-events: auto; }
+html[data-orient="landscape"] #stage :is(.port, .jack:not(.full), .lv-bat, .lv-cover, .lock, .keypad button, .jd, .jp, .knob .kb)::after {
+  inset: calc(-1 * var(--ht, var(--hit-pad))) calc(-1 * var(--hr, var(--hit-pad))) calc(-1 * var(--hb, var(--hit-pad))) calc(-1 * var(--hl, var(--hit-pad)));
+}
 #stage .lv-bat:disabled, #stage .lv-bat:disabled::after { pointer-events: none; }
 #stage .lock:disabled::after { pointer-events: none; }
 #stage .jack.full::after {
