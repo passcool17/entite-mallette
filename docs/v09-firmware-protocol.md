@@ -1,13 +1,13 @@
 # Entité v0.9 — firmware side of the shared protocol (for APP)
 
-Dec 3 2026, branch `bot/v09-case-fw`. **The rules are APP's**: `docs/v09-protocol.md` + `js/v09/engine.js` on `v09-case` (pushed `675fea7` (v0.9.2)).
+Dec 3 2026, branch `bot/v09-case-fw`. **The rules are APP's**: `docs/v09-protocol.md` + `js/v09/engine.js` on `v09-case` (pushed `74b15e2` (v0.9.2 live; engine logic same as `675fea7`)).
 The hub runs a 1:1 C++ port of that engine (`firmware/libraries/EntiteV09/src/EntiteV09Engine.h`, namespace `v09e`); parity is proven
 by `firmware/tools/test_parity_v09.sh` (0 diffs, 600 seeds, no overrides). This file only covers what the firmware adds around the engine.
 
 ## 1. Switches and versions
 - `ENTITE_V09` (EntiteLink.h, default 1): v0.9 on all 4 boards; `0` = old 12-step game (still compiles).
 - `LINK_VER = 3`: v2 boards are ignored. **Flash all 4 boards together.**
-- Engine constants match pushed `675fea7` (v0.9.2), no overrides: `CLOCK_S = 720` (Pascal 15:45, narration included: the clock never pauses for voices), `J8_MISS_SHAKE = false`. 0.9.2 adds `wiggleUntil` (600 ms) and `view.hatch.wiggleA/wiggleB` so a hatch wiggle is not shown as flipping every idle frame.
+- Engine constants match pushed `74b15e2` (v0.9.2), no overrides: `CLOCK_S = 720` (Pascal 15:45, narration included: the clock never pauses for voices), `J8_MISS_SHAKE = false`. 0.9.2 adds `wiggleUntil` (600 ms) and `view.hatch.wiggleA/wiggleB` so a hatch wiggle is not shown as flipping every idle frame.
 - Add-ons are **out of scope v0.9 (Pascal Dec 3 4:47 PM)**: no RC522/NFC, PN532, MCP23017, hall, lever lights, vibration motor. Flags `ENTITE_ADDON_I2C / RC522 / HALL / VIBRO / LEVER_LIGHTS` all stay 0; setting one to 1 stops the build. No `CRYSTAL` hardware code. Engine `flags.crystal / lights / vibe` default false (kept only so the parity test can match APP).
 
 ## 2. Hardware -> engine events (`entite_hub/game09.h`)
@@ -56,7 +56,7 @@ CYD 1 and CYD 2 onboard RGB (C23, E32R28T: R=IO22 G=IO16 B=IO17, active LOW) fol
 
 C23.habillage (« seulement le bleu clignote si le hub manque ») is the **top priority**: if no hub packet for 3 s, the LED blinks blue (500 ms) and the mood colour is ignored. IO22 is used only as the red channel; IO4 stays HIGH (amp off).
 
-## 7. Diffs left with APP (0.9.2 / 675fea7)
+## 7. Diffs left with APP (0.9.2 / 74b15e2)
 Parity against the pushed engine is 0 diffs (600 seeds). Remaining notes, not engine disagreements:
 1. The CYD 2 sends one gesture packet (§4) instead of a 20 Hz MOVE stream. `view.needMove` is ported but unused on the radio. APP's own sim also classifies gestures locally.
 2. The hub sends `VOICE_DONE` with no id when its I2S queue is empty (supported). It does not send one event per finished id.

@@ -6,7 +6,7 @@ Protocol (link structs, touch, voices): `docs/v09-firmware-protocol.md`.
 
 ## 1. What changed in this pass: the firmware now runs APP's engine
 
-APP's `js/v09/engine.js` (branch `v09-case`, pushed **`675fea7`**, v0.9.2) is the reference. It is ported 1:1 to C++:
+APP's `js/v09/engine.js` (branch `v09-case`, pushed **`74b15e2`**, v0.9.2 live; engine + parity vectors identical to `675fea7`) is the reference. It is ported 1:1 to C++:
 
 | piece | file | state |
 |---|---|---|
@@ -26,10 +26,12 @@ Rules now taken from APP (were different in my first pass): seed method and draw
 
 `firmware/tools/test_parity_v09.sh [APP repo] [seeds]` extracts the **pushed** `origin/v09-case` (so APP's unpushed edits never leak in), runs the JS engine through `tools/parity_v09/driver.mjs`, replays the same event script in C++ (`tools/parity_v09/replay.cpp`) and compares byte for byte: every effect (including `say` file paths), a state digest and a view digest after every event and every 1 s tick. **No CLOCK / shake overrides** — both sides use the engine constants as pushed.
 
-Result against **`675fea7` (v0.9.2)**:
+Result against **`74b15e2` (v0.9.2 live)**:
 **PARITY OK — 2,404 puzzles, 2,400 runs (600 seeds: 600/600 perfect wins, including 1.5 s voices and add-on-flag variants; 600 random 400-event runs; 1,200 trap runs including a 12:00 loss), 2,876,729 output lines identical, 0 diffs.** Clock 720 s, `J8_MISS_SHAKE` false. Engine 0.9.2.
 
 Frozen vectors `js/v09/parity-vectors.json` (now pushed, seeds 0, 1, 3, 42): **VECTORS OK, 4/4 match** the C++ puzzles.
+
+`74b15e2` vs `675fea7` is text/view only (engine.js and vectors unchanged). Five English voice lines were rewritten so the story fits the planned v0.8 parts (no crystal socket): `brief`, `j8.intro`, `j10.intro`, `j10.hold`, `win`. Firmware does not embed those texts — it plays `/v/<id>.mp3` by id — so no firmware string port was needed. Voix must re-record those five files from APP's `strings/v09-en.json`.
 
 ## 3. Screen facing (decided from the plans, not asked)
 
@@ -92,7 +94,7 @@ C23.habillage is the **top priority**: if no hub packet for 3 s, the LED blinks 
 
 ## 7. Works / weak / untested
 
-Works (host evidence only): puzzles and rules identical to APP's pushed 0.9.2 engine `675fea7` (0 diffs, 600 seeds + 4 frozen vectors, no overrides), C23 mood→RGB mapping + hub-missing blink priority (host tests), full game flow through the hub glue, 12:00 clock with narration, J8 latching edges / no-shake default, gestures under simulated resistive flicker, CAL3 math, all 4 boards compile (v0.9 and legacy).
+Works (host evidence only): puzzles and rules identical to APP's pushed 0.9.2 engine `74b15e2` (0 diffs, 600 seeds + 4 frozen vectors, no overrides), C23 mood→RGB mapping + hub-missing blink priority (host tests), full game flow through the hub glue, 12:00 clock with narration, J8 latching edges / no-shake default, gestures under simulated resistive flicker, CAL3 math, all 4 boards compile (v0.9 and legacy).
 
 ### Voice files vs the 9 MB FAT partition
 APP's `docs/v09-voice-files.md`: **72 base + 47 var = 119 files**, paths `/v/<id>.mp3` and `/v/<id>-<v1>[-<v2>].mp3` (sorted keys, fallback to the base id). The hub player (`playSay` / `say()` in `hw.h`) already uses that naming; `VoiceItem.id[32]` is enough (longest name `j10.holdCue`, 11 chars).

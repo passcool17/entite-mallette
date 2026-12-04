@@ -1,4 +1,4 @@
-// EntiteV09Engine.h — C++ port of APP's v0.9.2 engine (passcool17/entite-mallette, branch v09-case, js/v09/engine.js 675fea7).
+// EntiteV09Engine.h — C++ port of APP's v0.9.2 engine (passcool17/entite-mallette, branch v09-case, js/v09/engine.js 74b15e2; engine logic unchanged since 675fea7).
 // APP's JS engine is the REFERENCE. Same structure: events -> send(), time -> tick(now), effects -> drain(), view(now).
 // Same PRNG (mulberry32 + per-game salt), same draw order, same rules / timings / hit boxes / voices / gestures.
 // Checked by tools/test_parity_v09.sh against the pushed JS, no forced overrides. Pure C++ (host-testable).
