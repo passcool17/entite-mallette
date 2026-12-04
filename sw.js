@@ -1,7 +1,7 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
-const VERSION = '0.9.2';
-// 0.9.2-case (3 déc. 2026) : correctif hatch .wiggle ; narration clé en croix I+II (pas de socle cristal).
-// Nouveau nom : les téléphones en v0.9.1-case passent à cette version.
+const VERSION = '0.9.3';
+// 0.9.3-case (4 déc. 2026) : toucher S20, J10 à deux doigts, musique, voix anglaises temporaires, « He told you ».
+// Nouveau nom : les téléphones en v0.9.2-case passent à cette version. L'archive v0.9.2 reste à /entite-mallette-v092/.
 const CACHE = `entite-mallette-v${VERSION}-case`;
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
 const ASSETS = [
@@ -9,6 +9,8 @@ const ASSETS = [
   `./css/case09.css?v=${VERSION}`,
   `./js/v09/sim.js?v=${VERSION}`,
   `./js/v09/engine.js?v=${VERSION}`,
+  `./js/v09/audio.js?v=${VERSION}`,
+  `./js/v09/protocol.json?v=${VERSION}`,
   './js/v08/rng.js',
   './js/eye.js?v=0.8.3',
   './js/eye-config.js?v=0.8.3',
@@ -28,7 +30,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
     // anciens caches de l'app principale seulement ; jamais les archives Prototypes (même origine)
-    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-', 'entite-mallette-v080-', 'entite-mallette-v081-', 'entite-mallette-v082-', 'entite-mallette-v083-'];
+    const keep = ['entite-mallette-v015-', 'entite-mallette-v016-', 'entite-mallette-v026a-', 'entite-mallette-v032-', 'entite-mallette-v040-', 'entite-mallette-v054-', 'entite-mallette-v062-', 'entite-mallette-v070-', 'entite-mallette-v075-', 'entite-mallette-v080-', 'entite-mallette-v081-', 'entite-mallette-v082-', 'entite-mallette-v083-', 'entite-mallette-v092-'];
     await Promise.all(keys.filter((k) => k.startsWith('entite-mallette-') && !keep.some((p) => k.startsWith(p)) && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
