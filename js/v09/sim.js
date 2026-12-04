@@ -742,14 +742,15 @@ function fitStage() {
   // Real hit size H (design px) = 44.4 CSS px / scale. Knob stack, keypad pitch and d-pad cells are built from H, so the case grows
   // when the scale shrinks; the scale is then re-solved from the measured case height (fixed point in a few passes).
   let pdw = DESIGN.portrait[0];   // portrait design width: grows when the case is height-bound so the spare screen width is used
-  const HMIN = 33, hmax = () => (orient === 'landscape' ? 56 : 64 + Math.max(0, pdw - 412) / 4), TARGET = 45.4;   // capped so CYD 2 keeps >= ~120 design px next to the keypad (portrait) and the case stays readable (landscape)
+  const HMIN = 33, hmax = () => (orient === 'landscape' ? (html.dataset.land === 'wide' ? 72 : 56) : 64 + Math.max(0, pdw - 412) / 4), TARGET = 45.4;   // capped so CYD 2 keeps >= ~120 design px next to the keypad (portrait) and the case stays readable (landscape)
   const setHit = (H) => {
     const st = html.style;
     st.setProperty('--H', `${H.toFixed(2)}px`); st.setProperty('--P', `${Math.max(45, H).toFixed(2)}px`); st.setProperty('--Hf', `${Math.max(48, H).toFixed(2)}px`);
     st.setProperty('--hit-pad', `${(Math.max(0, H - 45) / 2).toFixed(3)}px`);
     // landscape: lid column (5 jacks) and keypad (4 columns) widen with the hit size; portrait width is fixed
     const P = Math.max(45, H), lidW = Math.max(248, 5 * P + 26);
-    dw = orient === 'landscape' ? 915 - 248 + lidW + 5 * (P - 45) : pdw;
+    // 0.9.4 wide landscape (data-land=wide): lid | knobs+levers | keypad+CYD 2 | d-pad. Width = padding + lid + 5 knob tracks + keypad + d-pad (see case09.css)
+    dw = orient === 'landscape' ? (html.dataset.land === 'wide' ? lidW + 5 * H + 7 * P + 86 : 915 - 248 + lidW + 5 * (P - 45)) : pdw;
     st.setProperty('--design-w', `${dw.toFixed(1)}px`);
     st.setProperty('--lidw', `${lidW.toFixed(1)}px`); st.setProperty('--cw', `${dw.toFixed(1)}px`);
     stage.style.width = `${dw}px`;
@@ -768,17 +769,31 @@ function fitStage() {
     }
     setHit(Math.min(hmax(), Math.max(HMIN, TARGET / s))); dh = cs.offsetHeight || dh; sw = (innerWidth - 2 - gutter) / dw;
     s = Math.min(sw, ah / dh);
-    return { s, dh };
+    return { s, dh, H: Math.min(hmax(), Math.max(HMIN, TARGET / s)) };
+  };
+  // Landscape: keep the original layout whenever it already gives 44 CSS px hit boxes (desktop, tablets). On a phone it cannot (3 stacked
+  // knob boxes + a 4-row keypad need more than the screen height), so try the wide layout; if neither reaches 44, keep the original.
+  const HIT_OK = 44.2;
+  const solveLand = (gutter, caption) => {
+    if (orient !== 'landscape') return solve(gutter, caption);
+    html.dataset.land = '';
+    const a = solve(gutter, caption);
+    if (a.H * a.s >= HIT_OK) return a;
+    html.dataset.land = 'wide';
+    const w = solve(gutter, caption);
+    if (w.H * w.s >= HIT_OK) return w;
+    html.dataset.land = '';
+    return solve(gutter, caption);
   };
   // Prefer the chrome + caption gutters so buttons and the spoken line never sit on the case; drop them only when the case would get tiny.
   // Drop a gutter only when it buys a clearly bigger case (>= 5 %); otherwise the chrome / caption stay off the case.
-  let gutter = CHROME_GUTTER, caption = orient === 'landscape' ? CAPTION_LAND : CAPTION_GUTTER, r = solve(gutter, caption);
+  let gutter = CHROME_GUTTER, caption = orient === 'landscape' ? CAPTION_LAND : CAPTION_GUTTER, r = solveLand(gutter, caption);
   if (r.s < 0.62) {
-    const noCap = orient === 'landscape' ? r : solve(gutter, 0);
+    const noCap = orient === 'landscape' ? r : solveLand(gutter, 0);
     if (noCap.s > r.s * 1.05) { caption = 0; r = noCap; }
-    const noGut = solve(0, caption);
+    const noGut = solveLand(0, caption);
     if (noGut.s > r.s * 1.05) { gutter = 0; r = noGut; }
-    else if (caption === 0 || gutter === CHROME_GUTTER) r = solve(gutter, caption);
+    else if (caption === 0 || gutter === CHROME_GUTTER) r = solveLand(gutter, caption);
   }
   let { s, dh } = r;
   if (!isFinite(s) || s <= 0) s = 1;
