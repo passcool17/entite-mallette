@@ -6,9 +6,29 @@ presse pendant que tu choisis. Aucune réponse calculée n’est écrite (sauf `
 
 Lien : https://passcool17.github.io/entite-mallette/
 
+## Version 0.9.3 (4 déc. 2026) — toucher, musique, voix anglaises temporaires
+
+État : en ligne (cache `entite-mallette-v0.9.3-case`, build `34f70bf`). Go de Pascal le 4 déc. à 5 h 59 (« Publie la 0.9.3 en ligne »). Testeur QA : PASS léger sur l’aperçu `34f70bf` (3 déc.). La v0.9.2 est gardée telle quelle dans Prototypes : https://passcool17.github.io/entite-mallette-v092/ (dépôt passcool17/entite-mallette-v092, cache `entite-mallette-v092-0.9.2`). Le service worker garde les caches des archives `v015-` à `v083-` et `v092-`.
+
+Dix jeux J1–J10 + le faux appel, chrono **12:00**, textes en anglais seulement (`strings/v09-en.json`). Matériel v0.8 seulement : pas de socle cristal ni de NFC ; « cristal » = la clé en croix I+II. Les drapeaux lumières et vibration restent **éteints** par défaut (`?hw=lights,vibe`). Le moteur `js/v09/engine.js` n’a pas changé (VERSION 0.9.2) ; les vecteurs de parité sont les mêmes.
+
+- Simulateur en ligne : `index.html` (la page d’accueil). Même jeu : `case09.html`.
+  Paramètres : `?seed=N`, `?ep=j1…j10|call`, `?hw=lights,vibe`, `?fast=1`, `?debug=1`, `?frames=turq`, `?mute=1`, `?assets=0`.
+- Contrôle : `npm run check:v09` (logique, toucher, zones, deux doigts, audio, parties graines 1 et 3, souris bureau).
+- Apparence v0.9.3 (plaques, bandeau, boîtier usé) ; les cadres turquoise restent **éteints** par défaut (bouton FR ou `?frames=turq`).
+- Toucher : le bouton au centre des molettes s’enfonce vraiment ; chaque contrôle réagit ; ligne d’instruction visible (`#live`) et compteur d’étape (ex. « J1 · 1/11 ») ; J10 se gagne à deux doigts (un doigt tient la pupille, l’autre tire TRANSMIT ; événements pointeur, pas `click`).
+- Audio (chargement à la demande, après le premier geste) : 6 pistes de musique à environ −16 LUFS (boucles avec fondu, la musique baisse sous la voix, bouton muet), 28 effets, 119 voix anglaises temporaires (remplacement par la synthèse si un fichier manque). « He told you » pour le faux appel (`callTrap`).
+- Correctifs : plus d’erreur Firefox au Reset en cours de partie ; police Chakra Petch lue par Firefox ; plaques SONAR dans le couvercle ; bandeau « DO NOT TRANSMIT BEFORE CORE OPEN » sur une ligne.
+
+**Ce qui marche :** les 10 jeux et le faux appel (y compris J10 à la souris et, en émulation, à deux doigts), le chrono 12:00, la consigne à l’écran, le compteur d’étape, le bouton au centre des molettes, les zones tactiles d’au moins 44 px en portrait téléphone et sur bureau, le d-pad entier dans sa base, les boutons du haut qui ne recouvrent pas CYD 1 à 360×800, la musique et les voix qui partent après un tap, 0 erreur console sur les tests automatiques, le Reset Firefox.
+
+**Ce qui reste faible :** en paysage téléphone (915×412, 800×360) beaucoup de zones tactiles restent sous 44 px (plus petite : 38 px à 915×412, 33 px à 800×360) — le correctif d’agencement n’a pas été demandé ; le bouton muet n’est pas retenu après un rechargement ; le mot « core » reste sur les plaques et le bandeau ; les joints des boucles musicales n’ont été mesurés que sur le fichier, pas écoutés.
+
+**Ce qui n’est pas testé :** le vrai Galaxy S20 FE (y compris J10 à deux doigts), Safari et iOS, l’écoute humaine de la musique et des voix, le toucher dans Firefox, la parité firmware sur cette version côté Électronique, l’orientation écran (rotation 3, USB à l’ouest) sur le banc.
+
 ## Version 0.9.2 (3 déc. 2026) — 10 jeux pour la valise physique
 
-État : en ligne (cache `entite-mallette-v0.9.2-case`, moteur `74b15e2`). Go de Pascal le 3 déc. 15 h 06 (« ok go »), 15 h 47 (« go pour l’app ») et 17 h 03 (narration et épreuves sur les pièces prévues de la v0.8 ; publication après tests et PASS de Testeur QA). La v0.8.3 est gardée telle quelle dans Prototypes : https://passcool17.github.io/entite-mallette-v083/ (dépôt passcool17/entite-mallette-v083, cache `entite-mallette-v083-0.8.3`). Le service worker garde les caches des archives `v015-` à `v083-`.
+État : remplacée par la 0.9.3, archive figée à https://passcool17.github.io/entite-mallette-v092/ (cache `entite-mallette-v092-0.9.2`, moteur `74b15e2`). Go de Pascal le 3 déc. 15 h 06 (« ok go »), 15 h 47 (« go pour l’app ») et 17 h 03 (narration et épreuves sur les pièces prévues de la v0.8 ; publication après tests et PASS de Testeur QA). La v0.8.3 reste à https://passcool17.github.io/entite-mallette-v083/.
 
 Nouveaux jeux pour la **vraie valise** : 10 jeux J1–J10 + le faux appel, chrono **12:00** (Pascal, 3 déc. 15 h 45 ; les voix comptent, l’horloge ne s’arrête pas),
 textes en anglais seulement (`strings/v09-en.json`, le français viendra plus tard). Matériel v0.8 seulement : pas de socle cristal ni de NFC ; « cristal » = la clé en croix I+II tournée dans les deux serrures Gebildet. Les drapeaux lumières des leviers et vibration restent **éteints** par défaut (`?hw=lights,vibe`) ; `flags.crystal` reste à 0 (J10 se gagne avec TRANSMIT, le doigt sur la pupille).
