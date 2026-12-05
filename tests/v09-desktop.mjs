@@ -156,7 +156,7 @@ async function armHintPath(browserName, launch, base, { w, h, hasTouch, useTouch
   if (afterTap.arm || afterTap.phase !== 'idle') throw new Error(`${tag}: triangle auto-started (phase ${afterTap.phase})`);
   if (afterTap.tm !== '12:00') throw new Error(`${tag}: clock moved after triangle (${afterTap.tm})`);
   if (!afterTap.hint || !afterTap.pulse) throw new Error(`${tag}: no ARM hint after triangle (hint=${afterTap.hint} pulse=${afterTap.pulse})`);
-  if (!/Lift the blue cover, then flip ARM/i.test(afterTap.text)) throw new Error(`${tag}: hint text was ${afterTap.text}`);
+  if (!/(Lift the blue cover, then flip ARM|Lève le capot bleu, puis bascule ARM)/i.test(afterTap.text)) throw new Error(`${tag}: hint text was ${afterTap.text}`);
   const overJoy = await page.evaluate(() => {
     const a = document.getElementById('armHint')?.getBoundingClientRect();
     const up = document.querySelector('.jd.up')?.getBoundingClientRect();

@@ -1,5 +1,7 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
-const VERSION = '0.9.4';
+const VERSION = '0.9.5';
+// 0.9.5-case (4 déc. 2026) : version française (Québec) par défaut, anglais en option, manuel dans l'application. Voix enregistrées toujours en anglais.
+// Nouveau nom de cache : les téléphones en v0.9.4-case passent à cette version.
 // 0.9.4-case (4 déc. 2026) : voix chargées par étape (+ nouvel essai si un fichier échoue, 404 retenu), musique décodée à 32 kHz,
 // zones tactiles CYD 2 écrites seulement quand elles changent, muet retenu, disposition paysage large (44 px dès 915 px de large).
 // Nouveau nom : les téléphones en v0.9.3-case passent à cette version. L'archive v0.9.3 reste à /entite-mallette-v093/.
@@ -12,11 +14,13 @@ const ASSETS = [
   `./js/v09/engine.js?v=${VERSION}`,
   `./js/v09/audio.js?v=${VERSION}`,
   `./js/v09/prefetch.js?v=${VERSION}`,
+  `./js/v09/manual.js?v=${VERSION}`,
   `./js/v09/protocol.json?v=${VERSION}`,
   './js/v08/rng.js',
   './js/eye.js?v=0.8.3',
   './js/eye-config.js?v=0.8.3',
   `./strings/v09-en.json?v=${VERSION}`,
+  `./strings/v09-fr.json?v=${VERSION}`,
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 

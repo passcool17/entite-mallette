@@ -1,9 +1,10 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
-// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)
-import * as E from './engine.js?v=0.9.4';
-import { createAudio } from './audio.js?v=0.9.4';
-import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=0.9.4';
+// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)  ?lang=fr|en (default fr, kept in localStorage by the manual's switch)  ?voix=tts (FR/EN speech synthesis for every line instead of the recorded EN files)
+import * as E from './engine.js?v=0.9.5';
+import { createAudio } from './audio.js?v=0.9.5';
+import { createManual } from './manual.js?v=0.9.5';
+import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=0.9.5';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
 
@@ -16,8 +17,16 @@ const START_AT = E.ORDER.includes(q.get('ep')) ? q.get('ep') : null;
 const COL = { off: '#1a1f24', white: '#f4f7fb', violet: '#b44aff', blue: '#3d8bff', green: '#36f08a', red: '#ff3b30', yellow: '#ffd60a', cyan: '#4fd8ff', teal: '#22d3c5' };
 const WIRE = { black: '#2b2f35', blue: '#2b7cff', green: '#22c55e', red: '#e53935', yellow: '#f5c518' };
 const CY = 'rgb(58,178,232)';
+// 0.9.5: two string files (strings/v09-en.json, v09-fr.json, same keys). FR is the default; EN stays as the fallback for any missing key.
+const LANG_KEY = 'entite-mallette.v09.lang', VOICE_KEY = 'entite-mallette.v09.voice';
+let LANG = document.documentElement.lang === 'en' ? 'en' : 'fr';
+let STRS = { en: {}, fr: {} };
 let STR = { voice: {}, sim: {}, screen: {} };
-const t = (k, vars) => { let s = k.split('.').reduce((o, p) => o?.[p], STR.sim) ?? k; if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
+const at = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
+const fill = (s, vars) => { if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
+const t = (k, vars) => fill(at(STR.sim, k) ?? at(STRS.en.sim, k) ?? k, vars);
+const str = (p, vars) => { const v = at(STR, p) ?? at(STRS.en, p); return typeof v === 'string' ? fill(v, vars) : v; };
+const voiceModeOf = () => { if (q.get('voix') === 'tts') return 'tts'; try { return localStorage.getItem(VOICE_KEY) === 'tts' ? 'tts' : 'rec'; } catch { return 'rec'; } };
 
 const engine = E.createEngine({ seed: SEED, flags: { crystal: false, lights: HW.has('lights'), vibe: HW.has('vibe') }, startAt: START_AT });
 const S = engine.state;
@@ -36,14 +45,20 @@ if (typeof requestIdleCallback === 'function') requestIdleCallback(() => audio.w
 
 const voice = (() => {
   const queue = []; let busy = false, gen = 0, cur = null, voices = [];
-  const pickVoices = () => { voices = window.speechSynthesis?.getVoices?.().filter((v) => /^en/i.test(v.lang)) || []; };
+  const pickVoices = () => {
+    const all = window.speechSynthesis?.getVoices?.() || [];
+    voices = all.filter((v) => (LANG === 'fr' ? /^fr/i : /^en/i).test(v.lang));
+    if (LANG === 'fr') voices.sort((a, b) => (/CA/i.test(b.lang) ? 1 : 0) - (/CA/i.test(a.lang) ? 1 : 0));   // fr-CA first when the phone has it
+  };
   if (window.speechSynthesis) { pickVoices(); speechSynthesis.addEventListener?.('voiceschanged', pickVoices); }
   const pref = (who) => {
-    const want = who === 'handler' ? [/female|samantha|karen|moira|zira|google us english/i] : [/uk english male|daniel|male|david|alex|fred/i];
+    const want = LANG === 'fr'
+      ? (who === 'handler' ? [/female|femme|amélie|amelie|chantal|denise|google fran/i] : [/nicolas|thomas|antoine|claude|jean|male|homme|google fran/i])
+      : (who === 'handler' ? [/female|samantha|karen|moira|zira|google us english/i] : [/uk english male|daniel|male|david|alex|fred/i]);
     for (const re of want) { const v = voices.find((x) => re.test(x.name)); if (v) return v; }
     return voices[0] || null;
   };
-  const textOf = (id, vars) => { let s = STR.voice[id]?.text || ''; if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
+  const textOf = (id, vars) => fill(STR.voice[id]?.text || STRS.en.voice?.[id]?.text || '', vars);
   const estimate = (s) => (FAST ? 150 : 400 + s.split(/\s+/).length * 360);
   // candidate files, most specific first: engine file (/v/<id>-<vars>.mp3), then the base id; dry handler alt for brief + call
   const relsFor = (id, file, who) => {
@@ -60,7 +75,7 @@ const voice = (() => {
   }
   function pump() {
     if (busy || !queue.length) return;
-    const { id, vars, file } = queue.shift(), text = textOf(id, vars), who = STR.voice[id]?.who || 'entity', g = gen;
+    const { id, vars, file } = queue.shift(), text = textOf(id, vars), who = STR.voice[id]?.who || STRS.en.voice?.[id]?.who || 'entity', g = gen;
     const item = { id, who, t0: performance.now(), done: false };
     busy = true; cur = item; showVoiceLine(text); if (who === 'entity') $('#case').classList.add('talk');
     audio.duck(true);
@@ -71,13 +86,14 @@ const voice = (() => {
     const tts = () => {
       if (g !== gen || cur !== item) return;
       if (!window.speechSynthesis) { setTimeout(fin, ms); return; }
-      const u = new SpeechSynthesisUtterance(text); const v = pref(who); if (v) u.voice = v; u.lang = v?.lang || 'en-US';
+      const u = new SpeechSynthesisUtterance(text); const v = pref(who); if (v) u.voice = v; u.lang = v?.lang || (LANG === 'fr' ? 'fr-CA' : 'en-US');
       if (who === 'handler') { u.pitch = 1.15; u.rate = 1.05; } else { u.pitch = 0.2; u.rate = 0.86; }
       u.onend = fin; u.onerror = fin; setTimeout(fin, ms * 1.8 + 2500);
       speechSynthesis.speak(u);
     };
     setTimeout(() => {
       if (g !== gen || cur !== item) return;
+      if (voiceModeOf() === 'tts') { item.src = 'tts'; tts(); return; }   // 0.9.5: ?voix=tts or the manual's switch; the recorded files stay EN until the FR ones exist
       audio.playVoice(relsFor(id, file, who), fin).then((r) => {
         if (g !== gen || cur !== item || r.status === 'stale') return;
         if (r.status === 'file') { item.src = 'file'; setTimeout(fin, r.dur * 1000 + 2500); } else { item.src = 'tts'; tts(); }
@@ -88,15 +104,26 @@ const voice = (() => {
     say(id, vars, file) { queue.push({ id, vars, file }); pump(); },
     stop() { gen++; queue.length = 0; busy = false; cur = null; audio.stopVoice(); audio.duck(false); $('#case').classList.remove('talk'); try { speechSynthesis?.cancel(); } catch { /* none */ } },
     get cur() { return cur; },
+    refresh: pickVoices,
   };
 })();
 
 // ---------------- sim-only local feel + spoken line (engine parity unchanged) ----------------
 function showVoiceLine(text) {
   const el = $('#live'); if (!el) return;
-  el.textContent = text || '';
+  el.classList.remove('scrolls'); el.style.removeProperty('--cap-dy');
+  if (text) { const inner = document.createElement('span'); inner.className = 'cap-in'; inner.textContent = text; el.replaceChildren(inner); } else el.textContent = '';
   el.hidden = !text;
   try { placeArmHint(); } catch { /* before layout */ }
+  // 0.9.5: too long for the box -> the text glides up while it is spoken (estimated length), never cut off for good
+  if (text && !FAST) {
+    const over = el.scrollHeight - el.clientHeight;
+    if (over > 2) {
+      const words = text.split(/\s+/).length, total = 400 + words * 360;
+      el.style.setProperty('--cap-dy', `${-over}px`); el.style.setProperty('--cap-delay', `${Math.round(total * 0.22)}ms`); el.style.setProperty('--cap-ms', `${Math.round(total * 0.62)}ms`);
+      void el.offsetWidth; el.classList.add('scrolls');
+    }
+  }
 }
 function feel(el, kind = 'press', snd = null) {
   if (!el) return;
@@ -154,6 +181,38 @@ function bindFaceSwipe(face, i) {
     if (!dragged) { audio.sfx('encoder_press'); send('ENC_PRESS', { i }); }
   });
 }
+
+// ---------------- language (0.9.5) ----------------
+// Static plates and aria labels carry data-t / data-t-aria keys; the FR text is in the HTML so there is no English flash, applyStatic() swaps it for EN.
+let manual = null;
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  $$('[data-t]').forEach((el) => { if (el.closest('#manual')) return; const v = str(el.dataset.t); if (typeof v !== 'string') return; el.textContent = v; if (el.dataset.text !== undefined) el.dataset.text = v; });
+  $$('[data-t-aria]').forEach((el) => { if (el.closest('#manual')) return; const v = str(el.dataset.tAria); if (typeof v === 'string') el.setAttribute('aria-label', v); });
+  document.title = t('title');
+  const md = document.querySelector('meta[name="description"]'); if (md && t('description')) md.setAttribute('content', t('description'));
+}
+function relabel() {
+  applyStatic();
+  $$('.bar').forEach((el, b) => el.setAttribute('aria-label', t('bar', { n: b + 1 })));
+  $$('.knob').forEach((k, i) => { k.querySelector('.kb.up')?.setAttribute('aria-label', t('knobUp', { n: i + 1 })); k.querySelector('.kb.dn')?.setAttribute('aria-label', t('knobDown', { n: i + 1 })); });
+  knobs.forEach((f) => { f.textContent = ''; });                       // renderDom writes the letter and its label again on the next frame
+  $('#joyPress')?.setAttribute('aria-label', t('joyPress')); $('#joy')?.setAttribute('aria-label', t('joystick'));
+  $('#tm')?.setAttribute('aria-label', t('clock')); $('#cyd1')?.setAttribute('aria-label', t('cyd1')); $('#cyd2')?.setAttribute('aria-label', t('cyd2'));
+  $('#btnMute')?.setAttribute('aria-label', t('mute')); $('#btnAgain')?.setAttribute('aria-label', t('again')); $('#btnFrames')?.setAttribute('aria-label', t('frames'));
+  $('#btnManual')?.setAttribute('aria-label', str('ui.manualOpen'));
+  const ah = $('#armHint'); if (ah && !ah.hidden) ah.textContent = t('armHint');
+  const hh = $('#holdHint'); if (hh && !hh.hidden) hh.textContent = t('holdHint');
+  voice.refresh(); manual?.refresh();
+}
+function setLang(l) {
+  LANG = l === 'en' ? 'en' : 'fr';
+  STR = STRS[LANG]?.sim ? STRS[LANG] : STRS.en;
+  try { localStorage.setItem(LANG_KEY, LANG); } catch { /* not kept */ }
+  const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); history.replaceState(null, '', u); }   // the stored choice now wins over ?lang=
+  relabel();
+}
+function setVoiceMode(m) { try { localStorage.setItem(VOICE_KEY, m); } catch { /* not kept */ } }
 
 // ---------------- build the case ----------------
 const bays = [], ports = [], knobs = [];
@@ -263,7 +322,7 @@ function build() {
       const on = document.documentElement.dataset.frames === 'turq';
       framesBtn.setAttribute('aria-pressed', String(on));
       framesBtn.setAttribute('aria-label', t('frames'));
-      framesBtn.textContent = 'FR';
+      framesBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';   // 0.9.5: was the text "FR", which now reads as a language switch
     };
     tap(framesBtn, () => {
       const on = document.documentElement.dataset.frames !== 'turq';
@@ -276,6 +335,8 @@ function build() {
     });
     paintFrames();
   }
+  const manBtn = $('#btnManual');
+  if (manBtn) { manBtn.setAttribute('aria-label', str('ui.manualOpen')); tap(manBtn, () => manual?.open()); }
   // touch screens: one packet per CYD2 gesture (logical 320 x 240 landscape, rot 3 USB west)
   const scr2 = $('#scr2'); let tid = null, g0 = null, gLast = null, holdT = 0, holding = false;
   const HOLD_MS = 350, STROKE_PX = 48;
@@ -297,6 +358,7 @@ function build() {
   $('#scr1').addEventListener('pointerdown', (e) => send('TAP', { scr: 1, ...xy(e, $('#scr1')) }));
   // keyboard (desktop): digits # * = keypad, arrows = joystick, Enter = joystick press, H held = finger on the 2nd eye's pupil
   addEventListener('keydown', (e) => {
+    if ($('#manual')?.open) return;   // 0.9.5: keys belong to the manual while it is open
     if (e.repeat && e.key.toLowerCase() !== 'h') return;
     if (/^[0-9#*]$/.test(e.key)) send('KEYPAD', { key: e.key });
     else if (e.key.startsWith('Arrow')) { e.preventDefault(); send('JOY_DIR', { dir: e.key.slice(5).toLowerCase() }); }
@@ -643,12 +705,12 @@ function placeChrome() {
   const gutter = parseFloat(document.documentElement.dataset.chromeGutter || '0') || 0;
   chrome.style.right = 'auto';
   if (gutter > 0 && fb.right + 8 + 45 <= innerWidth) {
-    chrome.style.flexDirection = 'column';
+    chrome.style.flexDirection = 'column'; chrome.dataset.dir = 'column';
     chrome.style.left = `${Math.round(fb.right + 8)}px`;
     chrome.style.top = `${Math.max(8, Math.round(fb.top))}px`;
   } else {
-    chrome.style.flexDirection = 'row';
-    const w = chrome.offsetWidth || 151;
+    chrome.style.flexDirection = 'row'; chrome.dataset.dir = 'row';
+    const w = chrome.offsetWidth || 204;
     chrome.style.left = `${Math.max(8, Math.round(innerWidth - w - 8))}px`;
     chrome.style.top = `${Math.max(4, Math.round(fb.top) - 2)}px`;
   }
@@ -888,9 +950,14 @@ function frame() {
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.4')).json(); } catch { /* keep ids */ }
+  const load = async (l) => { try { return await (await fetch(`strings/v09-${l}.json?v=0.9.5`)).json(); } catch { return {}; } };
+  const [en, fr] = await Promise.all([load('en'), load('fr')]);
+  STRS = { en, fr }; STR = STRS[LANG]?.sim ? STRS[LANG] : STRS.en;
+  voice.refresh();
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
+  manual = createManual({ order: E.ORDER, state: S, str, getLang: () => LANG, setLang, voiceMode: voiceModeOf, setVoiceMode });
+  if (LANG !== 'fr') applyStatic();
   if (!S.arm) showVoiceLine(t('armHint') || 'Lift the blue cover, then flip ARM.');
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();
   eye2 = createEye($('#eye2'), { config: eye2Cfg, reducedMotion: reduced, fpsCap: 24 }); eye2.start();

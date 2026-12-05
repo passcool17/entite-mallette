@@ -213,7 +213,7 @@ async function play(browser, base, seed, [orient, w, h]) {
   if (MOUSE) {
     await page.waitForFunction(() => {
       const el = document.getElementById('holdHint');
-      return el && !el.hidden && /Click the eye to hold it, then pull TRANSMIT/i.test(el.textContent || '');
+      return el && !el.hidden && /(Click the eye to hold it, then pull TRANSMIT|Touche l.œil pour le tenir, puis tire TRANSMIT)/i.test(el.textContent || '');
     }, null, { timeout: 5000 }).catch(async (err) => {
       const cue = await page.evaluate(() => ({
         hidden: !!document.getElementById('holdHint')?.hidden,
