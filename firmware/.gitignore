@@ -1,3 +1,4 @@
 bin-*/
 images-voix/
 build/
+voice-image/*.bin

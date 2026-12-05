@@ -1,44 +1,116 @@
 #!/usr/bin/env bash
-# Image LittleFS des voix du hub. Règle v0.1.5 (voix/RECETTE-VOIX.md) : on ne fabrique AUCUNE voix ici.
-# Liste des répliques : textes/voix-fr.tsv ; MP3 = textes/mp3/<id>.mp3 sinon ceux du web (mp3Ready) ; intro et depart = les ORIGINAUX
-# v0.1.5 figés (voix/raw/*_elevenlabs.mp3, md5 de la recette). Les répliques v0.3 (voix/v0.3/README.md) sont celles
-# vérifiées recette ; les autres viennent de la passe v0.2.5g : listées « a_confirmer » dans _voix.txt.
-# Aucun réencodage, aucun filtre ici : copie octet pour octet. Les autres répliques sont listées dans _absentes.txt
-# (le hub les saute en silence et l'écrit au moniteur série).
+# Hub LittleFS voice image for Entité v0.9.5 FR.
+# No encoding, no filters: byte-copy only. The hub plays /v/<id>.mp3
+# (entite_hub/hw.h voiceFileExists / AudioFileSourceLittleFS; game09.h playSay:
+#  /v/<id>.mp3 or /v/<id>-<v1>[-<v2>].mp3 with values in key order).
+# Source: audio-fr/v/*.mp3 (119 files, list voice-files-v095.txt from
+# docs/voix-fr-lignes-v095.json @ 7d7634b / MANIFEST.md). Skip alt/ and _preview.
+# Image: mklittlefs -p 256 -b 4096 -s 0xCE0000, flash at 0x310000 (do not flash here).
+# Refuse unless exactly 119 files and the image fits.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT=images-voix; STAGE=$OUT/data; rm -rf "$STAGE"; mkdir -p "$STAGE/v"
-python3 - "$STAGE/v" <<'PY'
-import json, os, shutil, sys, hashlib
-dst = sys.argv[1]; m = json.load(open('../voix/manifest.json'))
-# Liste finale (30 nov.) : textes/voix-fr.tsv (id, texte, statut). Un MP3 final enregistré pour la mallette se dépose dans
-# textes/mp3/<id>.mp3 (voix bot, recette v0.1.5) et passe AVANT le MP3 du web. MODIFIEE sans nouveau MP3 = ancien MP3 gardé
-# en secours (ancien texte !) et listé dans _a_reenregistrer.txt.
-fr = {l.split('\t')[0]: l.rstrip('\n').split('\t') for l in open('textes/voix-fr.tsv') if l.strip() and not l.startswith('#') and not l.startswith('id\t')}
-cues = {c['id']: c for c in m['cues']}
-ok, absent, redo = [], [], []
-for i, (_, texte, statut) in fr.items():
-    c = cues.get(i, {}); new = f"textes/mp3/{i}.mp3"
-    f = '../' + (c.get('file') or f"voix/{i}.mp3")
-    if i in ('intro', 'depart'): f = f"../voix/raw/{i}_elevenlabs.mp3"
-    if os.path.exists(new): shutil.copyfile(new, f"{dst}/{i}.mp3"); ok.append(i)
-    elif c.get('mp3Ready') and os.path.exists(f):
-        shutil.copyfile(f, f"{dst}/{i}.mp3"); ok.append(i)
-        if statut == 'MODIFIEE': redo.append(f"{i}\t{texte}")
-    else:
-        absent.append(f"{i}\t{statut}\t{texte}")
-open(f"{dst}/_absentes.txt", 'w').write('\n'.join(absent) + '\n')
-open(f"{dst}/_a_reenregistrer.txt", 'w').write('\n'.join(redo) + '\n')
-print(f"{len(redo)} MP3 avec l'ANCIEN texte (a reenregistrer, voir _a_reenregistrer.txt)")
-v03 = {x[:-4] for x in os.listdir('../voix/v0.3') if x.endswith('.mp3')}
-open(f"{dst}/_voix.txt", 'w').write('\n'.join(f"{i}\t{'recette_v0.1.5' if i in v03 or i in ('intro','depart') else 'a_confirmer'}" for i in ok) + '\n')
-print(f"{sum(1 for i in ok if i in v03 or i in ('intro','depart'))} verifiees recette (v0.1.5 + v0.3), le reste a confirmer")
-for ref, md5 in (('intro', 'df8ad9e40818efb583eb7a0da2db5ee2'), ('depart', 'aa0f997bad504297867ba2abd007dd14')):
-    h = hashlib.md5(open(f"{dst}/{ref}.mp3", 'rb').read()).hexdigest()
-    print(f"{ref}.mp3 md5 {h} {'= v0.1.5 OK' if h == md5 else '!= v0.1.5 (VOIR RECETTE)'}")
-print(f"{len(ok)} voix copiees, {len(absent)} absentes (voir {dst}/_absentes.txt)")
+LIST="$(dirname "$0")/voice-files-v095.txt"
+SRC="${VOICE_SRC:-/workspace/apps/entite-mallette-case/audio-fr}"
+OUT="${VOICE_OUT:-$(pwd)/voice-image}"
+IMAGE="$OUT/voix-littlefs.bin"
+SIZE=$((0xCE0000))
+PAGE=256
+BLOCK=4096
+NEED=119
+
+if [[ ! -d "$SRC/v" ]]; then
+  echo "ECHEC: source folder missing: $SRC/v" >&2
+  exit 1
+fi
+
+mapfile -t EXPECTED < <(grep -v '^#' "$LIST" | grep -v '^$' | sed 's/\r$//')
+if [[ ${#EXPECTED[@]} -ne $NEED ]]; then
+  echo "ECHEC: $LIST has ${#EXPECTED[@]} names, expected $NEED" >&2
+  exit 1
+fi
+
+# Manifest count (does not enumerate every file; the JSON list does).
+if [[ -f "$SRC/MANIFEST.md" ]]; then
+  if ! grep -qE '119[[:space:]]*/[[:space:]]*119' "$SRC/MANIFEST.md"; then
+    echo "ECHEC: $SRC/MANIFEST.md does not say 119 / 119" >&2
+    exit 1
+  fi
+else
+  echo "ECHEC: $SRC/MANIFEST.md missing" >&2
+  exit 1
+fi
+
+mapfile -t HAVE < <(find "$SRC/v" -maxdepth 1 -type f -name '*.mp3' -printf '%f\n' | sort)
+# any non-mp3 in v/ is a refuse
+extra_types=$(find "$SRC/v" -maxdepth 1 -type f ! -name '*.mp3' | wc -l)
+if [[ "$extra_types" -ne 0 ]]; then
+  echo "ECHEC: non-mp3 files in $SRC/v" >&2
+  find "$SRC/v" -maxdepth 1 -type f ! -name '*.mp3' >&2
+  exit 1
+fi
+if [[ ${#HAVE[@]} -ne $NEED ]]; then
+  echo "ECHEC: $SRC/v has ${#HAVE[@]} mp3, expected $NEED" >&2
+  exit 1
+fi
+
+python3 - "$SRC/v" "$LIST" <<'PY'
+import sys
+from pathlib import Path
+src, list_path = Path(sys.argv[1]), Path(sys.argv[2])
+want = [l.strip() for l in list_path.read_text().splitlines() if l.strip() and not l.startswith('#')]
+have = sorted(p.name for p in src.iterdir() if p.suffix == '.mp3' and p.is_file())
+missing = sorted(set(want) - set(have))
+extra = sorted(set(have) - set(want))
+if missing or extra:
+    print(f"ECHEC: folder vs list — missing {len(missing)} extra {len(extra)}", file=sys.stderr)
+    if missing: print("  missing:", ", ".join(missing[:20]), file=sys.stderr)
+    if extra: print("  extra:", ", ".join(extra[:20]), file=sys.stderr)
+    sys.exit(1)
+print(f"list OK: {len(want)} names match {src}")
 PY
-MK=$(ls -d "$HOME"/.arduino15/packages/esp32/tools/mklittlefs/*/mklittlefs | tail -1)
-"$MK" -c "$STAGE" -p 256 -b 4096 -s 0xCE0000 "$OUT/voix-littlefs.bin" >/dev/null
-du -sh "$STAGE" "$OUT/voix-littlefs.bin"
-echo "Flasher a 0x310000 (voir README)."
+
+MK=$(ls -d "$HOME"/.arduino15/packages/esp32/tools/mklittlefs/*/mklittlefs 2>/dev/null | tail -1 || true)
+if [[ -z "${MK}" || ! -x "$MK" ]]; then
+  echo "ECHEC: mklittlefs not found under ~/.arduino15/packages/esp32/tools/mklittlefs/" >&2
+  exit 1
+fi
+
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/v"
+# byte-copy, keep filenames; never touch alt/ or _preview.mp3
+for name in "${EXPECTED[@]}"; do
+  cp -a -- "$SRC/v/$name" "$STAGE/v/$name"
+done
+staged=$(find "$STAGE/v" -maxdepth 1 -type f -name '*.mp3' | wc -l)
+if [[ "$staged" -ne $NEED ]]; then
+  echo "ECHEC: staged $staged files, expected $NEED" >&2
+  exit 1
+fi
+
+mkdir -p "$OUT"
+# refuse if packed data cannot fit the partition (mklittlefs exits non-zero)
+if ! "$MK" -c "$STAGE" -p "$PAGE" -b "$BLOCK" -s "$SIZE" "$IMAGE" >/dev/null; then
+  echo "ECHEC: mklittlefs failed (image does not fit 0x$(printf '%X' $SIZE)?)" >&2
+  exit 1
+fi
+
+actual=$(stat -c%s "$IMAGE")
+if [[ "$actual" -ne $SIZE ]]; then
+  echo "ECHEC: image size $actual != $SIZE" >&2
+  rm -f "$IMAGE"
+  exit 1
+fi
+
+in_image=$("$MK" -l -p "$PAGE" -b "$BLOCK" -s "$SIZE" "$IMAGE" | grep -cE '/v/[^/]+\.mp3' || true)
+if [[ "$in_image" -ne $NEED ]]; then
+  echo "ECHEC: image lists $in_image mp3, expected $NEED" >&2
+  rm -f "$IMAGE"
+  exit 1
+fi
+
+sha=$(sha256sum "$IMAGE" | awk '{print $1}')
+echo "OK: $IMAGE"
+echo "  files: $NEED  size: $actual (0x$(printf '%X' $SIZE))"
+echo "  sha256: $sha"
+echo "  flash address: 0x310000 (do not flash from this script)"
