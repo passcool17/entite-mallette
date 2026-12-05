@@ -22,7 +22,7 @@ Lien : https://passcool17.github.io/entite-mallette/
 
 **Ce qui reste faible :** tant que Voix n'a pas livré les fichiers, on entend l'anglais sous une légende française (sauf `?voix=tts`) ; le défilement de la légende suit la durée estimée du texte, pas la durée exacte du mp3 anglais ; en paysage on ne voit que deux lignes à la fois ; l'autocollant « ACCÈS AU NOYAU » passe sur trois lignes ; en 360×800 la légende reste dans le coin étroit sous le CYD 2 (disposition 0.9.4).
 
-**Ce qui n'est pas testé :** le vrai Galaxy S20 FE, Safari et iOS, l'écoute des nouvelles voix (elles n'existent pas encore), le Testeur QA sur l'aperçu (à faire après publication de l'aperçu), le genre de l'Entité (féminin dans les textes : « née », « bâtie ») et les noms ARM/TRANSMIT — en attente d'un choix de Pascal.
+**Ce qui n'est pas testé :** le vrai Galaxy S20 FE, Safari et iOS, l'écoute des nouvelles voix (elles n'existent pas encore), le Testeur QA sur l'aperçu (à faire après publication de l'aperçu), l'Entité se dit au masculin (« né », « bâti », « pointé ») ; les leviers restent ARM et TRANSMIT (choix de Pascal, 4 déc. 21 h 14).
 
 ## Version 0.9.4 (4 déc. 2026) — audio plus léger, muet retenu, toucher en paysage
 

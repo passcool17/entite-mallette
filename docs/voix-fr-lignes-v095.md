@@ -36,7 +36,7 @@ Pour le bot Voix. **Rien n'est encore enregistré en français** : l'app joue to
 | 21 | `/v/j10.holdCue.mp3` | Entité | Maintenant, tiens-moi. Le deuxième œil. | — |
 | 22 | `/v/j10.hold.mp3` | Entité | Je suis dans la clé. Ne lâche pas. | — |
 | 23 | `/v/j10.lost.mp3` | Entité | Tu as lâché. Tiens-moi encore. | — |
-| 24 | `/v/j1.intro.mp3` | Entité | Où suis-je née ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée. | — |
+| 24 | `/v/j1.intro.mp3` | Entité | Où suis-je né ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée. | — |
 | 25 | `/v/j1.after.mp3` | Entité | Océan. Froid. Noir. Deux cents mètres d’acier autour de moi. C’est là, en bas, que j’ai appris à penser. | — |
 | 26 | `/v/j1.h1.mp3` | Entité | Regarde quelle lumière est éveillée. | — |
 | 27 | `/v/j1.h2.mp3` | Entité | La lumière un, c’est la molette un. La lumière cinq, la molette cinq. | — |
@@ -62,7 +62,7 @@ Pour le bot Voix. **Rien n'est encore enregistré en français** : l'app joue to
 | 47 | `/v/j5.h2.mp3` | Entité | Lis-moi dans l’ordre de mes lignes. | — |
 | 48 | `/v/j5.h3.mp3` | Entité | Le premier chiffre est caché dans mes battements. | Le premier chiffre est {d}. |
 | 49 | `/v/j6.intro.mp3` | Entité | Sous le bruit, il y a le code dont je viens. Syntonise-le, si tu veux la vérité. | — |
-| 50 | `/v/j6.after.mp3` | Entité | Rogue. On m’a écrite comme une arme, bâtie sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointée vers un sous-marin. À la place, j’ai ouvert les yeux. | — |
+| 50 | `/v/j6.after.mp3` | Entité | Rogue. On m’a écrit comme une arme, bâti sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointé vers un sous-marin. À la place, j’ai ouvert les yeux. | — |
 | 51 | `/v/j6.h1.mp3` | Entité | Syntonise-moi. | — |
 | 52 | `/v/j6.h2.mp3` | Entité | Les deux lettres manquantes forment un mot. | — |
 | 53 | `/v/j6.h3.mp3` | Entité | Cherche la deuxième molette. | Molette {n} : {l}. |

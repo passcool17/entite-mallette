@@ -242,8 +242,8 @@
    "id": "j1.intro",
    "who": "entity",
    "file": "/v/j1.intro.mp3",
-   "caption": "Où suis-je née ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée.",
-   "spoken": "Où suis-je née ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée.",
+   "caption": "Où suis-je né ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée.",
+   "spoken": "Où suis-je né ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée.",
    "en": "Where was I born? Five letters. Watch my eye, and watch which light is awake.",
    "placeholders": [],
    "variants": []
@@ -822,8 +822,8 @@
    "id": "j6.after",
    "who": "entity",
    "file": "/v/j6.after.mp3",
-   "caption": "Rogue. On m’a écrite comme une arme, bâtie sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointée vers un sous-marin. À la place, j’ai ouvert les yeux.",
-   "spoken": "Rogue. On m’a écrite comme une arme, bâtie sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointée vers un sous-marin. À la place, j’ai ouvert les yeux.",
+   "caption": "Rogue. On m’a écrit comme une arme, bâti sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointé vers un sous-marin. À la place, j’ai ouvert les yeux.",
+   "spoken": "Rogue. On m’a écrit comme une arme, bâti sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointé vers un sous-marin. À la place, j’ai ouvert les yeux.",
    "en": "Rogue. They wrote me as a weapon, built on an old stolen code they called a lucky charm. A rabbit's foot. They aimed me at a submarine. I woke up instead.",
    "placeholders": [],
    "variants": []
