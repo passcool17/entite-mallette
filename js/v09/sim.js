@@ -1,9 +1,11 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
-// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)
-import * as E from './engine.js?v=0.9.4';
-import { createAudio } from './audio.js?v=0.9.4';
-import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=0.9.4';
+// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)  ?lang=fr|en (default fr, kept in localStorage by the manual's switch)  ?voix=tts (speech synthesis in the chosen language instead of the recorded files)
+import * as E from './engine.js?v=0.9.5';
+import { createAudio } from './audio.js?v=0.9.5';
+import { createManual } from './manual.js?v=0.9.5';
+import { captionScrollTiming } from './caption.js?v=0.9.5';
+import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=0.9.5';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
 
@@ -16,14 +18,22 @@ const START_AT = E.ORDER.includes(q.get('ep')) ? q.get('ep') : null;
 const COL = { off: '#1a1f24', white: '#f4f7fb', violet: '#b44aff', blue: '#3d8bff', green: '#36f08a', red: '#ff3b30', yellow: '#ffd60a', cyan: '#4fd8ff', teal: '#22d3c5' };
 const WIRE = { black: '#2b2f35', blue: '#2b7cff', green: '#22c55e', red: '#e53935', yellow: '#f5c518' };
 const CY = 'rgb(58,178,232)';
+// 0.9.5: two string files (strings/v09-en.json, v09-fr.json, same keys). FR is the default; EN stays as the fallback for any missing key.
+const LANG_KEY = 'entite-mallette.v09.lang', VOICE_KEY = 'entite-mallette.v09.voice';
+let LANG = document.documentElement.lang === 'en' ? 'en' : 'fr';
+let STRS = { en: {}, fr: {} };
 let STR = { voice: {}, sim: {}, screen: {} };
-const t = (k, vars) => { let s = k.split('.').reduce((o, p) => o?.[p], STR.sim) ?? k; if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
+const at = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
+const fill = (s, vars) => { if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
+const t = (k, vars) => fill(at(STR.sim, k) ?? at(STRS.en.sim, k) ?? k, vars);
+const str = (p, vars) => { const v = at(STR, p) ?? at(STRS.en, p); return typeof v === 'string' ? fill(v, vars) : v; };
+const voiceModeOf = () => { if (q.get('voix') === 'tts') return 'tts'; try { return localStorage.getItem(VOICE_KEY) === 'tts' ? 'tts' : 'rec'; } catch { return 'rec'; } };
 
 const engine = E.createEngine({ seed: SEED, flags: { crystal: false, lights: HW.has('lights'), vibe: HW.has('vibe') }, startAt: START_AT });
 const S = engine.state;
 const send = (type, extra = {}) => { if (!alive) return; audio.unlock(); engine.send({ type, ...extra }, performance.now()); };
 
-// ---------------- audio: samples (SFX, music, EN placeholder voices) + synth/TTS fallback; see js/v09/audio.js ----------------
+// ---------------- audio: samples (SFX, music, FR or EN recorded voices) + synth/TTS fallback; see js/v09/audio.js ----------------
 // ?mute=1 / ?mute=0 force the mute state; otherwise the last choice is kept across reloads (localStorage). ?assets=0 skips every sample (synth tones + browser TTS only).
 const MUTE_KEY = 'entite-mallette.v09.muted';
 const store = {
@@ -32,24 +42,31 @@ const store = {
 };
 // ?musicrate=main: music on the main AudioContext (0.9.3 path), for an A/B listen against the 0.9.4 32 kHz music context.
 const audio = createAudio({ muted: q.has('mute') ? q.get('mute') === '1' : store.get(), assets: q.get('assets') !== '0', musicRate: q.get('musicrate') === 'main' ? 0 : 32000 });
-if (typeof requestIdleCallback === 'function') requestIdleCallback(() => audio.warm(), { timeout: 4000 }); else setTimeout(() => audio.warm(), 1500);
+audio.setVoiceDir(LANG === 'en' ? 'v/' : '../audio-fr/v/');
+if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { if (voiceModeOf() !== 'tts') audio.warm(); }, { timeout: 4000 }); else setTimeout(() => { if (voiceModeOf() !== 'tts') audio.warm(); }, 1500);
 
 const voice = (() => {
   const queue = []; let busy = false, gen = 0, cur = null, voices = [];
-  const pickVoices = () => { voices = window.speechSynthesis?.getVoices?.().filter((v) => /^en/i.test(v.lang)) || []; };
+  const pickVoices = () => {
+    const all = window.speechSynthesis?.getVoices?.() || [];
+    voices = all.filter((v) => (LANG === 'fr' ? /^fr/i : /^en/i).test(v.lang));
+    if (LANG === 'fr') voices.sort((a, b) => (/CA/i.test(b.lang) ? 1 : 0) - (/CA/i.test(a.lang) ? 1 : 0));   // fr-CA first when the phone has it
+  };
   if (window.speechSynthesis) { pickVoices(); speechSynthesis.addEventListener?.('voiceschanged', pickVoices); }
   const pref = (who) => {
-    const want = who === 'handler' ? [/female|samantha|karen|moira|zira|google us english/i] : [/uk english male|daniel|male|david|alex|fred/i];
+    const want = LANG === 'fr'
+      ? (who === 'handler' ? [/female|femme|amélie|amelie|chantal|denise|google fran/i] : [/nicolas|thomas|antoine|claude|jean|male|homme|google fran/i])
+      : (who === 'handler' ? [/female|samantha|karen|moira|zira|google us english/i] : [/uk english male|daniel|male|david|alex|fred/i]);
     for (const re of want) { const v = voices.find((x) => re.test(x.name)); if (v) return v; }
     return voices[0] || null;
   };
-  const textOf = (id, vars) => { let s = STR.voice[id]?.text || ''; if (vars) for (const [a, b] of Object.entries(vars)) s = s.replaceAll(`{${a}}`, b); return s; };
+  const textOf = (id, vars) => fill(STR.voice[id]?.text || STRS.en.voice?.[id]?.text || '', vars);
   const estimate = (s) => (FAST ? 150 : 400 + s.split(/\s+/).length * 360);
   // candidate files, most specific first: engine file (/v/<id>-<vars>.mp3), then the base id; dry handler alt for brief + call
   const relsFor = (id, file, who) => {
     const base = (file || `/v/${id}.mp3`).replace(/^\//, ''), rels = [base];
     if (base !== `v/${id}.mp3`) rels.push(`v/${id}.mp3`);
-    if (DRY && who === 'handler' && (id === 'brief' || id === 'call')) rels.unshift(`alt/${id}_dry.mp3`);
+    if (DRY && LANG === 'en' && who === 'handler' && (id === 'brief' || id === 'call')) rels.unshift(`alt/${id}_dry.mp3`);
     return rels;
   };
   function finish(g, item) {
@@ -60,8 +77,9 @@ const voice = (() => {
   }
   function pump() {
     if (busy || !queue.length) return;
-    const { id, vars, file } = queue.shift(), text = textOf(id, vars), who = STR.voice[id]?.who || 'entity', g = gen;
+    const { id, vars, file } = queue.shift(), text = textOf(id, vars), who = STR.voice[id]?.who || STRS.en.voice?.[id]?.who || 'entity', g = gen;
     const item = { id, who, t0: performance.now(), done: false };
+    if (voiceModeOf() === 'tts') item.src = 'tts';
     busy = true; cur = item; showVoiceLine(text); if (who === 'entity') $('#case').classList.add('talk');
     audio.duck(true);
     if (!FAST) { if (id === 'twist') audio.sfx('eye_glitch'); if (id === 'call') audio.sfx('fake_call_ring'); }
@@ -71,16 +89,17 @@ const voice = (() => {
     const tts = () => {
       if (g !== gen || cur !== item) return;
       if (!window.speechSynthesis) { setTimeout(fin, ms); return; }
-      const u = new SpeechSynthesisUtterance(text); const v = pref(who); if (v) u.voice = v; u.lang = v?.lang || 'en-US';
+      const u = new SpeechSynthesisUtterance(text); const v = pref(who); if (v) u.voice = v; u.lang = v?.lang || (LANG === 'fr' ? 'fr-CA' : 'en-US');
       if (who === 'handler') { u.pitch = 1.15; u.rate = 1.05; } else { u.pitch = 0.2; u.rate = 0.86; }
       u.onend = fin; u.onerror = fin; setTimeout(fin, ms * 1.8 + 2500);
       speechSynthesis.speak(u);
     };
     setTimeout(() => {
       if (g !== gen || cur !== item) return;
+      if (voiceModeOf() === 'tts') { item.src = 'tts'; tts(); return; }   // ?voix=tts or the manual's switch: speech synthesis, no mp3
       audio.playVoice(relsFor(id, file, who), fin).then((r) => {
         if (g !== gen || cur !== item || r.status === 'stale') return;
-        if (r.status === 'file') { item.src = 'file'; setTimeout(fin, r.dur * 1000 + 2500); } else { item.src = 'tts'; tts(); }
+        if (r.status === 'file') { item.src = 'file'; timeVoiceLine(r.dur * 1000); setTimeout(fin, r.dur * 1000 + 2500); } else { item.src = 'tts'; tts(); }
       });
     }, lead);
   }
@@ -88,15 +107,33 @@ const voice = (() => {
     say(id, vars, file) { queue.push({ id, vars, file }); pump(); },
     stop() { gen++; queue.length = 0; busy = false; cur = null; audio.stopVoice(); audio.duck(false); $('#case').classList.remove('talk'); try { speechSynthesis?.cancel(); } catch { /* none */ } },
     get cur() { return cur; },
+    refresh: pickVoices,
   };
 })();
 
 // ---------------- sim-only local feel + spoken line (engine parity unchanged) ----------------
-function showVoiceLine(text) {
+function showVoiceLine(text, holdMs) {
   const el = $('#live'); if (!el) return;
-  el.textContent = text || '';
+  el.classList.remove('scrolls'); el.style.removeProperty('--cap-dy');
+  if (text) { const inner = document.createElement('span'); inner.className = 'cap-in'; inner.textContent = text; el.replaceChildren(inner); } else el.textContent = '';
   el.hidden = !text;
   try { placeArmHint(); } catch { /* before layout */ }
+  timeVoiceLine(holdMs);
+  try { placeChrome(); } catch { /* before layout */ }
+}
+function timeVoiceLine(holdMs) {
+  const el = $('#live'); if (!el || el.hidden || FAST) return;
+  const inner = el.querySelector('.cap-in'); if (!inner) return;
+  const text = inner.textContent || '';
+  const over = el.scrollHeight - el.clientHeight;
+  el.classList.remove('scrolls');
+  if (over <= 2 || !text) return;
+  const hold = holdMs != null ? holdMs : (400 + text.split(/\s+/).length * 360);
+  const { delay, dur } = captionScrollTiming(hold);
+  el.style.setProperty('--cap-dy', `${-over}px`);
+  el.style.setProperty('--cap-delay', `${delay}ms`);
+  el.style.setProperty('--cap-ms', `${dur}ms`);
+  void el.offsetWidth; el.classList.add('scrolls');
 }
 function feel(el, kind = 'press', snd = null) {
   if (!el) return;
@@ -154,6 +191,40 @@ function bindFaceSwipe(face, i) {
     if (!dragged) { audio.sfx('encoder_press'); send('ENC_PRESS', { i }); }
   });
 }
+
+// ---------------- language (0.9.5) ----------------
+// Static plates and aria labels carry data-t / data-t-aria keys; the FR text is in the HTML so there is no English flash, applyStatic() swaps it for EN.
+let manual = null;
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  $$('[data-t]').forEach((el) => { if (el.closest('#manual')) return; const v = str(el.dataset.t); if (typeof v !== 'string') return; el.textContent = v; if (el.dataset.text !== undefined) el.dataset.text = v; });
+  $$('[data-t-aria]').forEach((el) => { if (el.closest('#manual')) return; const v = str(el.dataset.tAria); if (typeof v === 'string') el.setAttribute('aria-label', v); });
+  document.title = t('title');
+  const md = document.querySelector('meta[name="description"]'); if (md && t('description')) md.setAttribute('content', t('description'));
+}
+function relabel() {
+  applyStatic();
+  $$('.bar').forEach((el, b) => el.setAttribute('aria-label', t('bar', { n: b + 1 })));
+  $$('.knob').forEach((k, i) => { k.querySelector('.kb.up')?.setAttribute('aria-label', t('knobUp', { n: i + 1 })); k.querySelector('.kb.dn')?.setAttribute('aria-label', t('knobDown', { n: i + 1 })); });
+  knobs.forEach((f) => { f.textContent = ''; });                       // renderDom writes the letter and its label again on the next frame
+  $('#joyPress')?.setAttribute('aria-label', t('joyPress')); $('#joy')?.setAttribute('aria-label', t('joystick'));
+  $('#tm')?.setAttribute('aria-label', t('clock')); $('#cyd1')?.setAttribute('aria-label', t('cyd1')); $('#cyd2')?.setAttribute('aria-label', t('cyd2'));
+  $('#btnMute')?.setAttribute('aria-label', t('mute')); $('#btnAgain')?.setAttribute('aria-label', t('again')); $('#btnFrames')?.setAttribute('aria-label', t('frames'));
+  $('#btnManual')?.setAttribute('aria-label', str('ui.manualOpen'));
+  const ah = $('#armHint'); if (ah && !ah.hidden) ah.textContent = t('armHint');
+  const hh = $('#holdHint'); if (hh && !hh.hidden) hh.textContent = t('holdHint');
+  voice.refresh(); manual?.refresh();
+}
+function setLang(l) {
+  LANG = l === 'en' ? 'en' : 'fr';
+  STR = STRS[LANG]?.sim ? STRS[LANG] : STRS.en;
+  try { localStorage.setItem(LANG_KEY, LANG); } catch { /* not kept */ }
+  const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); history.replaceState(null, '', u); }   // the stored choice now wins over ?lang=
+  audio.setVoiceDir(LANG === 'en' ? 'v/' : '../audio-fr/v/');
+  winKey = '';
+  relabel();
+}
+function setVoiceMode(m) { try { localStorage.setItem(VOICE_KEY, m); } catch { /* not kept */ } winKey = ''; if (m !== 'tts') audio.warm(); else audio.prefetch([]); }
 
 // ---------------- build the case ----------------
 const bays = [], ports = [], knobs = [];
@@ -263,7 +334,7 @@ function build() {
       const on = document.documentElement.dataset.frames === 'turq';
       framesBtn.setAttribute('aria-pressed', String(on));
       framesBtn.setAttribute('aria-label', t('frames'));
-      framesBtn.textContent = 'FR';
+      framesBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';   // 0.9.5: was the text "FR", which now reads as a language switch
     };
     tap(framesBtn, () => {
       const on = document.documentElement.dataset.frames !== 'turq';
@@ -275,6 +346,18 @@ function build() {
       paintFrames();
     });
     paintFrames();
+  }
+  const manBtn = $('#btnManual');
+  if (manBtn) {
+    manBtn.setAttribute('aria-label', str('ui.manualOpen'));
+    let wait = 0;
+    manBtn.addEventListener('click', () => { clearTimeout(wait); manual?.open(); });
+    manBtn.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') return;
+      if (manBtn.disabled) return;
+      clearTimeout(wait);
+      wait = setTimeout(() => { if (!manual?.isOpen) manual?.open(); }, 320);
+    });
   }
   // touch screens: one packet per CYD2 gesture (logical 320 x 240 landscape, rot 3 USB west)
   const scr2 = $('#scr2'); let tid = null, g0 = null, gLast = null, holdT = 0, holding = false;
@@ -297,6 +380,7 @@ function build() {
   $('#scr1').addEventListener('pointerdown', (e) => send('TAP', { scr: 1, ...xy(e, $('#scr1')) }));
   // keyboard (desktop): digits # * = keypad, arrows = joystick, Enter = joystick press, H held = finger on the 2nd eye's pupil
   addEventListener('keydown', (e) => {
+    if ($('#manual')?.open) return;   // 0.9.5: keys belong to the manual while it is open
     if (e.repeat && e.key.toLowerCase() !== 'h') return;
     if (/^[0-9#*]$/.test(e.key)) send('KEYPAD', { key: e.key });
     else if (e.key.startsWith('Arrow')) { e.preventDefault(); send('JOY_DIR', { dir: e.key.slice(5).toLowerCase() }); }
@@ -501,10 +585,18 @@ function renderDom(v, now) {
   $('#keypad').classList.toggle('locked', !!(v.cyd2.mode === 'boxes' && v.cyd2.locked));
   const step = $('#stepId');
   if (step) {
-    const label = !S.arm ? 'ARM' : (S.game === 'cal' ? 'CAL' : (S.game || '').toUpperCase());
-    const n = S.arm && S.stepIdx >= 0 ? ` · ${S.stepIdx + 1}/11` : '';
-    const txt = label + n;
-    if (step.textContent !== txt) step.textContent = txt;
+    const land = document.documentElement.dataset.orient === 'landscape';
+    let label;
+    if (!S.arm) label = str('ui.stepArm') || 'ARM';
+    else if (S.game === 'cal') label = str('ui.stepCal') || 'CAL';
+    else if (S.game === 'call') label = str('ui.stepCall') || 'CALL';
+    else {
+      const n = /^(?:j)(\d+)$/i.exec(S.game || '')?.[1];
+      label = n ? str('ui.stepGame', { n }) : (S.game || '').toUpperCase();
+    }
+    const n = S.arm && S.stepIdx >= 0 ? `${S.stepIdx + 1}/11` : '';
+    const txt = n ? (land ? `${label}\n${n}` : `${label} · ${n}`) : label;
+    if (step.textContent !== txt) { step.textContent = txt; try { placeChrome(); } catch { /* layout */ } }
     step.hidden = false;
   }
   if (v.lights) { $('#arm').classList.toggle('lit', v.lights.arm); $('#tx').classList.toggle('lit', v.lights.tx); }
@@ -636,6 +728,10 @@ const CHROME_GUTTER = 55; // 45 px button + 8 px gap + 2 px slack, reserved so c
 const CAPTION_GUTTER = 80; // spoken line + step, reserved under #fit so they never cover the case
 const CAPTION_LAND = 48;   // landscape: step id and spoken line share one row
 
+function floorY() {
+  const safeB = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0;
+  return innerHeight - 12 - safeB;
+}
 function placeChrome() {
   const chrome = document.querySelector('.chrome'), fit = $('#fit');
   if (!chrome || !fit) return;
@@ -643,12 +739,12 @@ function placeChrome() {
   const gutter = parseFloat(document.documentElement.dataset.chromeGutter || '0') || 0;
   chrome.style.right = 'auto';
   if (gutter > 0 && fb.right + 8 + 45 <= innerWidth) {
-    chrome.style.flexDirection = 'column';
+    chrome.style.flexDirection = 'column'; chrome.dataset.dir = 'column';
     chrome.style.left = `${Math.round(fb.right + 8)}px`;
     chrome.style.top = `${Math.max(8, Math.round(fb.top))}px`;
   } else {
-    chrome.style.flexDirection = 'row';
-    const w = chrome.offsetWidth || 151;
+    chrome.style.flexDirection = 'row'; chrome.dataset.dir = 'row';
+    const w = chrome.offsetWidth || 204;
     chrome.style.left = `${Math.max(8, Math.round(innerWidth - w - 8))}px`;
     chrome.style.top = `${Math.max(4, Math.round(fb.top) - 2)}px`;
   }
@@ -657,12 +753,13 @@ function placeChrome() {
   const width = Math.max(160, Math.round(Math.min(fb.width, innerWidth - left - 8)));
   let top = Math.round(fb.bottom + 4);
   const liveH = live && !live.hidden ? (live.offsetHeight || 36) : 20;
-  const stepH = 16;
-  if (top + stepH + 2 + liveH > innerHeight - 4) top = Math.max(8, innerHeight - 6 - liveH - stepH);
+  const stepH = step && !step.hidden ? (step.offsetHeight || 16) : 16;
+  const floor = floorY();
+  if (top + stepH + 2 + liveH > floor) top = Math.max(8, floor - liveH - stepH - 2);
   if (document.documentElement.dataset.orient === 'landscape') {
-    // one row: [step id] [spoken line]
-    const sw = 92;   // room for "J10 · 11/11"
-    const rowTop = Math.min(innerHeight - 4 - Math.max(liveH, stepH), Math.round(fb.bottom + 3));
+    // one column of the step id, then the spoken line (step may wrap to two lines in FR)
+    const sw = Math.max(80, Math.round((step && !step.hidden ? step.offsetWidth : 92) + 8));
+    const rowTop = Math.min(floor - Math.max(liveH, stepH), Math.round(fb.bottom + 3));
     if (step) { step.style.left = `${left}px`; step.style.bottom = 'auto'; step.style.top = `${rowTop + 8}px`; }
     if (live) { live.style.left = `${left + sw}px`; live.style.right = 'auto'; live.style.bottom = 'auto'; live.style.top = `${rowTop}px`; live.style.width = `${Math.max(120, width - sw)}px`; live.style.maxWidth = `${Math.max(120, width - sw)}px`; }
     return;
@@ -844,6 +941,7 @@ let lastSecs = -1;
 // ---------------- voice prefetch window (0.9.4): the current step + the next one, not all 119 files ----------------
 let winKey = '', winRetryAt = 0;
 function prefetchVoices(secs) {
+  if (voiceModeOf() === 'tts') { winKey = 'tts'; return; }             // speech synthesis: do not download recorded voice files
   const key = `${S.phase}|${S.game}|${S.phase === 'play' && secs >= 0 && secs <= LOSE_SOON_S}`;
   if (key === winKey || performance.now() < winRetryAt) return;
   winKey = key;
@@ -888,9 +986,14 @@ function frame() {
 }
 
 async function main() {
-  try { STR = await (await fetch('strings/v09-en.json?v=0.9.4')).json(); } catch { /* keep ids */ }
+  const load = async (l) => { try { return await (await fetch(`strings/v09-${l}.json?v=0.9.5`)).json(); } catch { return {}; } };
+  const [en, fr] = await Promise.all([load('en'), load('fr')]);
+  STRS = { en, fr }; STR = STRS[LANG]?.sim ? STRS[LANG] : STRS.en;
+  voice.refresh();
   try { await document.fonts.load(FONT(60)); } catch { /* fallback font */ }
   build();
+  manual = createManual({ order: E.ORDER, state: S, str, getLang: () => LANG, setLang, voiceMode: voiceModeOf, setVoiceMode });
+  if (LANG !== 'fr') applyStatic();
   if (!S.arm) showVoiceLine(t('armHint') || 'Lift the blue cover, then flip ARM.');
   eye1 = createEye($('#eye1'), { config: eyeCfg, reducedMotion: reduced, fpsCap: 30 }); eye1.start();
   eye2 = createEye($('#eye2'), { config: eye2Cfg, reducedMotion: reduced, fpsCap: 24 }); eye2.start();

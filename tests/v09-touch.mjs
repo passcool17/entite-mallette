@@ -173,7 +173,7 @@ const afterArm = await page.evaluate(() => ({
 }));
 note(afterArm.arm === true, `ARM via touch starts play (game=${afterArm.game})`);
 note(!afterArm.liveHidden && afterArm.live.length > 0, `spoken line visible after ARM: "${afterArm.live.slice(0, 80)}"`);
-note(!afterArm.stepHidden && /CAL|J1|ARM/.test(afterArm.step), `step visible: "${afterArm.step}"`);
+note(!afterArm.stepHidden && /CAL|J1|ARM|Épreuve|Challenge|Mise en route|Start-up|Appel|Call/.test(afterArm.step), `step visible: "${afterArm.step}"`);
 await page.screenshot({ path: path.join(OUT, '07-after-arm-fixed.png') });
 
 await audit('after-ARM', []);

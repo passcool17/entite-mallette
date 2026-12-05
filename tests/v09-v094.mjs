@@ -60,7 +60,7 @@ const errors = [], reqs = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.includes('/audio/')) reqs.push(u.pathname.replace(/^.*\/audio\//, '')); });
 const tapSel = async (sel) => { const b = await page.locator(sel).first().boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
-const open = async (suffix) => { reqs.length = 0; await page.goto(`${server.base}case09.html?${suffix}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.__case09?.audio); await page.waitForTimeout(300); };
+const open = async (suffix) => { reqs.length = 0; const q = /(?:^|&)lang=/.test(suffix) ? suffix : `${suffix}&lang=en`; await page.goto(`${server.base}case09.html?${q}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.__case09?.audio); await page.waitForTimeout(300); };
 const st = () => page.evaluate(() => { const a = window.__case09.audio; return { fetched: [], ...a.stats, state: a.ctxState, muted: a.muted, loaded: a.loaded || [] }; });
 
 // 1b. retry: J1 intro (in the idle window) fails twice with 503, then loads; taunt3 always fails: given up, not cached, asked again later

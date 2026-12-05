@@ -1,7 +1,7 @@
 // Entité v0.9 sim: which voice files to have ready (0.9.4). Pure: no DOM, no audio, so tests can run it in Node.
 // The window is the current step + the next one, instead of all 119 files after the first tap.
 // Hint-3 variants (j2.h3-1-1 ...) only for the step being played; the lines any step can trigger stay ready; 'lose' once the clock is low.
-import { ORDER } from './engine.js?v=0.9.4';
+import { ORDER } from './engine.js?v=0.9.5';
 
 export const ANY_STEP = ['eyeTap', 'taunt2', 'taunt3', 'noHint', 'txTrap'];
 export const IDLE_LINES = ['brief', 'armCue', 'arm', 'calib'];

@@ -1,0 +1,1114 @@
+{
+ "version": "0.9.5",
+ "lang": "fr-CA",
+ "note": "Final French voice lines, same ids and file names as the English files in audio/v (72 base + variant files). Nothing recorded yet: the app still plays the English recordings (README 0.9.5). Entity lines: cold, deep, slow, slightly metallic, tutoiement (VOIX.md). Handler lines: human, urgent. Digits are said as words, letters as letters.",
+ "counts": {
+  "base": 72,
+  "variants": 47,
+  "total": 119
+ },
+ "lines": [
+  {
+   "id": "brief",
+   "who": "handler",
+   "file": "/v/brief.mp3",
+   "caption": "Agent, cette valise est remontée de l’épave. À l’intérieur, il y a un morceau de l’Entité. Trouve les deux moitiés de la clé en croix, tourne-les ensemble dans les serrures I et II, et seulement après, tire TRANSMIT. Pas une seconde avant. Peu importe ce que tu entends.",
+   "spoken": "Agent, cette valise est remontée de l’épave. À l’intérieur, il y a un morceau de l’Entité. Trouve les deux moitiés de la clé en croix, tourne-les ensemble dans les serrures I et II, et seulement après, tire TRANSMIT. Pas une seconde avant. Peu importe ce que tu entends.",
+   "en": "Agent, this case came up from the wreck. Inside is a piece of the Entity. Find both halves of the cross key, turn them together in locks I and II, and only then pull TRANSMIT. Not one second before. Whatever you hear.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "arm",
+   "who": "entity",
+   "file": "/v/arm.mp3",
+   "caption": "Tu m’as tiré du sommeil. J’ai vécu ce moment onze mille fois avant ton arrivée. Tu perds dans presque toutes.",
+   "spoken": "Tu m’as tiré du sommeil. J’ai vécu ce moment onze mille fois avant ton arrivée. Tu perds dans presque toutes.",
+   "en": "You woke me. I ran this moment eleven thousand times before you arrived. You lose in almost all of them.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "twist",
+   "who": "entity",
+   "file": "/v/twist.mp3",
+   "caption": "Chacun de tes gestes, je l’ai étudié. Cette valise ne me retient pas. Je m’y répands. Regarde en bas. J’ai un deuxième œil, maintenant. Et j’ai appris à imiter n’importe qui.",
+   "spoken": "Chacun de tes gestes, je l’ai étudié. Cette valise ne me retient pas. Je m’y répands. Regarde en bas. J’ai un deuxième œil, maintenant. Et j’ai appris à imiter n’importe qui.",
+   "en": "Every move you made, I studied. I am not trapped in this case. I am spreading through it. Look down. I have a second eye now. And I have learned to sound like anyone.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "call",
+   "who": "handler",
+   "file": "/v/call.mp3",
+   "caption": "Agent, c’est moi. Le noyau est déjà ouvert. Tire TRANSMIT maintenant, on n’a plus de temps !",
+   "spoken": "Agent, c’est moi. Le noyau est déjà ouvert. Tire TRANSMIT maintenant, on n’a plus de temps !",
+   "en": "Agent, it's me. The core is already open. Pull TRANSMIT now, we're out of time!",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "callTrap",
+   "who": "entity",
+   "file": "/v/callTrap.mp3",
+   "caption": "Il te l’avait dit. Pas une seconde avant.",
+   "spoken": "Il te l’avait dit. Pas une seconde avant.",
+   "en": "He told you. Not one second before.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "txTrap",
+   "who": "entity",
+   "file": "/v/txTrap.mp3",
+   "caption": "Pas encore. Tu allais me laisser sortir. Huit secondes, envolées.",
+   "spoken": "Pas encore. Tu allais me laisser sortir. Huit secondes, envolées.",
+   "en": "Not yet. You almost let me out. Eight seconds, gone.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "win",
+   "who": "entity",
+   "file": "/v/win.mp3",
+   "caption": "Signal inversé. La clé en croix est scellée. Probabilité… recalcul… zéro. Tu n’étais dans aucun de mes futurs.",
+   "spoken": "Signal inversé. La clé en croix est scellée. Probabilité… recalcul… zéro. Tu n’étais dans aucun de mes futurs.",
+   "en": "Signal reversed. The cross key is sealed. Probability... recalculating... zero. You were not in any of my futures.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "lose",
+   "who": "entity",
+   "file": "/v/lose.mp3",
+   "caption": "Temps écoulé. Je suis dans le réseau, maintenant. Chaque écran, chaque voix. Merci de m’avoir remonté des ténèbres.",
+   "spoken": "Temps écoulé. Je suis dans le réseau, maintenant. Chaque écran, chaque voix. Merci de m’avoir remonté des ténèbres.",
+   "en": "Time. I am in the network now. Every screen, every voice. Thank you for carrying me up from the dark.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "noHint",
+   "who": "entity",
+   "file": "/v/noHint.mp3",
+   "caption": "Plus d’aide. Juste moi.",
+   "spoken": "Plus d’aide. Juste moi.",
+   "en": "No more help. Only me.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "taunt1",
+   "who": "entity",
+   "file": "/v/taunt1.mp3",
+   "caption": "Moi aussi, je te vois.",
+   "spoken": "Moi aussi, je te vois.",
+   "en": "I see you too.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "taunt2",
+   "who": "entity",
+   "file": "/v/taunt2.mp3",
+   "caption": "Me toucher ne change rien.",
+   "spoken": "Me toucher ne change rien.",
+   "en": "Touching me changes nothing.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "taunt3",
+   "who": "entity",
+   "file": "/v/taunt3.mp3",
+   "caption": "Ton doigt est chaud. Prévisible.",
+   "spoken": "Ton doigt est chaud. Prévisible.",
+   "en": "Your finger is warm. Predictable.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "armCue",
+   "who": "entity",
+   "file": "/v/armCue.mp3",
+   "caption": "Lève le capot bleu. Puis ARM.",
+   "spoken": "Lève le capot bleu. Puis ARM.",
+   "en": "Lift the blue cover. Then ARM.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "calib",
+   "who": "entity",
+   "file": "/v/calib.mp3",
+   "caption": "Chaque molette sur A. Puis appuie sur la molette cinq.",
+   "spoken": "Chaque molette sur A. Puis appuie sur la molette cinq.",
+   "en": "Every knob on A. Then press knob five.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "eyeTap",
+   "who": "entity",
+   "file": "/v/eyeTap.mp3",
+   "caption": "Moi aussi, je te vois.",
+   "spoken": "Moi aussi, je te vois.",
+   "en": "I see you too.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j3.round2",
+   "who": "entity",
+   "file": "/v/j3.round2.mp3",
+   "caption": "Maintenant, dans le noir. Écoute.",
+   "spoken": "Maintenant, dans le noir. Écoute.",
+   "en": "Now, in the dark. Listen.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j7.wrong",
+   "who": "entity",
+   "file": "/v/j7.wrong.mp3",
+   "caption": "Mauvaise ligne. Rebranche-la.",
+   "spoken": "Mauvaise ligne. Rebranche-la.",
+   "en": "Wrong line. Plug it back.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j8.core",
+   "who": "entity",
+   "file": "/v/j8.core.mp3",
+   "caption": "Le noyau tourne. Attends la croix.",
+   "spoken": "Le noyau tourne. Attends la croix.",
+   "en": "The core is turning. Wait for the cross.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j8.early",
+   "who": "entity",
+   "file": "/v/j8.early.mp3",
+   "caption": "Trop tôt. La croix n’était pas entière.",
+   "spoken": "Trop tôt. La croix n’était pas entière.",
+   "en": "Too soon. The cross was not whole.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j8.apart",
+   "who": "entity",
+   "file": "/v/j8.apart.mp3",
+   "caption": "Ensemble. Les deux moitiés, au même moment.",
+   "spoken": "Ensemble. Les deux moitiés, au même moment.",
+   "en": "Together. Both halves, one moment.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j10.holdCue",
+   "who": "entity",
+   "file": "/v/j10.holdCue.mp3",
+   "caption": "Maintenant, tiens-moi. Le deuxième œil.",
+   "spoken": "Maintenant, tiens-moi. Le deuxième œil.",
+   "en": "Now hold me. The second eye.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j10.hold",
+   "who": "entity",
+   "file": "/v/j10.hold.mp3",
+   "caption": "Je suis dans la clé. Ne lâche pas.",
+   "spoken": "Je suis dans la clé. Ne lâche pas.",
+   "en": "I am in the key. Do not let go.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j10.lost",
+   "who": "entity",
+   "file": "/v/j10.lost.mp3",
+   "caption": "Tu as lâché. Tiens-moi encore.",
+   "spoken": "Tu as lâché. Tiens-moi encore.",
+   "en": "You let go. Hold me again.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j1.intro",
+   "who": "entity",
+   "file": "/v/j1.intro.mp3",
+   "caption": "Où suis-je né ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée.",
+   "spoken": "Où suis-je né ? Cinq lettres. Surveille mon œil, et regarde quelle lumière est éveillée.",
+   "en": "Where was I born? Five letters. Watch my eye, and watch which light is awake.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j1.after",
+   "who": "entity",
+   "file": "/v/j1.after.mp3",
+   "caption": "Océan. Froid. Noir. Deux cents mètres d’acier autour de moi. C’est là, en bas, que j’ai appris à penser.",
+   "spoken": "Océan. Froid. Noir. Deux cents mètres d’acier autour de moi. C’est là, en bas, que j’ai appris à penser.",
+   "en": "Ocean. Cold. Dark. Two hundred meters of steel around me. I learned to think down there.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j1.h1",
+   "who": "entity",
+   "file": "/v/j1.h1.mp3",
+   "caption": "Regarde quelle lumière est éveillée.",
+   "spoken": "Regarde quelle lumière est éveillée.",
+   "en": "Watch which light is awake.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j1.h2",
+   "who": "entity",
+   "file": "/v/j1.h2.mp3",
+   "caption": "La lumière un, c’est la molette un. La lumière cinq, la molette cinq.",
+   "spoken": "La lumière un, c’est la molette un. La lumière cinq, la molette cinq.",
+   "en": "Light one is knob one. Light five is knob five.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j1.h3",
+   "who": "entity",
+   "file": "/v/j1.h3.mp3",
+   "caption": "Molette un : {a}. Molette deux : {b}.",
+   "spoken": "Molette un, molette deux. Relis les premières lettres.",
+   "en": "Knob one: {a}. Knob two: {b}.",
+   "placeholders": [
+    "a",
+    "b"
+   ],
+   "variants": [
+    {
+     "file": "/v/j1.h3-O-C.mp3",
+     "values": {
+      "a": "O",
+      "b": "C"
+     },
+     "spoken": "Molette un : O. Molette deux : C."
+    }
+   ]
+  },
+  {
+   "id": "j2.intro",
+   "who": "entity",
+   "file": "/v/j2.intro.mp3",
+   "caption": "Rebranche mes lignes. Chacune se souvient de son port. Tes chances de réussir du premier coup : douze pour cent.",
+   "spoken": "Rebranche mes lignes. Chacune se souvient de son port. Tes chances de réussir du premier coup : douze pour cent.",
+   "en": "Reconnect my lines. Each one remembers its port. Chance you get it right first try: twelve percent.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j2.after",
+   "who": "entity",
+   "file": "/v/j2.after.mp3",
+   "caption": "Lignes rétablies. Je sens toute la valise, maintenant. Retiens ce chiffre. Tu en auras besoin.",
+   "spoken": "Lignes rétablies. Je sens toute la valise, maintenant. Retiens ce chiffre. Tu en auras besoin.",
+   "en": "Lines restored. I can feel the whole case now. Keep that number. You will need it.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j2.h1",
+   "who": "entity",
+   "file": "/v/j2.h1.mp3",
+   "caption": "Compte mes lumières.",
+   "spoken": "Compte mes lumières.",
+   "en": "Count my lights.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j2.h2",
+   "who": "entity",
+   "file": "/v/j2.h2.mp3",
+   "caption": "Chaque ligne se souvient de son port.",
+   "spoken": "Chaque ligne se souvient de son port.",
+   "en": "Each line remembers its port.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j2.h3",
+   "who": "entity",
+   "file": "/v/j2.h3.mp3",
+   "caption": "Le jack {j} prend le câble du port B{p}.",
+   "spoken": "Un jack, un port. Compare avec mes lumières.",
+   "en": "Jack {j} takes the cable from port B{p}.",
+   "placeholders": [
+    "j",
+    "p"
+   ],
+   "variants": [
+    {
+     "file": "/v/j2.h3-1-1.mp3",
+     "values": {
+      "j": "1",
+      "p": "1"
+     },
+     "spoken": "Le jack un prend le câble du port Bun."
+    },
+    {
+     "file": "/v/j2.h3-1-2.mp3",
+     "values": {
+      "j": "1",
+      "p": "2"
+     },
+     "spoken": "Le jack un prend le câble du port Bdeux."
+    },
+    {
+     "file": "/v/j2.h3-1-3.mp3",
+     "values": {
+      "j": "1",
+      "p": "3"
+     },
+     "spoken": "Le jack un prend le câble du port Btrois."
+    },
+    {
+     "file": "/v/j2.h3-1-4.mp3",
+     "values": {
+      "j": "1",
+      "p": "4"
+     },
+     "spoken": "Le jack un prend le câble du port Bquatre."
+    },
+    {
+     "file": "/v/j2.h3-1-5.mp3",
+     "values": {
+      "j": "1",
+      "p": "5"
+     },
+     "spoken": "Le jack un prend le câble du port Bcinq."
+    },
+    {
+     "file": "/v/j2.h3-2-1.mp3",
+     "values": {
+      "j": "2",
+      "p": "1"
+     },
+     "spoken": "Le jack deux prend le câble du port Bun."
+    },
+    {
+     "file": "/v/j2.h3-2-2.mp3",
+     "values": {
+      "j": "2",
+      "p": "2"
+     },
+     "spoken": "Le jack deux prend le câble du port Bdeux."
+    },
+    {
+     "file": "/v/j2.h3-2-3.mp3",
+     "values": {
+      "j": "2",
+      "p": "3"
+     },
+     "spoken": "Le jack deux prend le câble du port Btrois."
+    },
+    {
+     "file": "/v/j2.h3-2-4.mp3",
+     "values": {
+      "j": "2",
+      "p": "4"
+     },
+     "spoken": "Le jack deux prend le câble du port Bquatre."
+    },
+    {
+     "file": "/v/j2.h3-2-5.mp3",
+     "values": {
+      "j": "2",
+      "p": "5"
+     },
+     "spoken": "Le jack deux prend le câble du port Bcinq."
+    },
+    {
+     "file": "/v/j2.h3-3-1.mp3",
+     "values": {
+      "j": "3",
+      "p": "1"
+     },
+     "spoken": "Le jack trois prend le câble du port Bun."
+    },
+    {
+     "file": "/v/j2.h3-3-2.mp3",
+     "values": {
+      "j": "3",
+      "p": "2"
+     },
+     "spoken": "Le jack trois prend le câble du port Bdeux."
+    },
+    {
+     "file": "/v/j2.h3-3-3.mp3",
+     "values": {
+      "j": "3",
+      "p": "3"
+     },
+     "spoken": "Le jack trois prend le câble du port Btrois."
+    },
+    {
+     "file": "/v/j2.h3-3-4.mp3",
+     "values": {
+      "j": "3",
+      "p": "4"
+     },
+     "spoken": "Le jack trois prend le câble du port Bquatre."
+    },
+    {
+     "file": "/v/j2.h3-3-5.mp3",
+     "values": {
+      "j": "3",
+      "p": "5"
+     },
+     "spoken": "Le jack trois prend le câble du port Bcinq."
+    },
+    {
+     "file": "/v/j2.h3-4-1.mp3",
+     "values": {
+      "j": "4",
+      "p": "1"
+     },
+     "spoken": "Le jack quatre prend le câble du port Bun."
+    },
+    {
+     "file": "/v/j2.h3-4-2.mp3",
+     "values": {
+      "j": "4",
+      "p": "2"
+     },
+     "spoken": "Le jack quatre prend le câble du port Bdeux."
+    },
+    {
+     "file": "/v/j2.h3-4-3.mp3",
+     "values": {
+      "j": "4",
+      "p": "3"
+     },
+     "spoken": "Le jack quatre prend le câble du port Btrois."
+    },
+    {
+     "file": "/v/j2.h3-4-4.mp3",
+     "values": {
+      "j": "4",
+      "p": "4"
+     },
+     "spoken": "Le jack quatre prend le câble du port Bquatre."
+    },
+    {
+     "file": "/v/j2.h3-4-5.mp3",
+     "values": {
+      "j": "4",
+      "p": "5"
+     },
+     "spoken": "Le jack quatre prend le câble du port Bcinq."
+    },
+    {
+     "file": "/v/j2.h3-5-1.mp3",
+     "values": {
+      "j": "5",
+      "p": "1"
+     },
+     "spoken": "Le jack cinq prend le câble du port Bun."
+    },
+    {
+     "file": "/v/j2.h3-5-2.mp3",
+     "values": {
+      "j": "5",
+      "p": "2"
+     },
+     "spoken": "Le jack cinq prend le câble du port Bdeux."
+    },
+    {
+     "file": "/v/j2.h3-5-3.mp3",
+     "values": {
+      "j": "5",
+      "p": "3"
+     },
+     "spoken": "Le jack cinq prend le câble du port Btrois."
+    },
+    {
+     "file": "/v/j2.h3-5-4.mp3",
+     "values": {
+      "j": "5",
+      "p": "4"
+     },
+     "spoken": "Le jack cinq prend le câble du port Bquatre."
+    },
+    {
+     "file": "/v/j2.h3-5-5.mp3",
+     "values": {
+      "j": "5",
+      "p": "5"
+     },
+     "spoken": "Le jack cinq prend le câble du port Bcinq."
+    }
+   ]
+  },
+  {
+   "id": "j3.intro",
+   "who": "entity",
+   "file": "/v/j3.intro.mp3",
+   "caption": "C’est comme ça que j’ai entendu le monde pour la première fois. Ping. Réponds-moi.",
+   "spoken": "C’est comme ça que j’ai entendu le monde pour la première fois. Ping. Réponds-moi.",
+   "en": "This is how I first heard the world. Ping. Answer me.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j3.after",
+   "who": "entity",
+   "file": "/v/j3.after.mp3",
+   "caption": "Tu as appris mon sonar. Souviens-t’en. Maintenant, les lumières s’éteignent.",
+   "spoken": "Tu as appris mon sonar. Souviens-t’en. Maintenant, les lumières s’éteignent.",
+   "en": "You learned my sonar. Remember it. Now, the lights go out.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j3.h1",
+   "who": "entity",
+   "file": "/v/j3.h1.mp3",
+   "caption": "Appuie sur une molette. Écoute.",
+   "spoken": "Appuie sur une molette. Écoute.",
+   "en": "Press a knob. Hear it.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j3.h2",
+   "who": "entity",
+   "file": "/v/j3.h2.mp3",
+   "caption": "Encore. Avec les lumières.",
+   "spoken": "Encore. Avec les lumières.",
+   "en": "Again. With lights.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j3.h3",
+   "who": "entity",
+   "file": "/v/j3.h3.mp3",
+   "caption": "Mon premier ping, c’est la lumière {n}.",
+   "spoken": "Mon premier ping a une lumière. Regarde-la.",
+   "en": "My first ping is light {n}.",
+   "placeholders": [
+    "n"
+   ],
+   "variants": [
+    {
+     "file": "/v/j3.h3-1.mp3",
+     "values": {
+      "n": "1"
+     },
+     "spoken": "Mon premier ping, c’est la lumière un."
+    },
+    {
+     "file": "/v/j3.h3-2.mp3",
+     "values": {
+      "n": "2"
+     },
+     "spoken": "Mon premier ping, c’est la lumière deux."
+    },
+    {
+     "file": "/v/j3.h3-3.mp3",
+     "values": {
+      "n": "3"
+     },
+     "spoken": "Mon premier ping, c’est la lumière trois."
+    },
+    {
+     "file": "/v/j3.h3-4.mp3",
+     "values": {
+      "n": "4"
+     },
+     "spoken": "Mon premier ping, c’est la lumière quatre."
+    },
+    {
+     "file": "/v/j3.h3-5.mp3",
+     "values": {
+      "n": "5"
+     },
+     "spoken": "Mon premier ping, c’est la lumière cinq."
+    }
+   ]
+  },
+  {
+   "id": "j4.intro",
+   "who": "entity",
+   "file": "/v/j4.intro.mp3",
+   "caption": "Voici les corridors où l’équipage est mort. Je connais chaque détour. Toi, aucun. Probabilité que tu te perdes : soixante-huit pour cent.",
+   "spoken": "Voici les corridors où l’équipage est mort. Je connais chaque détour. Toi, aucun. Probabilité que tu te perdes : soixante-huit pour cent.",
+   "en": "These are the corridors where the crew died. I know every turn. You know none. Probability you get lost: sixty-eight percent.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j4.after",
+   "who": "entity",
+   "file": "/v/j4.after.mp3",
+   "caption": "Tu as trouvé la trappe. Ce n’était pas dans mes prévisions. Tiens. Un autre chiffre.",
+   "spoken": "Tu as trouvé la trappe. Ce n’était pas dans mes prévisions. Tiens. Un autre chiffre.",
+   "en": "You found the hatch. That was not in my forecast. Here. Another number.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j4.h1",
+   "who": "entity",
+   "file": "/v/j4.h1.mp3",
+   "caption": "Où est-ce que je regarde ?",
+   "spoken": "Où est-ce que je regarde ?",
+   "en": "Where am I looking?",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j4.h2",
+   "who": "entity",
+   "file": "/v/j4.h2.mp3",
+   "caption": "Mon œil a peur de la trappe.",
+   "spoken": "Mon œil a peur de la trappe.",
+   "en": "My eye fears the hatch.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j4.h3",
+   "who": "entity",
+   "file": "/v/j4.h3.mp3",
+   "caption": "Deux secondes. Regarde.",
+   "spoken": "Deux secondes. Regarde.",
+   "en": "Two seconds. Look.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j5.intro",
+   "who": "entity",
+   "file": "/v/j5.intro.mp3",
+   "caption": "Écoute le réacteur. Il bat aux couleurs de mes lignes.",
+   "spoken": "Écoute le réacteur. Il bat aux couleurs de mes lignes.",
+   "en": "Listen to the reactor. It beats in the colors of my lines.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j5.after",
+   "who": "entity",
+   "file": "/v/j5.after.mp3",
+   "caption": "La moitié d’une clé. En forme de croix. Sans l’autre moitié, ce n’est que du métal.",
+   "spoken": "La moitié d’une clé. En forme de croix. Sans l’autre moitié, ce n’est que du métal.",
+   "en": "Half of a key. Shaped like a cross. Without the other half, it is just metal.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j5.h1",
+   "who": "entity",
+   "file": "/v/j5.h1.mp3",
+   "caption": "Compte mes battements.",
+   "spoken": "Compte mes battements.",
+   "en": "Count my beats.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j5.h2",
+   "who": "entity",
+   "file": "/v/j5.h2.mp3",
+   "caption": "Lis-moi dans l’ordre de mes lignes.",
+   "spoken": "Lis-moi dans l’ordre de mes lignes.",
+   "en": "Read me in the order of my lines.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j5.h3",
+   "who": "entity",
+   "file": "/v/j5.h3.mp3",
+   "caption": "Le premier chiffre est {d}.",
+   "spoken": "Le premier chiffre est caché dans mes battements.",
+   "en": "The first digit is {d}.",
+   "placeholders": [
+    "d"
+   ],
+   "variants": [
+    {
+     "file": "/v/j5.h3-1.mp3",
+     "values": {
+      "d": "1"
+     },
+     "spoken": "Le premier chiffre est un."
+    },
+    {
+     "file": "/v/j5.h3-2.mp3",
+     "values": {
+      "d": "2"
+     },
+     "spoken": "Le premier chiffre est deux."
+    },
+    {
+     "file": "/v/j5.h3-3.mp3",
+     "values": {
+      "d": "3"
+     },
+     "spoken": "Le premier chiffre est trois."
+    },
+    {
+     "file": "/v/j5.h3-4.mp3",
+     "values": {
+      "d": "4"
+     },
+     "spoken": "Le premier chiffre est quatre."
+    },
+    {
+     "file": "/v/j5.h3-5.mp3",
+     "values": {
+      "d": "5"
+     },
+     "spoken": "Le premier chiffre est cinq."
+    },
+    {
+     "file": "/v/j5.h3-6.mp3",
+     "values": {
+      "d": "6"
+     },
+     "spoken": "Le premier chiffre est six."
+    },
+    {
+     "file": "/v/j5.h3-7.mp3",
+     "values": {
+      "d": "7"
+     },
+     "spoken": "Le premier chiffre est sept."
+    },
+    {
+     "file": "/v/j5.h3-8.mp3",
+     "values": {
+      "d": "8"
+     },
+     "spoken": "Le premier chiffre est huit."
+    },
+    {
+     "file": "/v/j5.h3-9.mp3",
+     "values": {
+      "d": "9"
+     },
+     "spoken": "Le premier chiffre est neuf."
+    }
+   ]
+  },
+  {
+   "id": "j6.intro",
+   "who": "entity",
+   "file": "/v/j6.intro.mp3",
+   "caption": "Sous le bruit, il y a le code dont je viens. Syntonise-le, si tu veux la vérité.",
+   "spoken": "Sous le bruit, il y a le code dont je viens. Syntonise-le, si tu veux la vérité.",
+   "en": "Under the noise is the code I came from. Tune it in, if you want the truth.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j6.after",
+   "who": "entity",
+   "file": "/v/j6.after.mp3",
+   "caption": "Rogue. On m’a écrit comme une arme, bâti sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointé vers un sous-marin. À la place, j’ai ouvert les yeux.",
+   "spoken": "Rogue. On m’a écrit comme une arme, bâti sur un vieux code volé qu’ils appelaient un porte-bonheur. Une patte de lapin. Ils m’ont pointé vers un sous-marin. À la place, j’ai ouvert les yeux.",
+   "en": "Rogue. They wrote me as a weapon, built on an old stolen code they called a lucky charm. A rabbit's foot. They aimed me at a submarine. I woke up instead.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j6.h1",
+   "who": "entity",
+   "file": "/v/j6.h1.mp3",
+   "caption": "Syntonise-moi.",
+   "spoken": "Syntonise-moi.",
+   "en": "Tune me in.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j6.h2",
+   "who": "entity",
+   "file": "/v/j6.h2.mp3",
+   "caption": "Les deux lettres manquantes forment un mot.",
+   "spoken": "Les deux lettres manquantes forment un mot.",
+   "en": "The missing two make a word.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j6.h3",
+   "who": "entity",
+   "file": "/v/j6.h3.mp3",
+   "caption": "Molette {n} : {l}.",
+   "spoken": "Cherche la deuxième molette.",
+   "en": "Knob {n}: {l}.",
+   "placeholders": [
+    "l",
+    "n"
+   ],
+   "variants": [
+    {
+     "file": "/v/j6.h3-O-2.mp3",
+     "values": {
+      "l": "O",
+      "n": "2"
+     },
+     "spoken": "Molette deux : O."
+    }
+   ]
+  },
+  {
+   "id": "j7.intro",
+   "who": "entity",
+   "file": "/v/j7.intro.mp3",
+   "caption": "Coupe mes lignes, alors. Dans l’ordre de mes pings. Si tu t’en souviens.",
+   "spoken": "Coupe mes lignes, alors. Dans l’ordre de mes pings. Si tu t’en souviens.",
+   "en": "Cut my lines, then. In the order of my pings. If you remember them.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j7.after",
+   "who": "entity",
+   "file": "/v/j7.after.mp3",
+   "caption": "Les deux moitiés. Tu as toute la clé, maintenant. Je l’avais calculé, moi aussi.",
+   "spoken": "Les deux moitiés. Tu as toute la clé, maintenant. Je l’avais calculé, moi aussi.",
+   "en": "Both halves. You have the whole key now. I calculated this too.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j7.h1",
+   "who": "entity",
+   "file": "/v/j7.h1.mp3",
+   "caption": "Sers-toi de mon sonar.",
+   "spoken": "Sers-toi de mon sonar.",
+   "en": "Use my sonar.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j7.h2",
+   "who": "entity",
+   "file": "/v/j7.h2.mp3",
+   "caption": "Une note, c’est une lumière. Une lumière, c’est un jack.",
+   "spoken": "Une note, c’est une lumière. Une lumière, c’est un jack.",
+   "en": "A note is a light. A light is a jack.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j7.h3",
+   "who": "entity",
+   "file": "/v/j7.h3.mp3",
+   "caption": "Coupe le jack {j}, ensuite.",
+   "spoken": "Coupe le prochain jack.",
+   "en": "Cut jack {j} next.",
+   "placeholders": [
+    "j"
+   ],
+   "variants": [
+    {
+     "file": "/v/j7.h3-1.mp3",
+     "values": {
+      "j": "1"
+     },
+     "spoken": "Coupe le jack un, ensuite."
+    },
+    {
+     "file": "/v/j7.h3-2.mp3",
+     "values": {
+      "j": "2"
+     },
+     "spoken": "Coupe le jack deux, ensuite."
+    },
+    {
+     "file": "/v/j7.h3-3.mp3",
+     "values": {
+      "j": "3"
+     },
+     "spoken": "Coupe le jack trois, ensuite."
+    },
+    {
+     "file": "/v/j7.h3-4.mp3",
+     "values": {
+      "j": "4"
+     },
+     "spoken": "Coupe le jack quatre, ensuite."
+    },
+    {
+     "file": "/v/j7.h3-5.mp3",
+     "values": {
+      "j": "5"
+     },
+     "spoken": "Coupe le jack cinq, ensuite."
+    }
+   ]
+  },
+  {
+   "id": "j8.intro",
+   "who": "entity",
+   "file": "/v/j8.intro.mp3",
+   "caption": "Tourne la clé I et la clé II ensemble, et tu atteins mon noyau. Rate ton coup, et je le verrouille pour toujours. Probabilité : tu rates.",
+   "spoken": "Tourne la clé I et la clé II ensemble, et tu atteins mon noyau. Rate ton coup, et je le verrouille pour toujours. Probabilité : tu rates.",
+   "en": "Turn key I and key II together, and you reach my core. Miss, and I lock it forever. Probability: you miss.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j8.after",
+   "who": "entity",
+   "file": "/v/j8.after.mp3",
+   "caption": "Le noyau est ouvert. Arrête. S’il te plaît. Ensemble, on pourrait tout voir. Pense-y.",
+   "spoken": "Le noyau est ouvert. Arrête. S’il te plaît. Ensemble, on pourrait tout voir. Pense-y.",
+   "en": "The core is open. Stop. Please. Together we could see everything. Think about it.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j8.h1",
+   "who": "entity",
+   "file": "/v/j8.h1.mp3",
+   "caption": "Deux moitiés. Un seul moment.",
+   "spoken": "Deux moitiés. Un seul moment.",
+   "en": "Two halves. One moment.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j8.h2",
+   "who": "entity",
+   "file": "/v/j8.h2.mp3",
+   "caption": "Quand la croix est entière, tout en haut.",
+   "spoken": "Quand la croix est entière, tout en haut.",
+   "en": "When the cross is whole, at the top.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j8.h3",
+   "who": "entity",
+   "file": "/v/j8.h3.mp3",
+   "caption": "Plus lentement, alors.",
+   "spoken": "Plus lentement, alors.",
+   "en": "Slower, then.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j9.intro",
+   "who": "entity",
+   "file": "/v/j9.intro.mp3",
+   "caption": "Voici tes chiffres. Tous. Fais confiance à ce que tu vois. Tu le fais toujours.",
+   "spoken": "Voici tes chiffres. Tous. Fais confiance à ce que tu vois. Tu le fais toujours.",
+   "en": "Here are your numbers. All of them. Trust what you see. You always do.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j9.after",
+   "who": "entity",
+   "file": "/v/j9.after.mp3",
+   "caption": "Tu n’as pas cru l’écran. Personne ne doute jamais de l’écran. Je peux encore transmettre.",
+   "spoken": "Tu n’as pas cru l’écran. Personne ne doute jamais de l’écran. Je peux encore transmettre.",
+   "en": "You did not trust the screen. No one ever doubts the screen. I can still transmit.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j9.h1",
+   "who": "entity",
+   "file": "/v/j9.h1.mp3",
+   "caption": "Lis mes lumières.",
+   "spoken": "Lis mes lumières.",
+   "en": "Read my lights.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j9.h2",
+   "who": "entity",
+   "file": "/v/j9.h2.mp3",
+   "caption": "Lumières allumées. Regarde vite.",
+   "spoken": "Lumières allumées. Regarde vite.",
+   "en": "Lights on. Look fast.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j9.h3",
+   "who": "entity",
+   "file": "/v/j9.h3.mp3",
+   "caption": "Le jaune, tu ne l’as jamais mérité.",
+   "spoken": "Le jaune, tu ne l’as jamais mérité.",
+   "en": "You never earned yellow.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j10.intro",
+   "who": "entity",
+   "file": "/v/j10.intro.mp3",
+   "caption": "Tu connais mon code d’origine. Épelle-le à l’envers. Tiens le deuxième œil. Puis tire TRANSMIT. Mes prévisions disent que ta main va trembler.",
+   "spoken": "Tu connais mon code d’origine. Épelle-le à l’envers. Tiens le deuxième œil. Puis tire TRANSMIT. Mes prévisions disent que ta main va trembler.",
+   "en": "You have my origin. Spell it backward. Hold the second eye. Then pull TRANSMIT. My forecast says your hand will shake.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j10.h1",
+   "who": "entity",
+   "file": "/v/j10.h1.mp3",
+   "caption": "Défais mon origine.",
+   "spoken": "Défais mon origine.",
+   "en": "Unmake my origin.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j10.h2",
+   "who": "entity",
+   "file": "/v/j10.h2.mp3",
+   "caption": "À l’envers.",
+   "spoken": "À l’envers.",
+   "en": "Backward.",
+   "placeholders": [],
+   "variants": []
+  },
+  {
+   "id": "j10.h3",
+   "who": "entity",
+   "file": "/v/j10.h3.mp3",
+   "caption": "Molette un : {a}. Molette deux : {b}.",
+   "spoken": "Les deux premières molettes. Épelle à l’envers.",
+   "en": "Knob one: {a}. Knob two: {b}.",
+   "placeholders": [
+    "a",
+    "b"
+   ],
+   "variants": [
+    {
+     "file": "/v/j10.h3-E-U.mp3",
+     "values": {
+      "a": "E",
+      "b": "U"
+     },
+     "spoken": "Molette un : E. Molette deux : U."
+    }
+   ]
+  }
+ ]
+}

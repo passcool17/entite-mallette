@@ -42,7 +42,7 @@ page.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.
 async function tap(x, y) { if (touch) await page.touchscreen.tap(x, y); else { await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(40); await page.mouse.up(); } }
 async function tapSel(sel, dy = 0) { const b = await page.locator(sel).first().boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2 + dy); }
 const st = () => page.evaluate(() => { const a = window.__case09.audio; return { ...a.stats, state: a.ctxState, gain: a.gainNow, muted: a.muted }; });
-const open = async (suffix) => { reqs.length = 0; await page.goto(`${server.base}case09.html?${suffix}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.__case09?.audio); await page.waitForTimeout(300); };
+const open = async (suffix) => { reqs.length = 0; const q = /(?:^|&)lang=/.test(suffix) ? suffix : `${suffix}&lang=en`; await page.goto(`${server.base}case09.html?${q}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.__case09?.audio); await page.waitForTimeout(300); };
 const sfxSince = (n) => page.evaluate((k) => window.__case09.audio.stats.sfxLast.slice(k), n);
 
 // 1. lazy: nothing audible-sized before a gesture, no context

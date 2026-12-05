@@ -1,20 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
-<script>document.documentElement.dataset.orient = innerWidth >= innerHeight ? "landscape" : "portrait";
+<script>(function () { var m = /[?&]lang=(en|fr)\b/.exec(location.search), l = m && m[1]; if (!l) { try { l = localStorage.getItem("entite-mallette.v09.lang"); } catch (e) { /* storage off */ } } document.documentElement.lang = l === "en" ? "en" : "fr"; })();
+document.documentElement.dataset.orient = innerWidth >= innerHeight ? "landscape" : "portrait";
 if (/[?&]frames=turq/.test(location.search)) document.documentElement.dataset.frames = "turq";</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Entity’s Case</title>
+<title>La valise de l’Entité</title>
 <meta name="theme-color" content="#06080a">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Ten games on the real case, one 12:00 clock, under the Entity’s eye. English for now.">
+<meta name="description" content="Dix épreuves sur la vraie valise, un chrono de 12:00, sous l’œil de l’Entité.">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/case09.css?v=0.9.4">
-<script type="module" src="js/v09/sim.js?v=0.9.4"></script>
+<link rel="stylesheet" href="css/case09.css?v=0.9.5">
+<script type="module" src="js/v09/sim.js?v=0.9.5"></script>
 <script>
 try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {}); } catch (e) { /* no SW */ }
 </script>
@@ -23,31 +24,31 @@ try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigat
 <div id="fit"><div id="stage">
 <main class="case" id="case">
   <span class="latch l-top" aria-hidden="true"></span><span class="latch l-bot" aria-hidden="true"></span><span class="latch l-mid" aria-hidden="true"></span>
-  <h1 class="sr-only" id="title">The Entity’s Case</h1>
-  <section class="half lid" aria-label="Lid">
+  <h1 class="sr-only" id="title" data-t="sim.title">La valise de l’Entité</h1>
+  <section class="half lid" aria-label="Couvercle" data-t-aria="sim.lid">
     <span class="shell-rim" aria-hidden="true"></span>
     <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
-    <div class="sticker recovered lid-rec" aria-hidden="true"><strong>RECOVERED</strong><span>DEEP SALVAGE · CORE TERMINAL</span></div>
-    <div class="sticker core-access" aria-hidden="true"><strong>CORE ACCESS</strong><span>CROSS KEY REQUIRED · I + II</span></div>
+    <div class="sticker recovered lid-rec" aria-hidden="true"><strong data-t="plates.recovered">RÉCUPÉRÉ</strong><span data-t="plates.recoveredSub">ÉPAVE · TERMINAL DU NOYAU</span></div>
+    <div class="sticker core-access" aria-hidden="true"><strong data-t="plates.coreAccess">ACCÈS AU NOYAU</strong><span data-t="plates.coreAccessSub">CLÉ EN CROIX REQUISE · I + II</span></div>
     <div class="lid-top">
-      <div class="spk" aria-hidden="true"><i></i><span class="plate">SONAR · PORT</span></div>
-      <div class="cyd" id="cyd1"><div class="glass"><canvas id="eye1" aria-hidden="true"></canvas><canvas id="scr1" class="scr" width="320" height="240"></canvas></div><span class="plate">CYD 1</span></div>
-      <div class="spk" aria-hidden="true"><i></i><span class="plate">SONAR · STBD</span></div>
+      <div class="spk" aria-hidden="true"><i></i><span class="plate" data-t="plates.sonarPort">SONAR · BÂBORD</span></div>
+      <div class="cyd" id="cyd1"><div class="glass"><canvas id="eye1" aria-hidden="true"></canvas><canvas id="scr1" class="scr" width="320" height="240"></canvas></div><span class="plate" data-t="plates.cyd1">CYD 1</span></div>
+      <div class="spk" aria-hidden="true"><i></i><span class="plate" data-t="plates.sonarStbd">SONAR · TRIBORD</span></div>
     </div>
     <div class="bays" id="bays"></div>
-    <p class="band-s28" aria-hidden="true">DO NOT TRANSMIT BEFORE CORE OPEN</p>
+    <p class="band-s28" aria-hidden="true" data-t="plates.band" data-text="NE PAS TRANSMETTRE · NOYAU FERMÉ">NE PAS TRANSMETTRE · NOYAU FERMÉ</p>
   </section>
 
-  <section class="half base" aria-label="Base">
+  <section class="half base" aria-label="Base" data-t-aria="sim.base">
     <span class="shell-rim" aria-hidden="true"></span>
     <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
-    <div class="ports" id="ports" role="group" aria-label="Cable ports B1 to B5"></div>
-    <div class="knobs" id="knobs" role="group" aria-label="Knobs E1 to E5"></div>
+    <div class="ports" id="ports" role="group" aria-label="Ports de câbles B1 à B5" data-t-aria="sim.ports"></div>
+    <div class="knobs" id="knobs" role="group" aria-label="Molettes E1 à E5" data-t-aria="sim.knobs"></div>
     <div class="deck">
       <div class="mod m-left">
         <div class="levers">
-          <div class="lever blue" id="arm"><span class="plate lv-plate">ARM</span><button class="lv-cover" type="button" aria-expanded="false"><span>ARM</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
-          <div class="lever red" id="tx"><span class="plate lv-plate">TRANSMIT</span><button class="lv-cover" type="button" aria-expanded="false"><span>TRANSMIT</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
+          <div class="lever blue" id="arm"><span class="plate lv-plate" data-t="plates.arm">ARM</span><button class="lv-cover" type="button" aria-expanded="false"><span>ARM</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
+          <div class="lever red" id="tx"><span class="plate lv-plate" data-t="plates.transmit">TRANSMIT</span><button class="lv-cover" type="button" aria-expanded="false"><span>TRANSMIT</span></button><button class="lv-bat" type="button" role="switch" aria-checked="false" disabled></button><i class="lv-led" aria-hidden="true"></i></div>
         </div>
         <div class="tm" id="tm" role="timer"><span class="tm-ghost" aria-hidden="true">88:88</span><span class="tm-on" id="tmText">12:00</span></div>
         <div class="locks">
@@ -57,12 +58,12 @@ try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigat
       </div>
       <div class="mod m-mid">
         <div class="hatches"><div class="hatch" id="hatchA" role="button" tabindex="0"><i class="h-key" aria-hidden="true"></i><span class="h-door">A</span></div><div class="hatch" id="hatchB" role="button" tabindex="0"><i class="h-key" aria-hidden="true"></i><span class="h-door">B</span></div></div>
-        <div class="hatch-plates" aria-hidden="true"><span class="plate">HATCH A</span><span class="plate">HATCH B</span></div>
-        <div class="cyd cyd2" id="cyd2"><div class="glass"><canvas id="eye2" aria-hidden="true"></canvas><canvas id="scr2" class="scr" width="320" height="240"></canvas></div><span class="plate">CYD 2</span></div>
+        <div class="hatch-plates" aria-hidden="true"><span class="plate" data-t="plates.hatchA">TRAPPE A</span><span class="plate" data-t="plates.hatchB">TRAPPE B</span></div>
+        <div class="cyd cyd2" id="cyd2"><div class="glass"><canvas id="eye2" aria-hidden="true"></canvas><canvas id="scr2" class="scr" width="320" height="240"></canvas></div><span class="plate" data-t="plates.cyd2">CYD 2</span></div>
       </div>
       <div class="mod m-right">
-        <div class="keypad" id="keypad" role="group" aria-label="Keypad"></div>
-        <div class="joy" id="joy" role="group" aria-label="Joystick">
+        <div class="keypad" id="keypad" role="group" aria-label="Clavier" data-t-aria="sim.keypad"></div>
+        <div class="joy" id="joy" role="group" aria-label="Manette" data-t-aria="sim.joystick">
           <button type="button" data-dir="up" class="jd up"></button><button type="button" data-dir="left" class="jd left"></button>
           <button type="button" class="jp" id="joyPress"></button>
           <button type="button" data-dir="right" class="jd right"></button><button type="button" data-dir="down" class="jd down"></button>
@@ -74,14 +75,35 @@ try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigat
 <svg class="wires" id="wires" aria-hidden="true"></svg>
 </div></div>
 <div id="hits">
-  <button type="button" id="hintHit" class="hit off" aria-label="Hint"></button>
-  <button type="button" id="pupilHit" class="hit off" aria-label="Hold the pupil"></button>
+  <button type="button" id="hintHit" class="hit off" aria-label="Indice" data-t-aria="sim.hint"></button>
+  <button type="button" id="pupilHit" class="hit off" aria-label="Maintenir la pupille" data-t-aria="sim.pupil"></button>
   <div id="digitHits"></div>
 </div>
-<div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnFrames" aria-pressed="false"></button><button type="button" id="btnAgain"></button><span id="buildId" class="build-id" title="Build">678d429</span></div>
+<div class="chrome"><button type="button" id="btnMute" aria-pressed="false"></button><button type="button" id="btnFrames" aria-pressed="false"></button><button type="button" id="btnAgain"></button><button type="button" id="btnManual" aria-haspopup="dialog" aria-controls="manual" aria-label="Ouvrir le manuel" data-t-aria="ui.manualOpen"><span aria-hidden="true">?</span></button><span id="buildId" class="build-id" title="Build">678d429</span></div>
 <p id="armHint" hidden></p>
 <p id="holdHint" hidden></p>
 <div id="live" class="voice-line" aria-live="polite" hidden></div>
 <p id="stepId" class="step-id" hidden></p>
+<dialog id="manual" class="manual" aria-labelledby="manualTitle">
+  <div class="man-wrap">
+    <header class="man-head">
+      <h1 id="manualTitle" data-t="ui.manualTitle">Manuel de l’agent</h1>
+      <div class="man-tools">
+        <button type="button" id="manLang" class="man-btn man-lang" lang="en"></button>
+        <form method="dialog"><button type="submit" id="manClose" class="man-btn man-x" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="sr-only" data-t="ui.close">Fermer le manuel</span></button></form>
+      </div>
+    </header>
+    <div class="man-bar">
+    <div class="man-clock" aria-live="off"><span class="man-clock-lbl" data-t="ui.clock">Chrono</span> <b id="manClock" class="man-clock-val">12:00</b> <span id="manClockNote" class="man-clock-note"></span></div>
+    <label class="sr-only" for="manSel" data-t="ui.pages">Pages du manuel</label><select id="manSel" class="man-sel"></select>
+    </div>
+    <div class="man-body" id="manBody" tabindex="0"></div>
+    <footer class="man-foot">
+      <button type="button" id="manPrev" class="man-btn man-nav"><span data-t="ui.prev">Précédent</span></button>
+      <span id="manPos" class="man-pos"></span>
+      <button type="button" id="manNext" class="man-btn man-nav"><span data-t="ui.next">Suivant</span></button>
+    </footer>
+  </div>
+</dialog>
 </body>
 </html>
