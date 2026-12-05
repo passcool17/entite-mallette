@@ -6,12 +6,12 @@
 //  - the language switch works live (no reload, game state kept), ?lang=en and the stored choice both work
 // usage: node tests/v09-manual.mjs
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { ORDER } from '../js/v09/engine.js';
+import { ORDER, generate } from '../js/v09/engine.js';
 import { pageIds } from '../js/v09/manual.js';
 
 const require = createRequire(import.meta.url);
@@ -26,6 +26,26 @@ const srv = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.
 await new Promise((r) => setTimeout(r, 900));
 const base = `http://127.0.0.1:${port}/case09.html`;
 const browser = await chromium.launch(chromePath ? { executablePath: chromePath } : {});
+
+const rd = (f) => readFileSync(path.join(ROOT, f), 'utf8');
+const FR = JSON.parse(rd('strings/v09-fr.json')), EN = JSON.parse(rd('strings/v09-en.json'));
+const jackMentions = (s) => [...String(s).matchAll(/\b(?:barre|bar|jack)\s+([1-5])\b/gi)].map((m) => Number(m[1]) - 1);
+{
+  for (const [name, ex] of [['fr', FR.manual.pages.j7.example], ['en', EN.manual.pages.j7.example]]) {
+    const seq = jackMentions(ex);
+    let hit = null;
+    for (let s = 0; s < 10000 && !hit; s++) {
+      const o = generate(s).j7.order;
+      for (let n = 2; n <= seq.length; n++) {
+        const pre = seq.slice(0, n);
+        if (pre.every((v, i) => o[i] === v)) { hit = { seed: s, pre: pre.map((v) => v + 1).join(',') }; break; }
+      }
+    }
+    ok(!hit, `j7 ${name} example is never a real cut-order prefix (seeds 0..9999)${hit ? ` but matches seed ${hit.seed} start ${hit.pre}` : ''}`);
+    ok(ex.trim().length > 20, `j7 ${name} example is present`);
+  }
+}
+
 const ids = pageIds(ORDER);
 try {
   for (const [w, h] of [[412, 915], [360, 800], [915, 412], [870, 412]]) {
@@ -47,6 +67,8 @@ try {
     ok(btn.onTop && btn.inView && !btn.hit, `${tag}: ? button reachable, in view, no overlap with the other chrome buttons`);
     ok(/Ouvrir le manuel/.test(btn.label), `${tag}: ? button label in French ("${btn.label}")`);
     const before = await page.evaluate(() => { const { S } = window.__case09; return { game: S.game, stage: S.stage, phase: S.phase, enc: S.enc.join(), tm: document.querySelector('#tmText').textContent }; });
+    const step = await page.evaluate(() => document.getElementById('stepId')?.textContent || '');
+    if (w === 412 && h === 915) ok(/^Épreuve 3/.test(step) && !/^J3\b/.test(step), `${tag}: step label is French (${JSON.stringify(step)})`);
     await page.click('#btnManual'); await page.waitForTimeout(350);
     const open = await page.evaluate(() => ({ open: document.querySelector('#manual').open, sel: document.querySelector('#manSel').selectedOptions[0]?.textContent, idx: document.querySelector('#manSel').value }));
     ok(open.open, `${tag}: manual opens`);
@@ -100,6 +122,33 @@ try {
   await page.goto(`${base}?seed=3&mute=1`, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(500);
   ok(await page.evaluate(() => document.documentElement.lang === 'fr'), 'default language is French');
   await ctx.close();
+
+  // Real touch (not mouse click): the dialog must stay open 1 s, and #manSel must not take the leftover click.
+  for (const { w, h, q, tag } of [
+    { w: 412, h: 915, q: '&ep=j6', tag: 'touch 412x915 j6' },
+    { w: 390, h: 844, q: '', tag: 'touch 390x844 menu' },
+    { w: 915, h: 412, q: '', tag: 'touch 915x412' },
+    { w: 870, h: 412, q: '', tag: 'touch 870x412' },
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage(); const errs = [];
+    page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(`${base}?seed=3&debug=1&mute=1${q}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__case09 && document.querySelector('#btnManual'), null, { timeout: 8000 });
+    await page.waitForTimeout(700);
+    await page.evaluate(() => { try { document.getElementById('manual')?.close(); } catch { /* none */ } });
+    await page.locator('#btnManual').tap();
+    await page.waitForTimeout(1000);
+    const st = await page.evaluate(() => {
+      const dlg = document.getElementById('manual'), sel = document.getElementById('manSel'), ae = document.activeElement;
+      const openSize = sel && sel.size > 1;
+      return { open: !!(dlg && dlg.open), focus: ae && ae.id, selFocus: ae === sel, selOpen: !!openSize };
+    });
+    ok(st.open, `${tag}: dialog stays open 1 s after a real tap (open=${st.open})`);
+    ok(!st.selFocus && !st.selOpen, `${tag}: #manSel is not focused or opened after the tap (focus=${st.focus}, open=${st.selOpen})`);
+    ok(errs.length === 0, `${tag}: no console error${errs.length ? ' ' + errs.join(' | ') : ''}`);
+    await ctx.close();
+  }
 } finally { await browser.close(); srv.kill(); }
 if (fail.length) { console.error(`\n${fail.length} FAIL`); process.exit(1); }
 console.log('\nv09-manual: all checks pass');

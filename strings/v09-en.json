@@ -131,7 +131,7 @@
     "recovered": "RECOVERED",
     "recoveredSub": "DEEP SALVAGE · CORE TERMINAL",
     "coreAccess": "CORE ACCESS",
-    "coreAccessSub": "CROSS KEY REQUIRED · I + II",
+    "coreAccessSub": "CROSS KEY REQUIRED · I + II",
     "sonarPort": "SONAR · PORT",
     "sonarStbd": "SONAR · STBD",
     "cyd1": "CYD 1",
@@ -160,7 +160,11 @@
     "voiceLabel": "Voice",
     "voiceRec": "Voice: recordings (English)",
     "voiceTts": "Voice: speech synthesis",
-    "voiceNote": "The recorded voices are still English. Speech synthesis reads every line in the chosen language, using your phone’s voices."
+    "voiceNote": "The recorded voices are still English. Speech synthesis reads every line in the chosen language, using your phone’s voices.",
+    "stepArm": "ARM",
+    "stepCal": "Start-up",
+    "stepCall": "Call",
+    "stepGame": "Challenge {n}"
   },
   "manual": {
     "labels": {
@@ -249,7 +253,7 @@
         "goal": "Unplug the five jacks in the order of the pings.",
         "case": "First the lines from challenge 2 must be plugged correctly: the case tells you if they are not. Then listen to the pings. A note is a light, and a light is a jack. Unplug the jacks in that order. A wrong cable makes the bar red, and you plug it back.",
         "phone": "Tap a plugged jack to unplug it. To plug a cable back, tap its port, then the jack. Tap a knob to hear its note.",
-        "example": "If the pings go bar 4, then bar 1, you unplug jack 4 first, then jack 1. (Made-up order.)",
+        "example": "A made-up order that can never happen in a real run: jack 3, then jack 3 again. Each jack is unplugged only once, and all five are different.",
         "cost": "Pressing the joystick replays the pings but adds 5 s. When all five are cut, hatch B opens.",
         "hint": "The second hint reminds you how notes and jacks link."
       },

@@ -66,6 +66,10 @@ for (const w of Object.values(W)) if (fold(manualText).includes(w)) fail('manual
 const real = new Set(); for (let s = 0; s < 10000; s++) { const Q = E.generate(s); real.add(E.j5Code(Q)); real.add(E.j9Code(Q)); }
 for (const m of manualText.matchAll(/\b(\d)[ ,]*(\d)[ ,]*(\d)[ ,]*(\d)\b/g)) { const c = m.slice(1).join(''); if (real.has(c)) fail('manual example equals a real code', c); }
 console.log(`manual answers: none of OCEAN/ROGUE/EUGOR, no example equals one of ${real.size} real codes (seeds 0..9999)`);
+for (const [name, S] of [['FR', FR], ['EN', EN]]) {
+  if (!String(S.plates.coreAccessSub).includes('I\u00a0+\u00a0II')) fail(`${name} coreAccessSub must keep "I + II" together with nbsp`, JSON.stringify(S.plates.coreAccessSub));
+}
+
 
 // 6. typography: no ordinary space before : ? ! ; » (use U+00A0), no narrow no-break space (missing from the fonts), only characters the fonts have
 const OK_EXTRA = new Set([...' «»’…·œ\u00a0']);

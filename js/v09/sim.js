@@ -4,6 +4,7 @@
 import * as E from './engine.js?v=0.9.5';
 import { createAudio } from './audio.js?v=0.9.5';
 import { createManual } from './manual.js?v=0.9.5';
+import { captionScrollTiming } from './caption.js?v=0.9.5';
 import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=0.9.5';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
@@ -96,7 +97,7 @@ const voice = (() => {
       if (voiceModeOf() === 'tts') { item.src = 'tts'; tts(); return; }   // 0.9.5: ?voix=tts or the manual's switch; the recorded files stay EN until the FR ones exist
       audio.playVoice(relsFor(id, file, who), fin).then((r) => {
         if (g !== gen || cur !== item || r.status === 'stale') return;
-        if (r.status === 'file') { item.src = 'file'; setTimeout(fin, r.dur * 1000 + 2500); } else { item.src = 'tts'; tts(); }
+        if (r.status === 'file') { item.src = 'file'; timeVoiceLine(r.dur * 1000); setTimeout(fin, r.dur * 1000 + 2500); } else { item.src = 'tts'; tts(); }
       });
     }, lead);
   }
@@ -109,21 +110,28 @@ const voice = (() => {
 })();
 
 // ---------------- sim-only local feel + spoken line (engine parity unchanged) ----------------
-function showVoiceLine(text) {
+function showVoiceLine(text, holdMs) {
   const el = $('#live'); if (!el) return;
   el.classList.remove('scrolls'); el.style.removeProperty('--cap-dy');
   if (text) { const inner = document.createElement('span'); inner.className = 'cap-in'; inner.textContent = text; el.replaceChildren(inner); } else el.textContent = '';
   el.hidden = !text;
   try { placeArmHint(); } catch { /* before layout */ }
-  // 0.9.5: too long for the box -> the text glides up while it is spoken (estimated length), never cut off for good
-  if (text && !FAST) {
-    const over = el.scrollHeight - el.clientHeight;
-    if (over > 2) {
-      const words = text.split(/\s+/).length, total = 400 + words * 360;
-      el.style.setProperty('--cap-dy', `${-over}px`); el.style.setProperty('--cap-delay', `${Math.round(total * 0.22)}ms`); el.style.setProperty('--cap-ms', `${Math.round(total * 0.62)}ms`);
-      void el.offsetWidth; el.classList.add('scrolls');
-    }
-  }
+  timeVoiceLine(holdMs);
+  try { placeChrome(); } catch { /* before layout */ }
+}
+function timeVoiceLine(holdMs) {
+  const el = $('#live'); if (!el || el.hidden || FAST) return;
+  const inner = el.querySelector('.cap-in'); if (!inner) return;
+  const text = inner.textContent || '';
+  const over = el.scrollHeight - el.clientHeight;
+  el.classList.remove('scrolls');
+  if (over <= 2 || !text) return;
+  const hold = holdMs != null ? holdMs : (400 + text.split(/\s+/).length * 360);
+  const { delay, dur } = captionScrollTiming(hold);
+  el.style.setProperty('--cap-dy', `${-over}px`);
+  el.style.setProperty('--cap-delay', `${delay}ms`);
+  el.style.setProperty('--cap-ms', `${dur}ms`);
+  void el.offsetWidth; el.classList.add('scrolls');
 }
 function feel(el, kind = 'press', snd = null) {
   if (!el) return;
@@ -336,7 +344,17 @@ function build() {
     paintFrames();
   }
   const manBtn = $('#btnManual');
-  if (manBtn) { manBtn.setAttribute('aria-label', str('ui.manualOpen')); tap(manBtn, () => manual?.open()); }
+  if (manBtn) {
+    manBtn.setAttribute('aria-label', str('ui.manualOpen'));
+    let wait = 0;
+    manBtn.addEventListener('click', () => { clearTimeout(wait); manual?.open(); });
+    manBtn.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') return;
+      if (manBtn.disabled) return;
+      clearTimeout(wait);
+      wait = setTimeout(() => { if (!manual?.isOpen) manual?.open(); }, 320);
+    });
+  }
   // touch screens: one packet per CYD2 gesture (logical 320 x 240 landscape, rot 3 USB west)
   const scr2 = $('#scr2'); let tid = null, g0 = null, gLast = null, holdT = 0, holding = false;
   const HOLD_MS = 350, STROKE_PX = 48;
@@ -563,10 +581,18 @@ function renderDom(v, now) {
   $('#keypad').classList.toggle('locked', !!(v.cyd2.mode === 'boxes' && v.cyd2.locked));
   const step = $('#stepId');
   if (step) {
-    const label = !S.arm ? 'ARM' : (S.game === 'cal' ? 'CAL' : (S.game || '').toUpperCase());
-    const n = S.arm && S.stepIdx >= 0 ? ` · ${S.stepIdx + 1}/11` : '';
-    const txt = label + n;
-    if (step.textContent !== txt) step.textContent = txt;
+    const land = document.documentElement.dataset.orient === 'landscape';
+    let label;
+    if (!S.arm) label = str('ui.stepArm') || 'ARM';
+    else if (S.game === 'cal') label = str('ui.stepCal') || 'CAL';
+    else if (S.game === 'call') label = str('ui.stepCall') || 'CALL';
+    else {
+      const n = /^(?:j)(\d+)$/i.exec(S.game || '')?.[1];
+      label = n ? str('ui.stepGame', { n }) : (S.game || '').toUpperCase();
+    }
+    const n = S.arm && S.stepIdx >= 0 ? `${S.stepIdx + 1}/11` : '';
+    const txt = n ? (land ? `${label}\n${n}` : `${label} · ${n}`) : label;
+    if (step.textContent !== txt) { step.textContent = txt; try { placeChrome(); } catch { /* layout */ } }
     step.hidden = false;
   }
   if (v.lights) { $('#arm').classList.toggle('lit', v.lights.arm); $('#tx').classList.toggle('lit', v.lights.tx); }
@@ -698,6 +724,10 @@ const CHROME_GUTTER = 55; // 45 px button + 8 px gap + 2 px slack, reserved so c
 const CAPTION_GUTTER = 80; // spoken line + step, reserved under #fit so they never cover the case
 const CAPTION_LAND = 48;   // landscape: step id and spoken line share one row
 
+function floorY() {
+  const safeB = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0;
+  return innerHeight - 12 - safeB;
+}
 function placeChrome() {
   const chrome = document.querySelector('.chrome'), fit = $('#fit');
   if (!chrome || !fit) return;
@@ -719,12 +749,13 @@ function placeChrome() {
   const width = Math.max(160, Math.round(Math.min(fb.width, innerWidth - left - 8)));
   let top = Math.round(fb.bottom + 4);
   const liveH = live && !live.hidden ? (live.offsetHeight || 36) : 20;
-  const stepH = 16;
-  if (top + stepH + 2 + liveH > innerHeight - 4) top = Math.max(8, innerHeight - 6 - liveH - stepH);
+  const stepH = step && !step.hidden ? (step.offsetHeight || 16) : 16;
+  const floor = floorY();
+  if (top + stepH + 2 + liveH > floor) top = Math.max(8, floor - liveH - stepH - 2);
   if (document.documentElement.dataset.orient === 'landscape') {
-    // one row: [step id] [spoken line]
-    const sw = 92;   // room for "J10 · 11/11"
-    const rowTop = Math.min(innerHeight - 4 - Math.max(liveH, stepH), Math.round(fb.bottom + 3));
+    // one column of the step id, then the spoken line (step may wrap to two lines in FR)
+    const sw = Math.max(80, Math.round((step && !step.hidden ? step.offsetWidth : 92) + 8));
+    const rowTop = Math.min(floor - Math.max(liveH, stepH), Math.round(fb.bottom + 3));
     if (step) { step.style.left = `${left}px`; step.style.bottom = 'auto'; step.style.top = `${rowTop + 8}px`; }
     if (live) { live.style.left = `${left + sw}px`; live.style.right = 'auto'; live.style.bottom = 'auto'; live.style.top = `${rowTop}px`; live.style.width = `${Math.max(120, width - sw)}px`; live.style.maxWidth = `${Math.max(120, width - sw)}px`; }
     return;

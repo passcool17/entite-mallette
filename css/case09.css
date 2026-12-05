@@ -12,7 +12,7 @@
 }
 * { box-sizing: border-box; }
 html, body { background: var(--bg); height: 100%; height: 100dvh; overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-html { padding-right: calc(var(--chrome-gutter, 55px) + env(safe-area-inset-right, 0px)); }
+html { padding-right: calc(var(--chrome-gutter, 55px) + env(safe-area-inset-right, 0px)); --safe-bottom: env(safe-area-inset-bottom, 0px); }
 body { margin: 0; display: flex; align-items: flex-start; justify-content: center; background: #050608; color: var(--ink); font-family: var(--f-tech); }
 body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 #fit, #stage, #case { touch-action: manipulation; }
@@ -348,7 +348,7 @@ html[data-orient="landscape"] .joy { align-self: start; max-height: 100%; }
 /* Sim chrome (not on the physical case): spoken line, step, build id, always-on press feedback. */
 #live.voice-line {
   position: fixed; left: 8px; right: calc(var(--chrome-gutter, 55px) + 8px);
-  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(12px + var(--safe-bottom, 0px));
   z-index: 35; margin: 0; padding: 8px 10px; max-height: 4.6em; overflow: hidden;
   font: 600 13px/1.25 var(--f-tech); color: #e8f7ff;
   background: rgb(6 10 14 / .88); border: 1px solid rgb(58 178 232 / .45); border-radius: 8px;
@@ -356,7 +356,7 @@ html[data-orient="landscape"] .joy { align-self: start; max-height: 100%; }
 }
 #live.voice-line[hidden] { display: none; }
 .step-id {
-  position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px) + 3.2em);
+  position: fixed; left: 8px; bottom: calc(12px + var(--safe-bottom, 0px) + 3.2em);
   z-index: 35; margin: 0; padding: 3px 6px; font: 700 10px/1 var(--f-mono); letter-spacing: .08em;
   color: #8ad7f0; background: rgb(6 10 14 / .8); border-radius: 4px; pointer-events: none;
 }
@@ -382,6 +382,7 @@ html[data-orient="landscape"] .joy { align-self: start; max-height: 100%; }
 @media (prefers-reduced-motion: reduce) { #live.nudge { animation: none; } }
 
 html[data-orient="landscape"] #live.voice-line { max-height: 2.7em; padding: 5px 10px; font-size: 12px; line-height: 1.25; }
+html[data-orient="landscape"] .step-id { white-space: pre-line; letter-spacing: .02em; font-size: 9px; line-height: 1.15; text-align: left; }
 
 /* ---------- 0.9.4 wide landscape (phones 915 x 412): data-land="wide", chosen by fitStage() only when the original landscape layout cannot give 44 CSS px ----------
    Same parts, same look; rearranged so no stack is taller than the screen allows with 44 px hit boxes:

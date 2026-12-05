@@ -56,14 +56,28 @@ export function createManual({ order, state, str, getLang, setLang, voiceMode, s
     clock.textContent = tx.replace(/\s+/g, ':').replace(/^:|:$/g, '') || '12:00';
     note.textContent = str(state.phase === 'idle' ? 'ui.timerIdle' : state.phase === 'play' ? 'ui.timerRun' : 'ui.timerEnd');
   }
+  let openedAt = 0;
   function open(page) {
     idx = Number.isInteger(page) ? page : startPage();
     paintHead(); fillSelect(); render(false); tickClock();
+    openedAt = performance.now();
     if (!dlg.open) dlg.showModal();
     clearInterval(timer); timer = setInterval(tickClock, 250);
   }
+  function tooSoon(e) {
+    if (performance.now() - openedAt >= 400) return false;
+    // leftover click after the ? tap: hits the dim margin (closes) or #manSel (opens the list). Leave Close / language / prev-next alone.
+    const ghost = e.target === dlg || e.target === sel || (sel && sel.contains(e.target));
+    if (!ghost) return false;
+    e.preventDefault(); e.stopPropagation(); return true;
+  }
   dlg.addEventListener('close', () => { clearInterval(timer); timer = 0; });
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // tap on the dim margin closes it too
+  dlg.addEventListener('pointerdown', (e) => { tooSoon(e); }, true);
+  dlg.addEventListener('pointerup', (e) => { tooSoon(e); }, true);
+  dlg.addEventListener('click', (e) => {
+    if (tooSoon(e)) return;
+    if (e.target === dlg) dlg.close();
+  }, true);
   prev.addEventListener('click', () => { if (idx > 0) { idx--; render(false); } });
   next.addEventListener('click', () => { if (idx < ids.length - 1) { idx++; render(false); } });
   sel.addEventListener('change', () => { idx = Number(sel.value) || 0; render(false); });

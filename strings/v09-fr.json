@@ -130,7 +130,7 @@
     "recovered": "RÉCUPÉRÉ",
     "recoveredSub": "ÉPAVE · TERMINAL DU NOYAU",
     "coreAccess": "ACCÈS AU NOYAU",
-    "coreAccessSub": "CLÉ EN CROIX REQUISE · I + II",
+    "coreAccessSub": "CLÉ EN CROIX REQUISE · I + II",
     "sonarPort": "SONAR · BÂBORD",
     "sonarStbd": "SONAR · TRIBORD",
     "cyd1": "CYD 1",
@@ -159,7 +159,11 @@
     "voiceLabel": "Voix",
     "voiceRec": "Voix : enregistrements (anglais)",
     "voiceTts": "Voix : synthèse vocale",
-    "voiceNote": "Les voix enregistrées sont encore en anglais. La synthèse vocale lit chaque réplique dans la langue choisie, avec les voix de ton téléphone."
+    "voiceNote": "Les voix enregistrées sont encore en anglais. La synthèse vocale lit chaque réplique dans la langue choisie, avec les voix de ton téléphone.",
+    "stepArm": "ARM",
+    "stepCal": "Mise en route",
+    "stepCall": "Appel",
+    "stepGame": "Épreuve {n}"
   },
   "manual": {
     "labels": {
@@ -248,7 +252,7 @@
         "goal": "Débrancher les cinq jacks dans l’ordre des pings.",
         "case": "D’abord, les lignes de l’épreuve 2 doivent être bien branchées : la valise te le montre si ce n’est pas le cas. Ensuite, écoute les pings. Une note, c’est une lumière, et une lumière, c’est un jack. Débranche les jacks dans cet ordre. Un mauvais câble rend la barre rouge, et tu le rebranches.",
         "phone": "Touche un jack branché pour le débrancher. Pour rebrancher un câble, touche son port, puis le jack. Touche une molette pour entendre sa note.",
-        "example": "Si les pings suivent la barre 4, puis la barre 1, tu débranches le jack 4 d’abord, puis le jack 1. (Ordre inventé.)",
+        "example": "Exemple inventé, impossible dans une vraie partie : le jack 3, puis encore le jack 3. Chaque jack n’est débranché qu’une fois, et les cinq sont tous différents.",
         "cost": "Appuyer sur la manette rejoue les pings, mais ajoute 5 s. Quand les cinq sont coupés, la trappe B s’ouvre.",
         "hint": "Le deuxième indice te rappelle le lien entre notes et jacks."
       },
