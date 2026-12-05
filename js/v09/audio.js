@@ -32,10 +32,14 @@ export function createAudio({ muted: muted0 = false, assets = true, musicRate = 
     ducked: false, files: [], sfxLast: [], fetchTry: 0, fetchFail: 0, fetchGaveUp: 0, fetched: [], window: [] };
   const sfxBuf = new Map(), lastAt = new Map(), raw = new Map(), decoded = new Map();
   const missing = new Set();                                                                         // 404 for this visit: optional variants that do not exist are not asked again by later windows
+  let voiceDir = 'v/';                                                                               // 'v/' = English; '../audio-fr/v/' = French recordings
+  const mapVoice = (rel) => (rel.startsWith('v/') ? voiceDir + rel.slice(2) : rel);
+  const setVoiceDir = (dir) => { voiceDir = dir.endsWith('/') ? dir : `${dir}/`; };
 
   // Fetch with retry. A failure is never kept: the next ask (playVoice, a new prefetch window) fetches again.
   // 404 = the file does not exist (an optional variant): not retried.
   const fetchRaw = (rel) => {
+    rel = mapVoice(rel);
     if (!assets || dead || missing.has(rel)) return Promise.resolve(null);
     let p = raw.get(rel);
     if (!p) {
@@ -251,9 +255,10 @@ export function createAudio({ muted: muted0 = false, assets = true, musicRate = 
       const buf = await Promise.race([getBuf(rel, false), new Promise((r) => setTimeout(() => r('timeout'), left))]);
       if (tok !== vTok || dead || !ac) return { status: 'stale' };
       if (buf && buf !== 'timeout') {
-        const s = playBuf(buf, busVoice); vSrc = s; stats.voiceFile++; stats.files.push(rel); if (stats.files.length > 40) stats.files.shift();
+        const used = mapVoice(rel);
+        const s = playBuf(buf, busVoice); vSrc = s; stats.voiceFile++; stats.files.push(used); if (stats.files.length > 40) stats.files.shift();
         s.onended = () => { if (vSrc === s) { vSrc = null; onEnd(); } };
-        return { status: 'file', dur: buf.duration, rel };
+        return { status: 'file', dur: buf.duration, rel: used };
       }
       if (buf === 'timeout') break;
     }
@@ -265,13 +270,14 @@ export function createAudio({ muted: muted0 = false, assets = true, musicRate = 
   }
 
   return {
-    unlock, sfx, setMusic, duck, playVoice, stopVoice, stats, prefetch, voiceFiles,
+    unlock, sfx, setMusic, duck, playVoice, stopVoice, stats, prefetch, voiceFiles, setVoiceDir,
     get muted() { return muted; },
     get ctxState() { return ac ? ac.state : 'none'; },
     get ready() { return !!ac; },
     get gainNow() { return master ? master.gain.value : null; },
     get musicGainNow() { return mMaster ? mMaster.gain.value : null; },
     get loaded() { return [...raw.keys()]; },
+    get voiceDir() { return voiceDir; },
     setMuted(m) { muted = m; for (const g of new Set([master, mMaster])) if (g) g.gain.value = m ? 0 : LEVEL.master; },
     tone(k) { if (dead || !ac) return; const n = TONE_SFX[k]; if (n) sfx(n); else TONES[k]?.(ac.currentTime + 0.01); },
     note(n) {

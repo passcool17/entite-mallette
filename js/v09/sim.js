@@ -1,6 +1,6 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
-// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)  ?lang=fr|en (default fr, kept in localStorage by the manual's switch)  ?voix=tts (FR/EN speech synthesis for every line instead of the recorded EN files)
+// URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)  ?lang=fr|en (default fr, kept in localStorage by the manual's switch)  ?voix=tts (speech synthesis in the chosen language instead of the recorded files)
 import * as E from './engine.js?v=0.9.5';
 import { createAudio } from './audio.js?v=0.9.5';
 import { createManual } from './manual.js?v=0.9.5';
@@ -33,7 +33,7 @@ const engine = E.createEngine({ seed: SEED, flags: { crystal: false, lights: HW.
 const S = engine.state;
 const send = (type, extra = {}) => { if (!alive) return; audio.unlock(); engine.send({ type, ...extra }, performance.now()); };
 
-// ---------------- audio: samples (SFX, music, EN placeholder voices) + synth/TTS fallback; see js/v09/audio.js ----------------
+// ---------------- audio: samples (SFX, music, FR or EN recorded voices) + synth/TTS fallback; see js/v09/audio.js ----------------
 // ?mute=1 / ?mute=0 force the mute state; otherwise the last choice is kept across reloads (localStorage). ?assets=0 skips every sample (synth tones + browser TTS only).
 const MUTE_KEY = 'entite-mallette.v09.muted';
 const store = {
@@ -42,6 +42,7 @@ const store = {
 };
 // ?musicrate=main: music on the main AudioContext (0.9.3 path), for an A/B listen against the 0.9.4 32 kHz music context.
 const audio = createAudio({ muted: q.has('mute') ? q.get('mute') === '1' : store.get(), assets: q.get('assets') !== '0', musicRate: q.get('musicrate') === 'main' ? 0 : 32000 });
+audio.setVoiceDir(LANG === 'en' ? 'v/' : '../audio-fr/v/');
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => audio.warm(), { timeout: 4000 }); else setTimeout(() => audio.warm(), 1500);
 
 const voice = (() => {
@@ -65,7 +66,7 @@ const voice = (() => {
   const relsFor = (id, file, who) => {
     const base = (file || `/v/${id}.mp3`).replace(/^\//, ''), rels = [base];
     if (base !== `v/${id}.mp3`) rels.push(`v/${id}.mp3`);
-    if (DRY && who === 'handler' && (id === 'brief' || id === 'call')) rels.unshift(`alt/${id}_dry.mp3`);
+    if (DRY && LANG === 'en' && who === 'handler' && (id === 'brief' || id === 'call')) rels.unshift(`alt/${id}_dry.mp3`);
     return rels;
   };
   function finish(g, item) {
@@ -78,6 +79,7 @@ const voice = (() => {
     if (busy || !queue.length) return;
     const { id, vars, file } = queue.shift(), text = textOf(id, vars), who = STR.voice[id]?.who || STRS.en.voice?.[id]?.who || 'entity', g = gen;
     const item = { id, who, t0: performance.now(), done: false };
+    if (voiceModeOf() === 'tts') item.src = 'tts';
     busy = true; cur = item; showVoiceLine(text); if (who === 'entity') $('#case').classList.add('talk');
     audio.duck(true);
     if (!FAST) { if (id === 'twist') audio.sfx('eye_glitch'); if (id === 'call') audio.sfx('fake_call_ring'); }
@@ -94,7 +96,7 @@ const voice = (() => {
     };
     setTimeout(() => {
       if (g !== gen || cur !== item) return;
-      if (voiceModeOf() === 'tts') { item.src = 'tts'; tts(); return; }   // 0.9.5: ?voix=tts or the manual's switch; the recorded files stay EN until the FR ones exist
+      if (voiceModeOf() === 'tts') { item.src = 'tts'; tts(); return; }   // ?voix=tts or the manual's switch: speech synthesis, no mp3
       audio.playVoice(relsFor(id, file, who), fin).then((r) => {
         if (g !== gen || cur !== item || r.status === 'stale') return;
         if (r.status === 'file') { item.src = 'file'; timeVoiceLine(r.dur * 1000); setTimeout(fin, r.dur * 1000 + 2500); } else { item.src = 'tts'; tts(); }
@@ -218,6 +220,8 @@ function setLang(l) {
   STR = STRS[LANG]?.sim ? STRS[LANG] : STRS.en;
   try { localStorage.setItem(LANG_KEY, LANG); } catch { /* not kept */ }
   const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); history.replaceState(null, '', u); }   // the stored choice now wins over ?lang=
+  audio.setVoiceDir(LANG === 'en' ? 'v/' : '../audio-fr/v/');
+  winKey = '';
   relabel();
 }
 function setVoiceMode(m) { try { localStorage.setItem(VOICE_KEY, m); } catch { /* not kept */ } }

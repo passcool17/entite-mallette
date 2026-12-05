@@ -9,9 +9,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = process.argv[2]; if (!OUT) { console.error('usage: node tools/v09-preview.mjs <target-dir>'); process.exit(2); }
 const FILES = ['case09.html', 'css/case09.css', 'js/v09/engine.js', 'js/v09/sim.js', 'js/v09/audio.js', 'js/v09/prefetch.js', 'js/v09/manual.js', 'js/v09/caption.js', 'js/v09/parity-vectors.json', 'js/v09/protocol.json', 'js/v08/rng.js', 'js/eye.js', 'js/eye-config.js',
   'strings/v09-en.json', 'strings/v09-fr.json', 'fonts/chakra-petch-latin-500-normal.woff2', 'fonts/chakra-petch-latin-700-normal.woff2', 'fonts/jetbrains-mono-latin-500-normal.woff2', 'fonts/OFL.txt', 'icons/icon-192.png', 'docs/v09-protocol.md'];
-for (const d of ['css', 'js', 'strings', 'fonts', 'icons', 'docs', 'audio']) if (existsSync(path.join(OUT, d))) rmSync(path.join(OUT, d), { recursive: true });
+for (const d of ['css', 'js', 'strings', 'fonts', 'icons', 'docs', 'audio', 'audio-fr']) if (existsSync(path.join(OUT, d))) rmSync(path.join(OUT, d), { recursive: true });
 for (const f of FILES) { mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); cpSync(path.join(ROOT, f), path.join(OUT, f)); }
-cpSync(path.join(ROOT, 'audio'), path.join(OUT, 'audio'), { recursive: true });   // music + sfx + EN voices (lazy-loaded by js/v09/audio.js)
+cpSync(path.join(ROOT, 'audio'), path.join(OUT, 'audio'), { recursive: true });   // music + sfx + EN voices
+cpSync(path.join(ROOT, 'audio-fr', 'v'), path.join(OUT, 'audio-fr', 'v'), { recursive: true });   // FR voices (not alt/, not work/)
+if (existsSync(path.join(ROOT, 'audio-fr', 'MANIFEST.md'))) { mkdirSync(path.join(OUT, 'audio-fr'), { recursive: true }); cpSync(path.join(ROOT, 'audio-fr', 'MANIFEST.md'), path.join(OUT, 'audio-fr', 'MANIFEST.md')); }
 cpSync(path.join(ROOT, 'case09.html'), path.join(OUT, 'index.html'));
 const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT }).toString().trim();
 const stamp = (file) => {
