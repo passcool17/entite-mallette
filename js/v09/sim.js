@@ -43,7 +43,7 @@ const store = {
 // ?musicrate=main: music on the main AudioContext (0.9.3 path), for an A/B listen against the 0.9.4 32 kHz music context.
 const audio = createAudio({ muted: q.has('mute') ? q.get('mute') === '1' : store.get(), assets: q.get('assets') !== '0', musicRate: q.get('musicrate') === 'main' ? 0 : 32000 });
 audio.setVoiceDir(LANG === 'en' ? 'v/' : '../audio-fr/v/');
-if (typeof requestIdleCallback === 'function') requestIdleCallback(() => audio.warm(), { timeout: 4000 }); else setTimeout(() => audio.warm(), 1500);
+if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { if (voiceModeOf() !== 'tts') audio.warm(); }, { timeout: 4000 }); else setTimeout(() => { if (voiceModeOf() !== 'tts') audio.warm(); }, 1500);
 
 const voice = (() => {
   const queue = []; let busy = false, gen = 0, cur = null, voices = [];
@@ -224,7 +224,7 @@ function setLang(l) {
   winKey = '';
   relabel();
 }
-function setVoiceMode(m) { try { localStorage.setItem(VOICE_KEY, m); } catch { /* not kept */ } }
+function setVoiceMode(m) { try { localStorage.setItem(VOICE_KEY, m); } catch { /* not kept */ } winKey = ''; if (m !== 'tts') audio.warm(); else audio.prefetch([]); }
 
 // ---------------- build the case ----------------
 const bays = [], ports = [], knobs = [];
@@ -941,6 +941,7 @@ let lastSecs = -1;
 // ---------------- voice prefetch window (0.9.4): the current step + the next one, not all 119 files ----------------
 let winKey = '', winRetryAt = 0;
 function prefetchVoices(secs) {
+  if (voiceModeOf() === 'tts') { winKey = 'tts'; return; }             // speech synthesis: do not download recorded voice files
   const key = `${S.phase}|${S.game}|${S.phase === 'play' && secs >= 0 && secs <= LOSE_SOON_S}`;
   if (key === winKey || performance.now() < winRetryAt) return;
   winKey = key;

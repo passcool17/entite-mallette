@@ -1,12 +1,13 @@
 // sw.js : service worker versionné, écrit à la main. Changer VERSION à chaque publication.
 const VERSION = '0.9.5';
+// 0.9.5-fr-case2 (4 déc. 2026) : gain à la lecture pour 17 répliques FR hors niveau (mp3 inchangés) ; pas de préchargement des voix en mode TTS.
 // 0.9.5-fr-case (4 déc. 2026) : voix françaises enregistrées (audio-fr/v/, même noms que audio/v/). Cache nouveau pour prendre le chemin FR.
 // 0.9.5-case : version française (Québec) par défaut, anglais en option, manuel dans l'application (voix encore EN).
 // Nouveau nom de cache : les téléphones en v0.9.4-case et v0.9.5-case passent à cette version.
 // 0.9.4-case (4 déc. 2026) : voix chargées par étape (+ nouvel essai si un fichier échoue, 404 retenu), musique décodée à 32 kHz,
 // zones tactiles CYD 2 écrites seulement quand elles changent, muet retenu, disposition paysage large (44 px dès 915 px de large).
 // Nouveau nom : les téléphones en v0.9.3-case passent à cette version. L'archive v0.9.3 reste à /entite-mallette-v093/.
-const CACHE = 'entite-mallette-v0.9.5-fr-case';
+const CACHE = 'entite-mallette-v0.9.5-fr-case2';
 const MEDIA = ['./fonts/chakra-petch-latin-500-normal.woff2', './fonts/chakra-petch-latin-700-normal.woff2', './fonts/jetbrains-mono-latin-500-normal.woff2'];
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
@@ -14,6 +15,7 @@ const ASSETS = [
   `./js/v09/sim.js?v=${VERSION}`,
   `./js/v09/engine.js?v=${VERSION}`,
   `./js/v09/audio.js?v=${VERSION}`,
+  `./js/v09/voice-gain.js?v=${VERSION}`,
   `./js/v09/prefetch.js?v=${VERSION}`,
   `./js/v09/manual.js?v=${VERSION}`,
   `./js/v09/caption.js?v=${VERSION}`,

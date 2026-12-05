@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';
 import net from 'node:net';
+import { FR_VOICE_GAIN, voiceGainFor } from '../js/v09/voice-gain.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -36,13 +37,36 @@ for (const f of [...fr].sort()) {
     const out = execFileSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', path.join(frDir, f)], { encoding: 'utf8' });
     const d = JSON.parse(out), st = (d.streams || [{}])[0];
     if (st.codec_name !== 'mp3' || Number(st.channels) !== 1 || Number(st.sample_rate) !== 44100) { probeFail++; console.log('FAIL format', f, st.codec_name, st.channels, st.sample_rate); }
-  } catch { probeFail++; console.log('FAIL ffprobe', f); }
+  } catch (e) {
+    probeFail++;
+    const why = e.code === 'ENOENT' ? 'ffprobe not found (install ffmpeg)' : (e.stderr || e.message || e);
+    console.log('FAIL ffprobe', f, String(why).trim().split('\n')[0]);
+  }
 }
 ok(probeFail === 0, `all 119 FR files decode with ffprobe (mono 44.1 kHz mp3), fail=${probeFail}`);
 
+const gainKeys = Object.keys(FR_VOICE_GAIN);
+ok(gainKeys.length === 17, `in-app FR gain table has 15 quiet + 2 loud files, n=${gainKeys.length}`);
+ok(voiceGainFor('../audio-fr/v/j5.h1.mp3') > 1, 'FR path j5.h1 gets a boost');
+ok(voiceGainFor('v/j5.h1.mp3') === 1, 'EN path j5.h1 is unchanged (gain 1)');
+ok(voiceGainFor('../audio-fr/v/brief.mp3') === 1, 'FR brief (not an outlier) stays at gain 1');
+ok(voiceGainFor('../audio-fr/v/j3.intro.mp3') < 1, 'FR path j3.intro is attenuated');
+ok(voiceGainFor('../audio-fr/v/j7.h2.mp3') < 1, 'FR path j7.h2 is attenuated');
+let peakOk = 0, nBoost = 0, nCut = 0;
+for (const [f, e] of Object.entries(FR_VOICE_GAIN)) {
+  const onDisk = existsSync(path.join(frDir, f));
+  const boost = e.gain > 1 && e.lufsAfter > e.lufs;
+  const cut = e.gain < 1 && e.gain > 0 && e.lufsAfter < e.lufs;
+  if (!onDisk || !(e.tpAfter < -1) || !(boost || cut)) {
+    console.log('FAIL gain row', f, e);
+  } else { peakOk++; if (boost) nBoost++; if (cut) nCut++; }
+}
+ok(peakOk === 17 && nBoost === 15 && nCut === 2, `all 17 gain rows exist on disk, move toward -17.5 LUFS, and keep true peak < -1 dBTP (ok=${peakOk} boost=${nBoost} cut=${nCut})`);
+
 const sw = readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-ok(sw.includes("CACHE = 'entite-mallette-v0.9.5-fr-case'"), 'SW cache name is entite-mallette-v0.9.5-fr-case');
+ok(sw.includes("CACHE = 'entite-mallette-v0.9.5-fr-case2'"), 'SW cache name is entite-mallette-v0.9.5-fr-case2');
 ok(/caption\.js/.test(sw), 'SW ASSETS include caption.js');
+ok(/voice-gain\.js/.test(sw), 'SW ASSETS include voice-gain.js');
 
 const chromePath = process.env.CI ? undefined : (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -126,6 +150,10 @@ try {
     const files = await page.evaluate(() => window.__case09.audio.stats.files || []);
     ok(src === 'tts', `?voix=tts uses speech synthesis (src=${src})`);
     ok(!(files || []).some((f) => /j1\.intro/.test(f)), `?voix=tts did not play the mp3 (${(files || []).join(',')})`);
+    await page.waitForTimeout(2500);
+    const fetched = await page.evaluate(() => window.__case09.audio.stats.fetched || []);
+    const voiceHits = fetched.filter((f) => /(^v\/|audio-fr\/)/.test(f));
+    ok(voiceHits.length === 0, `?voix=tts did not prefetch voice mp3s (${voiceHits.join(',') || 'none'})`);
     await ctx.close();
   }
   // FR caption hold for twist, j6.after, j10.intro at 412x915

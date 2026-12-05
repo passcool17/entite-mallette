@@ -5,6 +5,7 @@
 // 0.9.4: voices load as a window (the sim asks for the current + next step, see prefetch()); a failed fetch is retried with
 // backoff and never cached. Music decodes in its own 32 kHz AudioContext (stereo kept; the MP3s hold nothing above ~14 kHz),
 // so a decoded loop needs 2/3 of the memory of a 48 kHz one. ?musicrate=main (option musicRate 0) puts music back on the main context.
+import { voiceGainFor } from './voice-gain.js?v=0.9.5';
 export const SFX_NAMES = ['alarm_last10', 'bump', 'clock_tick', 'cover_flip', 'encoder_click', 'encoder_press', 'eye_glitch', 'fail_buzz', 'fake_call_ring', 'hatch_open',
   'hold', 'jack_plug', 'jack_unplug', 'key_turn', 'keypad_press', 'keys_cross', 'lever_arm', 'lever_transmit', 'shatter', 'sonar_do', 'sonar_la', 'sonar_mi', 'sonar_re',
   'sonar_sol', 'step', 'tone_ok', 'tone_win', 'wire_cut'];
@@ -29,7 +30,7 @@ export function createAudio({ muted: muted0 = false, assets = true, musicRate = 
   let muted = !!muted0, dead = false, duckT = 0, vSrc = null, vTok = 0, mTok = 0, curKey = null, curSrc = null, curGain = null, wantKey = null, nextT = 0;
   const resumeP = new Map();                                                                         // one in-flight resume() per context
   const stats = { ctx: 'none', musicCtx: 'none', musicRate: 0, sfxLoaded: 0, sfxPlayed: 0, sfxFallback: 0, voiceFile: 0, voiceMiss: 0, musicKey: null, musicStarts: 0, musicErr: 0,
-    ducked: false, files: [], sfxLast: [], fetchTry: 0, fetchFail: 0, fetchGaveUp: 0, fetched: [], window: [] };
+    ducked: false, files: [], sfxLast: [], voiceGain: 1, fetchTry: 0, fetchFail: 0, fetchGaveUp: 0, fetched: [], window: [] };
   const sfxBuf = new Map(), lastAt = new Map(), raw = new Map(), decoded = new Map();
   const missing = new Set();                                                                         // 404 for this visit: optional variants that do not exist are not asked again by later windows
   let voiceDir = 'v/';                                                                               // 'v/' = English; '../audio-fr/v/' = French recordings
@@ -256,7 +257,8 @@ export function createAudio({ muted: muted0 = false, assets = true, musicRate = 
       if (tok !== vTok || dead || !ac) return { status: 'stale' };
       if (buf && buf !== 'timeout') {
         const used = mapVoice(rel);
-        const s = playBuf(buf, busVoice); vSrc = s; stats.voiceFile++; stats.files.push(used); if (stats.files.length > 40) stats.files.shift();
+        const g = voiceGainFor(used);
+        const s = playBuf(buf, busVoice, g); vSrc = s; stats.voiceFile++; stats.voiceGain = g; stats.files.push(used); if (stats.files.length > 40) stats.files.shift();
         s.onended = () => { if (vSrc === s) { vSrc = null; onEnd(); } };
         return { status: 'file', dur: buf.duration, rel: used };
       }
